@@ -115,7 +115,8 @@ export function decodeMfaEnrollment(value: unknown): MfaEnrollment | null {
     !/^[A-Z2-7]{16,128}$/.test(totp.secret) ||
     typeof totp.qr_code !== "string" ||
     !totp.qr_code.startsWith(prefix) ||
-    totp.qr_code.length > 200000
+    // Supabase renders both light and dark QR modules as SVG rectangles.
+    totp.qr_code.length > 2_000_000
   )
     return null;
   const svg = totp.qr_code.slice(prefix.length);

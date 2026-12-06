@@ -28,7 +28,13 @@ const password = "synthetic-fixture-password-not-a-credential";
 const acceptedCode = "012345";
 const rejectedCode = "999999";
 const setupSecret = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-const svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1v1H0z"/></svg>';
+// Supabase's SVG renderer writes one rectangle per module, including white modules.
+// A representative 61×61 enrollment QR exceeds 200 KB before URL encoding.
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="207" height="207">\n${Array.from(
+  { length: 61 * 61 },
+  (_, i) =>
+    `<rect x="${12 + (i % 61) * 3}" y="${12 + Math.floor(i / 61) * 3}" width="3" height="3" style="fill:${i % 2 ? "white" : "black"};stroke:none" />\n`,
+).join("")}</svg>`;
 type Aal = "aal1" | "aal2";
 type CookieWrite = { name: string; value: string; options: CookieOptions };
 

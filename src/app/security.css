@@ -2,6 +2,9 @@
 .security-manager {
   min-width: 0;
 }
+.security-manager + form {
+  margin-top: 24px;
+}
 .security-manager .identity-description {
   max-width: none;
 }
