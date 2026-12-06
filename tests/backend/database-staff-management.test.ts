@@ -458,6 +458,27 @@ test("install ACL: unsafe defaults reject atomically with unchanged prior data",
   }
 });
 
+test("first Owner designation also rejects a SET-only path to the marker owner", async () => {
+  const db = await fixture({ install: false, zero: true });
+  try {
+    await db.exec(`create role fixture_cli_login login noinherit;
+      grant postgres to fixture_cli_login with admin false, inherit false, set true;`);
+    await assert.rejects(bootstrap(db), { code: "42501", message: "owner_bootstrap_unsafe_role" });
+    const owners = await db.query<{ count: number }>(
+      "select count(*)::integer as count from shopthie_private.app_user_roles where role_id='owner'",
+    );
+    assert.equal(owners.rows[0].count, 0);
+    await db.exec("revoke postgres from fixture_cli_login");
+    await bootstrap(db);
+    const after = await db.query<{ count: number }>(
+      "select count(*)::integer as count from shopthie_private.app_user_roles where role_id='owner'",
+    );
+    assert.equal(after.rows[0].count, 1);
+  } finally {
+    await db.close();
+  }
+});
+
 test("install: hosted managed-role SET edges reject atomically", async () => {
   const db = await fixture({ install: false });
   try {
