@@ -25,7 +25,7 @@ finally:
     sys.dont_write_bytecode = previous_bytecode
 r.RESULT = {'checks': [], 'observations': {}, 'serverStopped': False}
 r.SESSIONS = []
-CANDIDATE = ROOT / 'supabase/migrations/20261106020000_owner_bootstrap.sql'
+CANDIDATE = ROOT / 'supabase/migrations/20261109164121_owner_bootstrap.sql'
 ORIGINAL_CLASSIFY = r.classify
 
 def classify(text):
@@ -59,6 +59,7 @@ def private_state():
     return r.ok("""select jsonb_build_array(
       (select jsonb_agg(c) from shopthie_private.owner_bootstrap_control c),
       (select jsonb_agg(i order by i.id) from shopthie_private.owner_bootstrap_intents i),
+      (select jsonb_agg(to_jsonb(p) order by to_jsonb(p)::text) from shopthie_private.owner_bootstrap_platform_readers p),
       (select jsonb_agg(a order by a.user_id) from shopthie_private.app_accounts a),
       (select jsonb_agg(u order by u.user_id) from shopthie_private.app_user_roles u),
       (select relfilenode from pg_class where oid='shopthie_private.owner_freeze_cutover'::regclass),
@@ -82,7 +83,7 @@ def setup():
       create table auth.mfa_factors(id uuid primary key,user_id uuid not null references auth.users(id) on delete cascade,
         factor_type auth.factor_type not null default 'totp',status auth.factor_status not null);
       create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id) on delete cascade,
-        factor_id uuid,aal auth.aal_level,not_after timestamptz,created_at timestamptz,refreshed_at timestamptz);
+        factor_id uuid,aal auth.aal_level,not_after timestamptz,created_at timestamptz,refreshed_at timestamp without time zone);
       create function auth.jwt() returns jsonb language sql stable as $$
         select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;
       create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;
@@ -96,6 +97,18 @@ def setup():
     if len(files) != 10 or files[-1] != CANDIDATE:
         raise RuntimeError('expected nine prior migrations plus exact candidate in place')
     for file in files:
+        if file == CANDIDATE:
+            # Synthetic provider-shaped principals only. No Supautils extension,
+            # managed credentials, event-trigger power or replication stream is
+            # exercised/certified by these local role/catalog fixtures.
+            r.ok('''create role supabase_privileged_role nologin;
+              create role supabase_read_only_user login inherit bypassrls
+                nosuperuser nocreaterole nocreatedb noreplication;
+              create role supabase_etl_admin login inherit bypassrls
+                nosuperuser nocreaterole nocreatedb replication;
+              grant pg_read_all_data,pg_monitor to supabase_read_only_user;
+              grant pg_read_all_data,pg_monitor,supabase_privileged_role to supabase_etl_admin;
+              grant create on database postgres to supabase_etl_admin;''')
         result = r.run(file=file)
         if result.returncode:
             raise RuntimeError('actual migration failed: ' + file.name + ': ' + result.stderr)
@@ -105,11 +118,58 @@ def setup():
     r.ok('insert into auth.mfa_factors(id,user_id,status) values ' + ','.join(
         '(' + r.lit(r.uid(1000+n)) + ',' + r.lit(r.uid(n)) + ",'verified')" for n in (1, 4)))
     r.ok('insert into auth.sessions values (' + r.lit(r.uid(2001)) + ',' + r.lit(r.uid(1)) + ',' + r.lit(r.uid(1001)) +
-         ",'aal2',clock_timestamp()+interval '1 hour',clock_timestamp()-interval '1 hour',clock_timestamp())")
+         ",'aal2',clock_timestamp()+interval '1 hour',clock_timestamp()-interval '1 hour',clock_timestamp() at time zone 'UTC')")
     r.ok('insert into shopthie_private.profiles(user_id,username) values (' + r.lit(r.uid(3)) + ",'fixture_customer')", 'fixture_owner')
     r.check('ten actual migrations in place; non-superuser BYPASSRLS owner; no selected identity',
         r.ok("select (not rolsuper and rolbypassrls) from pg_roles where rolname='fixture_owner'") == 't'
         and r.ok('select designation is null and completed_at is null from shopthie_private.owner_bootstrap_control') == 't')
+    r.check('complete provider-reader baseline captured without selecting Owner',
+        r.ok("select count(*)=8 from shopthie_private.owner_bootstrap_platform_readers") == 't'
+        and r.ok("select count(*)=0 from shopthie_private.app_user_roles where role_id='owner'") == 't')
+
+
+def platform_checks(designation, intent):
+    before = private_state()
+    for role in ('supabase_read_only_user', 'supabase_etl_admin'):
+        # Valid synthetic request proof does not change the database operator.
+        context = 'begin; set local role ' + role + '; set local request.jwt.claims=' + r.lit(json.dumps(claims())) + '; '
+        forbidden = r.run(context + activate(designation, intent) + ' commit;')
+        r.check('provider reader cannot activate even with valid fixture proof: ' + role,
+            forbidden.returncode != 0 and 'permission denied' in forbidden.stderr and private_state() == before)
+        direct = r.run(context + "update shopthie_private.owner_bootstrap_control set completed_at=clock_timestamp(); commit;")
+        r.check('provider reader has no protected write: ' + role,
+            direct.returncode != 0 and 'permission denied' in direct.stderr and private_state() == before)
+        caller = r.run('begin; grant execute on function shopthie_private.owner_bootstrap_assert_environment() to ' + role +
+            '; set local role ' + role + '; select shopthie_private.owner_bootstrap_assert_environment(); commit;')
+        r.check('operator identity is independent of reader classification: ' + role,
+            caller.returncode != 0 and 'owner_bootstrap_operator_denied' in caller.stderr and private_state() == before)
+    drift_cases = (
+        ('reader attribute drift', 'alter role supabase_read_only_user noinherit;'),
+        ('ETL replication drift', 'alter role supabase_etl_admin noreplication;'),
+        ('NOINHERIT application assumption', 'alter role authenticated noinherit; grant supabase_read_only_user to authenticated;'),
+        ('unknown broad reader', 'create role fixture_unrecognized_reader nologin; grant pg_read_all_data to fixture_unrecognized_reader;'),
+        ('provider private-schema CREATE', 'grant create on schema shopthie_private to supabase_etl_admin;'),
+        ('provider write escalation', 'grant update on shopthie_private.owner_bootstrap_control to supabase_read_only_user;'),
+        ('provider operator EXECUTE', 'grant execute on function shopthie_private.activate_first_owner(uuid,uuid,uuid) to supabase_etl_admin;'),
+        ('pinned baseline deletion', 'delete from shopthie_private.owner_bootstrap_platform_readers;'),
+    )
+    for name, drift in drift_cases:
+        result = r.run('begin; ' + drift + ' set local role fixture_owner; ' + activate(designation, intent) + ' commit;')
+        r.check(name + ' rejects activation and rolls back all fixture changes',
+            result.returncode != 0 and 'owner_bootstrap_unsafe_' in result.stderr and private_state() == before)
+    # Relation-level contention is separate from tuple NOWAIT. Read before the
+    # AX holder, and after release, so the assertion itself never waits on it.
+    holder = r.Session('platform_baseline_busy')
+    holder.send('begin; set local role fixture_owner; lock table shopthie_private.owner_bootstrap_platform_readers in access exclusive mode; select \'HELD\';')
+    holder.mark('HELD')
+    denied = run_activate(designation, intent)
+    holder.send("rollback; select 'RELEASED';")
+    holder.mark('RELEASED')
+    holder.finish()
+    r.check('platform baseline relation contention fails NOWAIT without consumption',
+        denied.returncode != 0 and 'could not obtain lock' in denied.stderr and private_state() == before)
+    r.check('fresh operator validation recovers after rolled-back platform drift',
+        r.run('select shopthie_private.owner_bootstrap_assert_environment()', role='fixture_owner').returncode == 0)
 
 
 def audit_fault(enable):
@@ -136,6 +196,7 @@ def experiment():
             ready == {'subject': r.uid(1), 'status': 'mfa_required', 'designation': designation})
     consent = json.loads(r.ok('begin; ' + actor() + 'select public.shopthie_owner_bootstrap_consent(' + r.lit(designation) + '); commit;'))
     intent = consent['intent']['id']
+    platform_checks(designation, intent)
     r.check('authenticated actual consent returns minimal DTO and leaves zero Owners',
         set(consent) == {'subject','status','designation','intent'} and consent['status'] == 'consented'
         and set(consent['intent']) == {'id','expiresAt'}
@@ -217,6 +278,7 @@ def experiment():
     r.RESULT['observations'].update({'sourceMigrationCount':10,'nativeProviderProof':False,
       'claims':'synthetic injected JWT claims, not signed/verified JWTs or authenticator verification',
       'nativeVersion':'PostgreSQL 17.11 catalog preflight supplied by contract; not executed here',
+      'platformBoundary':'Synthetic read-all/BYPASSRLS role catalog; real provider administration, Supautils/event-trigger and replication interference are outside application guarantees and not reproduced',
       'applicationSqlCopied':False,'hostedConnection':False})
 
 

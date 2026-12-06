@@ -41,12 +41,21 @@ function staff(
   state: unknown,
   lookupState: unknown = { status: "unavailable", message: "Unavailable" },
   auditState: unknown = { status: "unavailable", message: "Unavailable" },
+  managementState: unknown = { status: "unavailable", message: "Unavailable" },
 ) {
   let calls = 0;
   let lookupCalls = 0;
   let auditCalls = 0;
+  let managementCalls = 0;
   const route = load("src/app/(staff)/admin/page.tsx", {
     ...commonMocks,
+    "@/modules/staff-management/server": {
+      getStaffManagementPageState: async () => {
+        managementCalls++;
+        if (managementState instanceof Error) throw managementState;
+        return managementState;
+      },
+    },
     "@/modules/audit-view/server": {
       getAuditViewPageState: async () => {
         auditCalls++;
@@ -72,6 +81,7 @@ function staff(
     calls: () => calls,
     lookupCalls: () => lookupCalls,
     auditCalls: () => auditCalls,
+    managementCalls: () => managementCalls,
   };
 }
 async function content(shell: Tree) {
@@ -110,7 +120,8 @@ test("ready staff entry shows only the own role, honest tools notice and direct 
     assert.match(rendered, /Customer application-access controls/);
     assert.match(rendered, /customer-supplied, unverified phone/i);
     assert.match(rendered, /explicit audited request/i);
-    assert.match(rendered, /Private addresses, email, roles and MFA tools remain unavailable/i);
+    assert.match(rendered, /Private addresses, email and target MFA tools remain unavailable/i);
+    assert.match(rendered, /Owner-only Admin access management is separately gated/i);
     assert.doesNotMatch(rendered, /private support and staff-role tools remain unavailable/i);
     assert.doesNotMatch(
       rendered,
@@ -126,6 +137,44 @@ test("ready staff entry shows only the own role, honest tools notice and direct 
     assert.equal(forms.length, 1);
     assert.equal(forms[0].props.action, logout);
     assert.equal(elements(forms[0], "button")[0].props.children, "Sign out");
+  }
+});
+
+test("Area14 navigation requires Owner and fresh same-subject staff-management readiness", async () => {
+  for (const role of ["owner", "admin"]) {
+    const loaded = staff(
+      { status: "ready", entry: { subject: "fixture-self-staff", role } },
+      undefined,
+      undefined,
+      { status: "ready", subject: "fixture-self-staff" },
+    );
+    assert.equal(loaded.managementCalls(), 0);
+    const tree = await content(loaded.route.default());
+    assert.equal(
+      elements(tree, "a").some(
+        (link) => link.props.href === "/admin/staff" && link.props.prefetch === false,
+      ),
+      role === "owner",
+    );
+    assert.equal(loaded.managementCalls(), role === "owner" ? 1 : 0);
+  }
+  for (const state of [
+    { status: "ready", subject: "different-owner" },
+    { status: "mfa_required" },
+    new Error("RAW PROVIDER SECRET"),
+  ]) {
+    const loaded = staff(
+      { status: "ready", entry: { subject: "fixture-self-staff", role: "owner" } },
+      undefined,
+      undefined,
+      state,
+    );
+    const tree = await content(loaded.route.default());
+    assert.equal(
+      elements(tree, "a").some((link) => link.props.href === "/admin/staff"),
+      false,
+    );
+    assert.doesNotMatch(html(tree), /RAW PROVIDER SECRET/);
   }
 });
 

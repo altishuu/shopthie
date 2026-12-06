@@ -1,0 +1,215 @@
+{
+  "checks": [
+    {
+      "name": "signed packages verified and runtime contents match before execution",
+      "passed": true,
+      "observation": {
+        "packages": 2,
+        "regularRuntimeFilesCompared": 1464
+      }
+    },
+    {
+      "name": "private Unix socket mode 0700; TCP disabled",
+      "passed": true
+    },
+    {
+      "name": "ten actual migrations in place; non-superuser BYPASSRLS owner; no selected identity",
+      "passed": true
+    },
+    {
+      "name": "complete provider-reader baseline captured without selecting Owner",
+      "passed": true
+    },
+    {
+      "name": "operator/evidence ACL denies anon",
+      "passed": true
+    },
+    {
+      "name": "operator/evidence ACL denies authenticated",
+      "passed": true
+    },
+    {
+      "name": "operator/evidence ACL denies service_role",
+      "passed": true
+    },
+    {
+      "name": "real self state allows designated AAL1 MFA readiness without promotion",
+      "passed": true
+    },
+    {
+      "name": "provider reader cannot activate even with valid fixture proof: supabase_read_only_user",
+      "passed": true
+    },
+    {
+      "name": "provider reader has no protected write: supabase_read_only_user",
+      "passed": true
+    },
+    {
+      "name": "operator identity is independent of reader classification: supabase_read_only_user",
+      "passed": true
+    },
+    {
+      "name": "provider reader cannot activate even with valid fixture proof: supabase_etl_admin",
+      "passed": true
+    },
+    {
+      "name": "provider reader has no protected write: supabase_etl_admin",
+      "passed": true
+    },
+    {
+      "name": "operator identity is independent of reader classification: supabase_etl_admin",
+      "passed": true
+    },
+    {
+      "name": "reader attribute drift rejects activation and rolls back all fixture changes",
+      "passed": true
+    },
+    {
+      "name": "ETL replication drift rejects activation and rolls back all fixture changes",
+      "passed": true
+    },
+    {
+      "name": "NOINHERIT application assumption rejects activation and rolls back all fixture changes",
+      "passed": true
+    },
+    {
+      "name": "unknown broad reader rejects activation and rolls back all fixture changes",
+      "passed": true
+    },
+    {
+      "name": "provider private-schema CREATE rejects activation and rolls back all fixture changes",
+      "passed": true
+    },
+    {
+      "name": "provider write escalation rejects activation and rolls back all fixture changes",
+      "passed": true
+    },
+    {
+      "name": "provider operator EXECUTE rejects activation and rolls back all fixture changes",
+      "passed": true
+    },
+    {
+      "name": "pinned baseline deletion rejects activation and rolls back all fixture changes",
+      "passed": true
+    },
+    {
+      "name": "platform baseline relation contention fails NOWAIT without consumption",
+      "passed": true
+    },
+    {
+      "name": "fresh operator validation recovers after rolled-back platform drift",
+      "passed": true
+    },
+    {
+      "name": "authenticated actual consent returns minimal DTO and leaves zero Owners",
+      "passed": true
+    },
+    {
+      "name": "suppressed installed audit fails closed and rolls back marker/role/tombstone/ALWAYS modes",
+      "passed": true
+    },
+    {
+      "name": "NOWAIT busy app_accounts atomic denial",
+      "passed": true
+    },
+    {
+      "name": "NOWAIT busy app_user_roles atomic denial",
+      "passed": true
+    },
+    {
+      "name": "NOWAIT busy owner_freeze_cutover atomic denial",
+      "passed": true
+    },
+    {
+      "name": "NOWAIT busy owner_bootstrap_control atomic denial",
+      "passed": true
+    },
+    {
+      "name": "NOWAIT busy owner_bootstrap_intents atomic denial",
+      "passed": true
+    },
+    {
+      "name": "NOWAIT busy audit_events atomic denial",
+      "passed": true
+    },
+    {
+      "name": "native users conflicting lock denies activation and repeated consent NOWAIT",
+      "passed": true
+    },
+    {
+      "name": "native sessions conflicting lock denies activation and repeated consent NOWAIT",
+      "passed": true
+    },
+    {
+      "name": "native mfa_factors conflicting lock denies activation and repeated consent NOWAIT",
+      "passed": true
+    },
+    {
+      "name": "activation-held exact native users SHARE lock blocks concurrent deletion",
+      "passed": true
+    },
+    {
+      "name": "activation-held exact native sessions SHARE lock blocks concurrent deletion",
+      "passed": true
+    },
+    {
+      "name": "activation-held exact native mfa_factors SHARE lock blocks concurrent deletion",
+      "passed": true
+    },
+    {
+      "name": "exact activation commits one Owner/audit with renewed marker storage and four ALWAYS guards",
+      "passed": true
+    },
+    {
+      "name": "consumed exact activation replay rejected",
+      "passed": true
+    },
+    {
+      "name": "old repeatable read Owner mutation hits renewed marker barrier",
+      "passed": true
+    },
+    {
+      "name": "old serializable Owner mutation hits renewed marker barrier",
+      "passed": true
+    },
+    {
+      "name": "queued READ COMMITTED Owner mutation denied after activation",
+      "passed": true
+    },
+    {
+      "name": "stale ordinary Customer denial then same-session actual RPC retry repeatable read",
+      "passed": true
+    },
+    {
+      "name": "stale ordinary Customer denial then same-session actual RPC retry serializable",
+      "passed": true
+    },
+    {
+      "name": "fresh actual ordinary Customer status RPC read committed",
+      "passed": true
+    },
+    {
+      "name": "fresh actual ordinary Customer status RPC repeatable read",
+      "passed": true
+    },
+    {
+      "name": "fresh actual ordinary Customer status RPC serializable",
+      "passed": true
+    }
+  ],
+  "observations": {
+    "sourceMigrationCount": 10,
+    "nativeProviderProof": false,
+    "claims": "synthetic injected JWT claims, not signed/verified JWTs or authenticator verification",
+    "nativeVersion": "PostgreSQL 17.11 catalog preflight supplied by contract; not executed here",
+    "platformBoundary": "Synthetic read-all/BYPASSRLS role catalog; real provider administration, Supautils/event-trigger and replication interference are outside application guarantees and not reproduced",
+    "applicationSqlCopied": false,
+    "hostedConnection": false
+  },
+  "serverStopped": true,
+  "localVersion": "18.6",
+  "passed": 48,
+  "failed": 0,
+  "checkCount": 48,
+  "complete": true
+}

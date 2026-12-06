@@ -1,0 +1,65 @@
+{
+  "status": "complete-reviewed-installed-owner-unset",
+  "authorization": "User continued after recommendation for a local-only compatibility patch under the explicit managed-service boundary",
+  "contract": "docs/backend-owner-bootstrap-managed-roles-contract.md",
+  "scope": "Local adaptation and review completed, then later separately authorized schema-only installation/readback. No real account/MFA/session/Owner changes or deployment.",
+  "hostedInstallationApprovedForChangedBoundary": true,
+  "hostedApplyAttemptedThisPatch": true,
+  "hostedMigrationInstalled": true,
+  "installedVersion": "20261109164121",
+  "alignedMigration": "supabase/migrations/20261109164121_owner_bootstrap.sql",
+  "installationRecord": "docs/backend-owner-bootstrap-installation-current.json",
+  "realOwnerDesignatedOrActivated": false,
+  "implementationWorker": "deleg_ee582f98",
+  "sourceSqlSha256": "f2ac1d8dd11902bfb58a52be2ed652df470394f565da85833e853cca4d99ff38",
+  "baseline": {
+    "table": "shopthie_private.owner_bootstrap_platform_readers",
+    "fields": ["role_name name primary key", "role_oid oid not null unique"],
+    "identityPinsWithProviderPair": 8,
+    "identityPinsWithoutProviderRoles": 0,
+    "capture": "Trusted installer only; runtime validates and never recaptures",
+    "lock": "SHARE NOWAIT before the first baseline read",
+    "exception": "Only validated provider pair existing read-all membership/effective SELECT; no operator or non-read exemption"
+  },
+  "verification": {
+    "runnerLifecycle": { "passed": 5, "failed": 0, "executedBy": "parent" },
+    "harnessSyntax": "passed",
+    "testRuntime": {
+      "initialAvailability": "expired scratch dependencies were missing; no database executable started on failure",
+      "restoration": "Exact public PostgreSQL18.6-4.1 packages restored without system installation; both signatures verified against existing system trust before extraction",
+      "runtimeRegularFilesVerified": 1464,
+      "localVersion": "18.6",
+      "serverStarted": true,
+      "serverStopped": true
+    },
+    "candidateSql": {
+      "command": "node --test --test-concurrency=1 tests/backend/database-owner-bootstrap.test.ts",
+      "tests": 65, "passed": 65, "failed": 0, "skipped": 0,
+      "executedBy": "implementation worker, full suite once after focused GREEN",
+      "toolEvidence": "deleg_ee582f98 task-0.log records exact full-suite command and terminal ok140.8s; parent verified current SQL matches reported execution digest",
+      "preservedExistingTests": 56,
+      "focusedManagedRoleTests": 9,
+      "redGreen": ["native-shaped positive: owner_bootstrap_unsafe_role before patch", "NOLOGIN drift missing rejection before attribute checks", "revoked pg_monitor missing rejection before exact grant graph validation"]
+    },
+    "independentSessions": {
+      "checks": 48, "passed": 48, "failed": 0, "complete": true, "serverStopped": true,
+      "executedBy": "parent against exact source chain and complete provider-shaped role fixture",
+      "record": "docs/backend-owner-bootstrap-managed-roles-native-results.json"
+    },
+    "static": { "typecheck": "parent passed --incremental false", "productionBuild": "parent passed", "focusedPrettierAndEslint": "worker passed", "gitDiffCheck": "passed", "productionSqlPatternScanFindings": [] },
+    "readonlyHostedPreflight": {
+      "roleAttributesAndExactOutgoingGrantGraphMatch": true,
+      "bootstrapAbsent": true, "baselineAbsent": true,
+      "owners": 0, "staff": 0, "audits": 0, "markerRows": 1, "alwaysGuards": 4,
+      "scope": "Catalog/aggregate-only SELECT; does not install or execute candidate against hosted database"
+    },
+    "independentReview": { "status": "passed", "reviewId": "deleg_2b5bd448", "passed": true, "securityConcerns": [], "logicErrors": [], "record": "docs/backend-owner-bootstrap-managed-roles-code-review.json", "focusedTestsPassed": 9, "localSessionChecksPassed": 48, "complete": true, "serverStopped": true }
+  },
+  "limits": [
+    "Synthetic provider role/catalog fixture does not reproduce Supautils, provider event-trigger administration or replication streams; such platform interference is excluded, not proved harmless",
+    "Native JWT/OTP acceptance and real Owner activation remain deferred",
+    "Role-name capture plus pinned identities/validated attributes/graph is an approved installer baseline, not cryptographic provider-origin attestation",
+    "Previous installation attempt remains historical; later approved corrected source was installed once and independently read back, with unchanged source content aligned to server version",
+    "No frontend/route/motion changes; prior browser and289-unit/131-historical-SQL checkpoints are not relabeled as fresh executions"
+  ]
+}

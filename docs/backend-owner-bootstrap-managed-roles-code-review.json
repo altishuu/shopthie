@@ -1,0 +1,31 @@
+{
+  "reviewId": "deleg_2b5bd448",
+  "passed": true,
+  "security_concerns": [],
+  "logic_errors": [],
+  "suggestions": [],
+  "sql_sha256": "f2ac1d8dd11902bfb58a52be2ed652df470394f565da85833e853cca4d99ff38",
+  "scope": [
+    "supabase/migrations/20261106020000_owner_bootstrap.sql",
+    "tests/backend/database-owner-bootstrap.test.ts",
+    "tests/backend/owner-bootstrap-concurrency.py",
+    "docs/backend-owner-bootstrap-managed-roles-contract.md"
+  ],
+  "findings": "Only validated provider-pair read-all membership/effective SELECT is excepted. No global trusted-role shortcut. Operator caller identity, ownership/schema/function ACLs, all non-read checks, replication-setting restrictions, proof, audit, consumption and snapshot/freeze safeguards remain intact.",
+  "baselineReview": "Zero-or-complete-pair support, eight unique name/OID pins, exact eight outgoing edges with NULL-safe admin/inherit/set validation, required attributes, no runtime recapture and unsupported identity/membership/assumption drift rejection verified. SHARE NOWAIT precedes first baseline read; ownership/RLS/effective ACL checks apply before successful transition.",
+  "executed_checks": [
+    { "command": "timeout --signal=TERM --kill-after=10s 180s node --test --test-concurrency=1 --test-name-pattern='managed platform' tests/backend/database-owner-bootstrap.test.ts", "exit_code": 0, "passed": 9, "failed": 0, "overlap": "Subset of full65, not additive" },
+    { "command": "PYTHONDONTWRITEBYTECODE=1 python3 tests/backend/owner-bootstrap-concurrency.py", "exit_code": 0, "passed": 48, "failed": 0, "complete": true, "serverStopped": true, "runtime": "PostgreSQL18.6; both package signatures and1464 runtime files verified before execution; synthetic Auth/claims" },
+    { "command": "In-place diff/source review, in-memory added-SQL security scan and git diff --check", "result": "No added credential literals, dynamic SQL, GRANT statements or SECURITY DEFINER declarations; operator/proof/consent/audit/state text unchanged versus HEAD, UTC-naive refresh and NULL-safe validation retained; diff whitespace passed" }
+  ],
+  "evidenceVerifiedByParent": "Read completed reviewer tool transcript: focused terminal ok35.5s and native runner terminal ok4.4s; current SQL digest independently matches reviewed source",
+  "limits": [
+    "Provider platform administration, privileged reads, replication and Supautils/event-trigger interference are explicitly excluded, not certified application protections",
+    "Native JWT/OTP/GoTrue acceptance and actual provider administrative extension behavior remain unverified",
+    "No source/docs edits, copies/manifests, Git mutations, hosted operations, real identities or MFA operations were performed by reviewer",
+    "Passing review is not hosted installation or real Owner activation approval"
+  ],
+  "hostedInstallationAuthorized": false,
+  "realOwnerActivationAuthorized": false,
+  "summary": "Scoped local security/logic review passed with no findings."
+}

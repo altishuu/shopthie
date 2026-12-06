@@ -58,6 +58,22 @@ revoke all on table shopthie_private.owner_bootstrap_control,
   shopthie_private.owner_bootstrap_intents from public,anon,authenticated,service_role;
 insert into shopthie_private.owner_bootstrap_control(singleton) values(true);
 
+-- Trusted-installer identity pins, never refreshed by a runtime transition.
+-- Existing managed reads/replication/administration are outside the application
+-- confidentiality/anti-tampering boundary; these principals are NOT operators.
+create table shopthie_private.owner_bootstrap_platform_readers (
+  role_name name primary key,
+  role_oid oid not null unique
+);
+alter table shopthie_private.owner_bootstrap_platform_readers enable row level security;
+revoke all on table shopthie_private.owner_bootstrap_platform_readers from public,anon,authenticated,service_role;
+insert into shopthie_private.owner_bootstrap_platform_readers(role_name,role_oid)
+select rolname,oid from pg_catalog.pg_roles where rolname in (
+  'supabase_read_only_user','supabase_etl_admin','pg_read_all_data','pg_monitor',
+  'pg_read_all_settings','pg_read_all_stats','pg_stat_scan_tables','supabase_privileged_role')
+  and (select count(*) from pg_catalog.pg_roles
+    where rolname in ('supabase_read_only_user','supabase_etl_admin'))=2;
+
 create function shopthie_private.owner_bootstrap_modules() returns boolean
 language sql volatile security invoker set search_path='' as $$
   select (select count(*)=4 and bool_and(enabled) from shopthie_private.app_modules
@@ -113,7 +129,9 @@ language sql volatile security invoker set search_path='' as $$
         and (s.not_after is null or s.not_after > clock_timestamp())
         and s.created_at is not null and s.created_at <= p_proof+interval '1 second'
         and s.created_at <= clock_timestamp()
-        and (s.refreshed_at is null or s.refreshed_at <= clock_timestamp())
+        -- Native Auth stores this timestamp without a zone, normalized to UTC.
+        -- Never let the invoking session's TimeZone reinterpret that value.
+        and (s.refreshed_at is null or (s.refreshed_at at time zone 'UTC') <= clock_timestamp())
     );
 $$;
 
@@ -174,6 +192,7 @@ $$;
 create function shopthie_private.owner_bootstrap_assert_environment() returns void
 language plpgsql volatile security invoker set search_path='' as $$
 declare trusted oid; caller oid; obj regclass; func regprocedure; r record;
+  platform_readers oid[]:=array[]::oid[];
 begin
   select relowner into strict trusted from pg_catalog.pg_class where oid='shopthie_private.owner_freeze_cutover'::regclass;
   select oid into strict caller from pg_catalog.pg_roles where rolname=current_user;
@@ -197,16 +216,64 @@ begin
         and pg_catalog.has_schema_privilege(u.oid,n.oid,'CREATE')) then
     raise exception using errcode='42501',message='owner_bootstrap_unsafe_schema_acl';
   end if;
+  -- Acquire the relation NOWAIT before the first baseline read, including a
+  -- standalone environment assertion (not only calls through the operators).
+  lock table shopthie_private.owner_bootstrap_platform_readers in share mode nowait;
+  if (select count(*) from pg_catalog.pg_roles where rolname in
+      ('supabase_read_only_user','supabase_etl_admin')) not in (0,2)
+    or (select count(*) from shopthie_private.owner_bootstrap_platform_readers)
+      <>(case when exists(select 1 from pg_catalog.pg_roles where rolname='supabase_etl_admin') then 8 else 0 end)
+    or exists(select 1 from shopthie_private.owner_bootstrap_platform_readers b
+      left join pg_catalog.pg_roles u on u.oid=b.role_oid and u.rolname=b.role_name
+      where u.oid is null or b.role_name not in ('supabase_read_only_user','supabase_etl_admin',
+        'pg_read_all_data','pg_monitor','pg_read_all_settings','pg_read_all_stats','pg_stat_scan_tables','supabase_privileged_role')) then
+    raise exception using errcode='42501',message='owner_bootstrap_unsafe_platform_reader';
+  end if;
+  select coalesce(array_agg(role_oid),array[]::oid[]) into platform_readers
+    from shopthie_private.owner_bootstrap_platform_readers
+    where role_name in ('supabase_read_only_user','supabase_etl_admin');
+  if exists(select 1 from pg_catalog.pg_roles u where u.oid=any(platform_readers) and (
+    u.rolcanlogin is distinct from true or u.rolinherit is distinct from true
+    or u.rolbypassrls is distinct from true or u.rolsuper is distinct from false
+    or u.rolcreaterole is distinct from false or u.rolcreatedb is distinct from false
+    or u.rolreplication is distinct from (u.rolname='supabase_etl_admin'))) then
+    raise exception using errcode='42501',message='owner_bootstrap_unsafe_platform_reader';
+  end if;
+  -- Pin the entire approved outgoing grant graph, not just effective read-all.
+  -- PostgreSQL 17 and the bounded fixture expose all three grant options. NULL
+  -- or missing metadata is unsupported, never a reason to omit validation.
+  if cardinality(platform_readers)>0 and (
+    (select count(*) from pg_catalog.pg_auth_members m
+      join shopthie_private.owner_bootstrap_platform_readers b on b.role_oid=m.member)<>8
+    or exists(with expected_names(member_name,parent_name) as (values
+      ('supabase_read_only_user','pg_read_all_data'),('supabase_read_only_user','pg_monitor'),
+      ('supabase_etl_admin','pg_read_all_data'),('supabase_etl_admin','pg_monitor'),
+      ('supabase_etl_admin','supabase_privileged_role'),
+      ('pg_monitor','pg_read_all_settings'),('pg_monitor','pg_read_all_stats'),('pg_monitor','pg_stat_scan_tables')
+    ), expected as (
+      select b.role_oid member,p.role_oid roleid from expected_names e
+      join shopthie_private.owner_bootstrap_platform_readers b on b.role_name=e.member_name
+      join shopthie_private.owner_bootstrap_platform_readers p on p.role_name=e.parent_name
+    ), actual as (
+      select m.* from pg_catalog.pg_auth_members m
+      join shopthie_private.owner_bootstrap_platform_readers b on b.role_oid=m.member
+    ) select 1 from expected e full join actual a on a.member=e.member and a.roleid=e.roleid
+      where e.member is null or a.member is null or a.admin_option is distinct from false
+        or a.inherit_option is distinct from true or a.set_option is distinct from true)) then
+    raise exception using errcode='42501',message='owner_bootstrap_unsafe_platform_reader';
+  end if;
   -- A NOINHERIT member can still SET ROLE; reject member paths, not only USAGE.
   if exists(select 1 from pg_catalog.pg_roles u where u.oid<>trusted and not u.rolsuper and (
     pg_catalog.pg_has_role(u.oid,trusted,'MEMBER') or exists(select 1 from pg_catalog.pg_roles x
       where (x.rolsuper or x.rolname in ('pg_write_all_data','pg_read_all_data')) and x.oid<>u.oid
-        and pg_catalog.pg_has_role(u.oid,x.oid,'MEMBER'))
+        and pg_catalog.pg_has_role(u.oid,x.oid,'MEMBER')
+        and not (x.rolname='pg_read_all_data' and u.oid=any(platform_readers)))
     or pg_catalog.has_parameter_privilege(u.oid,'session_replication_role','SET')
     or pg_catalog.has_parameter_privilege(u.oid,'session_replication_role','ALTER SYSTEM'))) then
     raise exception using errcode='42501',message='owner_bootstrap_unsafe_role';
   end if;
   foreach obj in array array[
+    'shopthie_private.owner_bootstrap_platform_readers'::regclass,
     'shopthie_private.app_accounts'::regclass,'shopthie_private.app_user_roles'::regclass,
     'shopthie_private.owner_freeze_cutover'::regclass,'shopthie_private.owner_bootstrap_control'::regclass,
     'shopthie_private.owner_bootstrap_intents'::regclass,'shopthie_private.audit_events'::regclass,
@@ -218,8 +285,11 @@ begin
     end if;
     if exists(select 1 from pg_catalog.pg_roles u where u.oid<>trusted and not u.rolsuper
       and u.rolname not in ('pg_read_all_data','pg_write_all_data') and (
-        pg_catalog.has_table_privilege(u.oid,obj,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')
-        or pg_catalog.has_any_column_privilege(u.oid,obj,'SELECT,INSERT,UPDATE,REFERENCES')))
+        pg_catalog.has_table_privilege(u.oid,obj,'INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')
+        or pg_catalog.has_any_column_privilege(u.oid,obj,'INSERT,UPDATE,REFERENCES')
+        or (not (u.oid=any(platform_readers)) and (
+          pg_catalog.has_table_privilege(u.oid,obj,'SELECT')
+          or pg_catalog.has_any_column_privilege(u.oid,obj,'SELECT')))))
       or exists(select 1 from pg_catalog.pg_class c, lateral pg_catalog.aclexplode(c.relacl) a where c.oid=obj and a.grantee=0) then
       raise exception using errcode='42501',message='owner_bootstrap_unsafe_table_acl';
     end if;
@@ -288,7 +358,7 @@ begin
     ('auth.sessions'::regclass,'aal','auth.aal_level'::regtype),
     ('auth.sessions'::regclass,'not_after','timestamptz'::regtype),
     ('auth.sessions'::regclass,'created_at','timestamptz'::regtype),
-    ('auth.sessions'::regclass,'refreshed_at','timestamptz'::regtype),
+    ('auth.sessions'::regclass,'refreshed_at','timestamp without time zone'::regtype),
     ('auth.mfa_factors'::regclass,'id','uuid'::regtype),
     ('auth.mfa_factors'::regclass,'user_id','uuid'::regtype)
   ) expected(table_id,column_name,type_id) where not exists(select 1 from pg_catalog.pg_attribute a

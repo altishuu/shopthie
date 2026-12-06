@@ -2,13 +2,13 @@
 
 ## Delivery and stop gate
 
-Candidate: `supabase/migrations/20261106020000_owner_bootstrap.sql`.
+Installed: `supabase/migrations/20261109164121_owner_bootstrap.sql` (reviewed bytes unchanged from original candidate `20261106020000_owner_bootstrap.sql`).
 
-**Implemented; correction SQL suite locally verified; independent re-review outstanding; not installed or activated on hosted data.** Installation selects no identity. No hosted connection, real designation/promotion, account/status/role/factor/session change, Auth DDL, credential/environment change, Git mutation, application-source snapshot or SQL copy was used. Previous migrations and staged Area12 source/index were not edited by this database slice. Application/API/UI and historical fixture pinning are separate parent-owned work.
+**Installed and read back:65 SQL cases,48 real local session checks and independent review PASS; Owner remains unset.** The later test-phase authorization covered one schema-only installation, independently verified against the reviewed source. No real designation/promotion, account/status/role/factor/session change, provider Auth DDL, credential/environment change, Git mutation, application-source snapshot or SQL copy was used. Previous migrations and the user's index remain untouched. See `backend-owner-bootstrap-managed-roles.md` for current execution evidence and the new approval boundary.
 
 This is **first Owner only**, not replacement, recovery, factor removal, signup, or staff management. A consumed singleton remains a tombstone even after a later trusted operator removes Owners. There is no public/application Owner-grant endpoint and no setting-based bypass.
 
-## Candidate interfaces (not installed)
+## Installed interfaces (no selected Owner)
 
 | Interface | Security and result |
 | --- | --- |
@@ -17,7 +17,9 @@ This is **first Owner only**, not replacement, recovery, factor removal, signup,
 | `shopthie_private.designate_first_owner(p_subject uuid,p_approval_ref uuid)` | Private SECURITY INVOKER; trusted schema/marker owner or superuser only; returns fresh designation UUID. |
 | `shopthie_private.activate_first_owner(p_designation uuid,p_intent uuid,p_approval_ref uuid)` | Private SECURITY INVOKER; same trusted boundary; returns void after the atomic one-time transition. |
 
-All functions have empty search paths. PUBLIC, anon, authenticated and service_role explicitly lose all helper/operator execution and private-table privileges; authenticated receives only the two self entry points and their private implementations. Effective/default/inherited grants to other untrusted roles cause installation or a trusted transition to reject, not to repair the role environment. NOINHERIT membership paths into the trusted role, superusers, `pg_write_all_data` or `pg_read_all_data` are rejected. The unassigned predefined read/write roles themselves are not application principals.
+All functions have empty search paths. PUBLIC, anon, authenticated and service_role explicitly lose all helper/operator execution and private-table privileges; authenticated receives only the two self entry points and their private implementations. Effective/default/inherited grants to other untrusted roles cause installation or a trusted transition to reject, not to repair the role environment. The validated provider pair has only a capability-specific exception for existing read-all membership/SELECT, never operator EXECUTE or protected writes. All other NOINHERIT membership paths into the trusted role, superusers, `pg_write_all_data` or `pg_read_all_data` remain rejected. The unassigned predefined read/write roles themselves are not application principals.
+
+`owner_bootstrap_platform_readers(role_name name primary key,role_oid oid not null unique)` holds either zero pins (no provider roles) or eight role/group identities for the complete approved pair/graph. Installer-only capture, exact attributes/membership options and runtime OID/name checks reject partial/recreated/drifting baselines. The table joins full-role ownership/RLS/write/ACL validation, and a SHARE NOWAIT relation lock precedes its first runtime read. Platform database administration/replication and private reads are excluded from application confidentiality/audit/anti-tampering guarantees; capturing names/OIDs is not provider-origin attestation. This does not broaden the marker-owner/superuser-only bootstrap operator identity.
 
 Configuration validation fails closed when `RESET search_path` removes the last `proconfig` entry and PostgreSQL returns NULL: the private-function required match uses `COALESCE(...,false)`, and the freeze guards/public wrappers use `IS DISTINCT FROM` against the exact one-entry configuration. The freeze guards' exact bodies, language, volatility, definer status and four ALWAYS triggers remain unchanged; adding an unrelated setting still rejects the guards/wrappers. Operator timeouts are retained, not mistaken for a valid search path.
 
@@ -87,7 +89,9 @@ npx --no-install prettier --check tests/backend/database-owner-bootstrap.test.ts
 npm run typecheck -- --incremental false
 ```
 
-Correction-worker final exact-source execution (synthetic PGlite SQL only):
+Current compatibility evidence:65 candidate SQL cases,48 exact-source independent-session checks with complete/serverStopped true,5 lifecycle regressions, current typecheck and production build pass; independent review `deleg_2b5bd448` passed with no findings after9 focused cases and48 session checks were independently rerun (not additive). The following correction-worker table and detailed RED/GREEN history are **historical before the later timestamp/provider-role adaptation**, not a fresh result for current source.
+
+Historical correction-worker exact-source execution (synthetic PGlite SQL only):
 
 | Check | Actual final result |
 | --- | --- |
@@ -127,4 +131,4 @@ Cleanup is armed before pg_ctl startup; client cleanup cannot skip server shutdo
 
 ## Remaining gate
 
-Independent implementation correction review passed. Separately approved hosted installation/readback and native positive MFA/self-consent/operator activation acceptance remain outstanding. Real identity designation, activation, native OTP participation and any recovery/replacement or account-security changes require separate authorization. Local SQL/session evidence is not permission to perform them. Runtime validation does not sandbox function resolution after later trusted CREATE grants and untrusted namespace DDL; revalidate such changes and use protected, schema-qualified, exactly typed operator calls.
+Historical correction reviews and current managed-role adaptation review passed; current source-bound verdict is persisted in `backend-owner-bootstrap-managed-roles-code-review.json`. The later test-phase approval covered schema-only installation, now complete/read back in `backend-owner-bootstrap-installation-current.json`; original reviews retain their source scope, not account activation authority. Native positive MFA/self-consent/operator acceptance remains deferred. Real identity designation, activation, native OTP participation and any recovery/replacement or account-security changes require separate authorization. Local SQL/session evidence is not permission to perform them. Runtime validation does not sandbox function resolution after later trusted CREATE grants and untrusted namespace DDL; revalidate such changes and use protected, schema-qualified, exactly typed operator calls.

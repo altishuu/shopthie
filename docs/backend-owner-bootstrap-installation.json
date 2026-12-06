@@ -1,0 +1,117 @@
+{
+  "area": 13,
+  "status": "not-installed-readback-verified-managed-role-baseline-blocked",
+  "projectId": "sjqpfsjgfzmcsshkdrmc",
+  "projectName": "shopthie",
+  "approval": "Install the reviewed migration only; leave Owner unset",
+  "scope": "Migration installation and readback only; no real designation, promotion, account/MFA/session changes or frontend deployment",
+  "baseCommit": "a83afe5",
+  "candidate": "supabase/migrations/20261106020000_owner_bootstrap.sql",
+  "preflight": {
+    "projectStatus": "ACTIVE_HEALTHY",
+    "engine": "17.11",
+    "executor": "postgres",
+    "installedMigrationCount": 9,
+    "bootstrapAbsent": true,
+    "markerRows": 1,
+    "alwaysGuards": 4,
+    "refreshedAtType": "timestamp without time zone",
+    "counts": {
+      "auth_users": 1,
+      "app_accounts": 1,
+      "owners": 0,
+      "staff": 0,
+      "suspended": 0,
+      "audits": 0,
+      "verified_factors": 0,
+      "pending_factors": 1
+    }
+  },
+  "compatibilityCorrection": {
+    "reason": "Preflight found native auth.sessions.refreshed_at has no time zone, unlike the earlier synthetic fixture/catalog assumption. No apply was attempted on the incompatible candidate.",
+    "change": "Require exact native timestamp-without-time-zone type and explicitly interpret provider-normalized UTC before comparison, independent of caller TimeZone. Mirror the type in both local fixtures; do not alter provider columns.",
+    "redGreen": "Native-shaped install reproduced owner_bootstrap_unsafe_native_catalog. A second RED reproduced valid UTC refresh denial in America/Los_Angeles; corrected source passes valid/future cases in America/Los_Angeles and Pacific/Kiritimati, with rejected consent preserving state.",
+    "primarySources": [
+      "https://github.com/supabase/auth/commit/a4c692f6cb1b8bf4c47ea012872af5ce93382fbf",
+      "https://github.com/supabase/auth/blob/f3425cf7/internal/models/sessions.go"
+    ]
+  },
+  "verification": {
+    "candidateSql": {
+      "tests": 56,
+      "passed": 56,
+      "failed": 0,
+      "executedBy": "parent"
+    },
+    "typecheck": "passed",
+    "focusedEslint": "passed",
+    "independentReview": {
+      "reviewId": "deleg_6c3c6dbc",
+      "passed": true,
+      "securityConcerns": [],
+      "logicErrors": [],
+      "scope": "Native timestamp compatibility correction only; previous full implementation reviews retained separately"
+    },
+    "independentFocusedTests": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+    },
+    "independentSessions": {
+      "checks": 31,
+      "passed": 31,
+      "failed": 0,
+      "complete": true,
+      "serverStopped": true,
+      "runtime": "Signed PostgreSQL18.6, 1464 runtime files verified, synthetic Auth/session data and claims, no native JWT/OTP acceptance"
+    }
+  },
+  "applyAttempted": true,
+  "hostedMigrationInstalled": false,
+  "realOwnerDesignatedOrActivated": false,
+  "frontendDeployed": false,
+  "applyResponseSuccess": false,
+  "readbackVerifiedNotInstalled": true,
+  "readback": {
+    "installedMigrationCount": 9,
+    "bootstrapControl": null,
+    "bootstrapIntents": null,
+    "bootstrapStateFunction": null,
+    "ownerSetupModuleRows": 0,
+    "owners": 0,
+    "staff": 0,
+    "accounts": 1,
+    "audits": 0,
+    "verifiedFactors": 0,
+    "pendingFactors": 1,
+    "markerRows": 1,
+    "alwaysGuards": 4
+  },
+  "managedRoleCompatibilityReview": {
+    "approval": "Review managed-role compatibility; make no live role or account changes",
+    "complete": true,
+    "record": "docs/backend-owner-bootstrap-managed-roles-review.md",
+    "verdict": "Current candidate incompatible; managed-service boundary adaptation proposed, not implemented or approved for installation",
+    "rolesHaveLoginAndBypassRls": true,
+    "rolesInheritReadAll": true,
+    "applicationAssumptionPathsObserved": false,
+    "protectedWriteCapabilitiesObserved": false,
+    "privateSchemaCreateObserved": false,
+    "etlReplicationAndDatabaseCreateObserved": true,
+    "liveRoleOrAccountChanges": false,
+    "furtherApplyAttempted": false
+  },
+  "localAdaptationFollowup": {
+    "record": "docs/backend-owner-bootstrap-managed-roles-results.json",
+    "scope": "Local-only compatibility implementation and review authorized by later continuation",
+    "newHostedInstallationApproval": false,
+    "historicalAttemptNotReplayed": true,
+    "note": "This installation record describes the earlier pre-adaptation attempt and readback, not execution of current SQL"
+  },
+  "installationBlocker": {
+    "roles": ["supabase_read_only_user", "supabase_etl_admin"],
+    "observed": "Read-only catalog evaluation of the candidate environment predicates finds these roles on rejected membership/effective-read paths for protected tables.",
+    "boundary": "The candidate trusts the marker owner and superusers, not these non-superuser provider roles. Do not weaken checks, whitelist role names, revoke platform grants or retry installation without a bounded compatibility review and applicable authorization.",
+    "rpcCaveat": "The single configured-handler attempt returned no confirmed success; its detailed response was not retained. Remote dispatch/error cause is unconfirmed. Independent history/catalog readback conclusively shows no installed migration or partial bootstrap objects. Catalog incompatibility is independently observed, not asserted as the captured RPC error."
+  }
+}

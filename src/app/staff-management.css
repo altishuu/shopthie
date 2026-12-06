@@ -1,0 +1,55 @@
+/* Owner staff controls only; no global layout or animation changes. */
+.staff-management-manager {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.staff-management-manager select {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 14px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 16px;
+}
+.staff-management-manager .identity-button {
+  min-height: 48px;
+  font-size: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.staff-management-manager .identity-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.staff-management-manager input:focus-visible,
+.staff-management-manager select:focus-visible,
+.staff-management-manager button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.staff-management-confirm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-block: 18px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.staff-management-confirm input {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  font-size: 16px;
+  accent-color: var(--ink);
+}
+.staff-management-manager [data-staff-target] dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

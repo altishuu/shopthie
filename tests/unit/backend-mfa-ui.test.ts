@@ -355,6 +355,46 @@ test("verification erases the OTP field before the action and uses only confirme
   assert.doesNotMatch(html, /aria-label="Verify authenticator 1"/);
 });
 
+test("Owner AAL2 explicitly refreshes existing TOTP proof without enrollment or removal", async () => {
+  const owner = {
+    ...ready,
+    role: "owner",
+    aal: "aal2",
+    factors: [{ id: "fixture-factor", status: "verified" }],
+  };
+  let calls = 0;
+  const render = mountManager(async (data) => {
+    calls++;
+    assert.equal(data.get("operation"), "verify");
+    assert.equal(data.get("expected_subject"), owner.subject);
+    assert.equal(data.get("factor_id"), "fixture-factor");
+    return { status: "success", message: "Owner proof refreshed", context: owner };
+  }, owner);
+  const form = elements(render(), "form").find(
+    (node) => node.props["aria-label"] === "Verify authenticator 1",
+  );
+  assert.ok(form, "an already-AAL2 Owner needs explicit recent reauthentication");
+  assert.equal(calls, 0, "rendering never challenges automatically");
+  const { input, event } = formEvent({
+    operation: "verify",
+    expected_subject: owner.subject,
+    factor_id: "fixture-factor",
+    code: "000000",
+  });
+  await submit(form, event);
+  assert.equal(calls, 1);
+  assert.equal(input.value, "");
+  assert.doesNotMatch(
+    require("react-dom/server").renderToStaticMarkup(render()),
+    /Remove authenticator|Set up authenticator|Cancel pending setup/,
+  );
+  assert.doesNotMatch(
+    renderManager({ ...owner, role: "admin" }),
+    /Verify authenticator|Remove authenticator/,
+  );
+  assert.doesNotMatch(renderManager({ ...owner, role: "customer" }), /Verify authenticator/);
+});
+
 test("customer reload permits pending cancellation; staff reload requires operator help without cancel or restart", () => {
   const pending = renderManager(pendingContext);
   assert.match(pending, /cancel.*begin again/i);
@@ -433,7 +473,19 @@ test("staff pending setup retains transient verification but never offers cancel
     await submit(verify, event);
     assert.equal(input.value, "");
     assert.equal(elements(render(), "img").length, 0);
-    assert.equal(elements(render(), "form").length, 0, "enabled staff factor has no removal form");
+    const remainingForms = elements(render(), "form");
+    assert.equal(
+      remainingForms.length,
+      role === "owner" ? 1 : 0,
+      "only Owner keeps explicit recent-proof verification",
+    );
+    assert.equal(
+      remainingForms.some((node) => node.props["aria-label"] === "Remove authenticator 1"),
+      false,
+      "enabled staff factor has no removal form",
+    );
+    if (role === "owner")
+      assert.equal(remainingForms[0].props["aria-label"], "Verify authenticator 1");
     assert.equal(
       ui().confirmMfaResult(enabled, "remove", "fixture-factor", {
         status: "success",

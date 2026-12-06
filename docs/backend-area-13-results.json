@@ -1,9 +1,11 @@
 {
   "area": 13,
-  "status": "implementation-handed-off-reviewed-not-installed",
+  "status": "complete-reviewed-installed-owner-unset",
   "implementationComplete": true,
   "productionReady": false,
-  "hostedMigrationInstalled": false,
+  "hostedMigrationInstalled": true,
+  "installedVersion": "20261109164121",
+  "alignedMigration": "supabase/migrations/20261109164121_owner_bootstrap.sql",
   "activationApproved": false,
   "realOwnerDesignatedOrActivated": false,
   "application": {
@@ -17,20 +19,22 @@
     "browserScope": "Actual built application desktop/mobile guest redirect and no-store/no-private-controls checks. Positive consent/MFA UI tests use fictional DTOs/SDK fixtures and installed React StrictMode/Activity, not native privileged accounts."
   },
   "database": {
-    "embeddedSql": { "tests": 55, "passed": 55, "failed": 0, "verifiedBy": "parent execution of corrected source; includes full unfiltered registry/grant parity" },
+    "embeddedSql": { "tests": 65, "passed": 65, "failed": 0, "verifiedBy": "parent completed full rerun after server-version filename alignment; unchanged reviewed SQL content; all56 prior cases retained" },
     "independentFocusedCorrectionTests": { "tests": 28, "passed": 28, "failed": 0, "overlap": "Subset of candidate SQL55; not additive" },
     "runnerLifecycle": { "tests": 5, "passed": 5, "failed": 0, "verifiedBy": "parent and final independent reviewer executions" },
-    "independentSessions": { "checks": 31, "passed": 31, "failed": 0, "complete": true, "serverStopped": true, "evidence": "Final independent reviewer executed corrected exact-source chain once, deleg_9b1c5470" },
+    "independentSessions": { "checks": 48, "passed": 48, "failed": 0, "complete": true, "serverStopped": true, "evidence": "Parent executed exact-source complete provider-shaped fixture; docs/backend-owner-bootstrap-managed-roles-native-results.json" },
     "runtimeLimit": "Local PostgreSQL18.6 synthetic Auth/session data and claims, non-superuser BYPASSRLS owner, authenticated executable packages; not native hosted17.11 JWT/OTP/GoTrue acceptance"
   },
-  "independentReview": { "passed": true, "reviewId": "deleg_9b1c5470", "record": "docs/backend-area-13-review.json", "outstandingFindings": 0, "scope": "Corrected implementation source only; no live authorization" },
+  "independentReview": { "passed": true, "status": "passed", "reviewId": "deleg_2b5bd448", "record": "docs/backend-owner-bootstrap-managed-roles-code-review.json", "outstandingFindings": 0, "scope": "Current local managed-role compatibility source only; no hosted authorization. Historical reviews retained separately" },
   "productionStaticScan": { "filesScanned": 12, "findings": [], "scope": "In-memory Area13 production source pattern scan, not independent security approval" },
+  "installationRecord": "docs/backend-owner-bootstrap-installation-current.json",
+  "managedRoleAdaptation": "docs/backend-owner-bootstrap-managed-roles-results.json",
   "remainingImplementationGates": [],
   "deferred": [
-    "Hosted migration installation/readback requires separate approval",
+    "Schema-only installation/readback is complete; dedicated real identity selection and activation are still excluded",
     "Real dedicated identity designation and first-Owner activation require separate authorization and secure participation",
     "Native positive JWT/TOTP/GoTrue and provider lock-race acceptance",
     "Recovery, Owner replacement, MFA enrollment/removal, staff management and frontend deployment"
   ],
-  "preservation": "User-staged Area12 index preserved; no staging, commits, pushes, real account/security changes or hosted writes."
+  "preservation": "User work/index preserved; no staging, commits, pushes, real account/security changes or frontend deployment. Only explicitly approved schema-only installation was performed."
 }

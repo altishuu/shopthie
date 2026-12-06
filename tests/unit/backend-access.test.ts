@@ -21,6 +21,72 @@ const enabled = [
   "support",
 ];
 
+test("Area14 audited staff management never grants an unaudited role transition", async () => {
+  const { authorize } = await import("../../src/modules/access/permissions.ts");
+  const owner = { ...customer, role: "owner" as const, aal: "aal2" as const, hasVerifiedMfa: true };
+  assert.deepEqual(
+    authorize(
+      owner,
+      {
+        permission: "staff.manage",
+        resourceOwnerId: otherId,
+        targetRole: "customer",
+        desiredRole: "admin",
+        supportReason: "staff_assignment",
+      },
+      ["profiles", "staff"],
+    ),
+    { allowed: true, requiresAudit: true },
+  );
+});
+
+test("Area14 staff management requires a fixed audit reason", async () => {
+  const { authorize } = await import("../../src/modules/access/permissions.ts");
+  const owner = { ...customer, role: "owner" as const, aal: "aal2" as const, hasVerifiedMfa: true };
+  const request = {
+    permission: "staff.manage",
+    resourceOwnerId: otherId,
+    targetRole: "admin",
+    desiredRole: "customer",
+  };
+  for (const supportReason of ["staff_assignment", "account_security"])
+    assert.deepEqual(authorize(owner, { ...request, supportReason }, ["profiles", "staff"]), {
+      allowed: true,
+      requiresAudit: true,
+    });
+  for (const supportReason of [
+    "",
+    "profile_help",
+    "STAFF_ASSIGNMENT",
+    "staff_assignment ",
+    undefined,
+  ])
+    assert.equal(
+      authorize(owner, { ...request, supportReason }, ["profiles", "staff"]).allowed,
+      false,
+    );
+});
+
+test("Area14 staff management rejects role no-ops", async () => {
+  const { authorize } = await import("../../src/modules/access/permissions.ts");
+  const owner = { ...customer, role: "owner" as const, aal: "aal2" as const, hasVerifiedMfa: true };
+  for (const role of ["customer", "admin"])
+    assert.equal(
+      authorize(
+        owner,
+        {
+          permission: "staff.manage",
+          resourceOwnerId: otherId,
+          targetRole: role,
+          desiredRole: role,
+          supportReason: "account_security",
+        },
+        ["profiles", "staff"],
+      ).allowed,
+      false,
+    );
+});
+
 test("profile support is a separate Customer-only audited scope with explicit staff grants", async () => {
   const { authorize, rolePermissions, permissionDefinitions } =
     await import("../../src/modules/access/permissions.ts");
@@ -183,6 +249,7 @@ test("staff permissions enforce target scope and audited support obligations", a
     resourceOwnerId: otherId,
     targetRole: "customer",
     desiredRole: "admin",
+    supportReason: "staff_assignment",
   };
   assert.equal(authorize(owner, assignment, enabled).allowed, true);
   assert.equal(authorize(admin, assignment, enabled).allowed, false);

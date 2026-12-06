@@ -8,6 +8,7 @@ import { getStaffPageState } from "@/modules/staff/server";
 import type { StaffPageState } from "@/modules/staff/types";
 import { getCustomerLookupPageState } from "@/modules/customer-lookup/server";
 import { getAuditViewPageState } from "@/modules/audit-view/server";
+import { getStaffManagementPageState } from "@/modules/staff-management/server";
 
 export const metadata: Metadata = {
   title: "Staff entry",
@@ -26,6 +27,15 @@ async function StaffContent() {
     state.status === "ready" &&
     auditState?.status === "ready" &&
     auditState.subject === state.entry.subject;
+  const managementState =
+    state.status === "ready" && state.entry.role === "owner"
+      ? await getStaffManagementPageState().catch(() => null)
+      : null;
+  const managementReady =
+    state.status === "ready" &&
+    state.entry.role === "owner" &&
+    managementState?.status === "ready" &&
+    managementState.subject === state.entry.subject;
   return (
     <>
       <p className="eyebrow">Staff access</p>
@@ -44,13 +54,19 @@ async function StaffContent() {
             for your current session. Separately authorized profile support may show a
             customer-supplied, unverified phone after an explicit audited request from a selected
             Customer lookup. Restricted operational audit history is separately gated. Private
-            addresses, email, roles and MFA tools remain unavailable.
+            addresses, email and target MFA tools remain unavailable. Owner-only Admin access
+            management is separately gated and requires recent authenticator verification.
           </p>
-          {(lookupReady || auditReady) && (
+          {(lookupReady || auditReady || managementReady) && (
             <nav className="identity-links" aria-label="Available staff tools">
               {lookupReady && (
                 <Link href="/admin/customers" prefetch={false}>
                   Customer lookup
+                </Link>
+              )}
+              {managementReady && (
+                <Link href="/admin/staff" prefetch={false}>
+                  Admin staff access
                 </Link>
               )}
               {auditReady && (

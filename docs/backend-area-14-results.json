@@ -1,0 +1,50 @@
+{
+  "area": 14,
+  "status": "locally-verified-and-reviewed-hosted-preflight-blocked",
+  "selectedScope": "Owner-only Admin staff management, preserving the Owner freeze",
+  "contract": "docs/backend-area-14-contract.md",
+  "authorization": "User selected this area after granting normal test-phase implementation latitude; reviewed schema-only delivery within this slice, free-only, no real identities/security changes or deployment inferred",
+  "priorArea": { "area": 13, "installedVersion": "20261109164121", "readbackVerified": true, "ownerUnset": true, "postAlignmentSqlPassed": 65, "postAlignmentSessionsPassed": 48 },
+  "nativePreflight": { "engine": "17.11", "staffModuleEnabled": false, "staffManageRoles": ["owner"], "roleRevisionAbsent": true, "currentRoleColumns": ["user_id uuid", "role_id text", "assigned_at timestamptz"], "owners": 0, "auditConstraints": ["primary key"] },
+  "implementationDelegation": "deleg_d183df53",
+  "ownership": { "sqlAndDedicatedFixtures": "SQL worker", "newModuleHeadAndTests": "application worker", "newComponentPageStyleAndUiTests": "UI worker", "sharedPermissionSecurityNavAndDocs": "parent" },
+  "parentVerification": {
+    "auditRequirement": "RED false audit requirement -> GREEN true",
+    "reasonRequirement": "RED missing/flexible reason allowed -> GREEN fixed enums only",
+    "noOpDenial": "RED same-role transition allowed -> GREEN denied",
+    "ownerAal2ExplicitReverify": "RED missing explicit current-code form -> GREEN Owner-only reverify, no automatic challenge/enrollment/removal",
+    "ownerNav": "RED missing link -> GREEN only fresh same-subject Owner readiness; Admin/foreign/denied/error hidden",
+    "sharedAccessAndMfaUi": { "passed": 30, "failed": 0 },
+    "staffNavigationUi": { "passed": 8, "failed": 0 },
+    "scopedFormattingAndLint": "passed for parent-owned shared files",
+    "fullIntegrationBuild": "passed after upgrading Next.js and eslint-config-next from 16.4.3 to 16.4.5",
+    "staticChecks": ["typecheck", "lint", "format", "git diff --check"],
+    "backendSuite": { "passed": 437, "failed": 0, "skipped": 0 },
+    "focusedSuite": { "passed": 74, "failed": 0, "overlapsBackendSuite": true },
+    "productionDependencyAudit": { "reportedVulnerabilities": 0, "developmentDependenciesExcluded": true },
+    "independentPostgresFixture": { "version": "18.7", "passed": 13, "failed": 0, "serverStopped": true, "syntheticAuthOnly": true, "freshFormerAdminDenied": true, "existingRepeatableReadAuditSnapshotStillReadable": true }
+  },
+  "independentReview": {
+    "id": "deleg_05ec4b77",
+    "status": "failed-initial-candidate",
+    "findings": ["Expected non-inheriting authenticator role switch rejected", "Unexpected audit errors could expose an internal 22023 message"]
+  },
+  "reviewCorrections": {
+    "red": "Both focused SQL regressions failed on the initial candidate",
+    "green": { "embeddedSqlPassed": 12, "independentPostgresPassed": 14, "serverStopped": true },
+    "hostedAuthenticatorTopologyVerified": false,
+    "reReview": { "id": "deleg_f9fb443d", "status": "passed-both-local-corrections" }
+  },
+  "hostedStatusAtCheck": "INACTIVE",
+  "schemaApplied": false,
+  "realStaffOrOwnerAssigned": false,
+  "realMfaOrSessionsChanged": false,
+  "frontendDeployed": false,
+  "deferredBoundaries": [
+    "No dedicated real Owner selected/activated; native positive Owner/staff acceptance remains pending secure user participation",
+    "Fresh database-role checks, not universal immediate provider/in-flight-snapshot revocation; native fixture must measure the boundary",
+    "Mandatory staff audit records added; existing restricted audit viewer expansion explicitly separate",
+    "Provider administrative/replication interference excluded as already documented",
+    "No source snapshots/archives/manifests, Git staging/commits/pushes or unrelated project changes"
+  ]
+}

@@ -157,14 +157,17 @@ export function authorize(
       }
       break;
     case "staff_assignment":
+      if (!["staff_assignment", "account_security"].includes(request.supportReason ?? ""))
+        return { allowed: false, reason: "staff_reason_required" };
       if (
         !request.resourceOwnerId ||
         request.resourceOwnerId === actor.userId ||
         !["customer", "admin"].includes(request.targetRole ?? "") ||
-        !["customer", "admin"].includes(request.desiredRole ?? "")
+        !["customer", "admin"].includes(request.desiredRole ?? "") ||
+        request.desiredRole === request.targetRole
       )
         return { allowed: false, reason: "target_restricted" };
-      break;
+      return { allowed: true, requiresAudit: true };
     case "audit":
       if (actor.role !== "owner" && request.auditActorId !== actor.userId) {
         return { allowed: false, reason: "audit_scope_restricted" };

@@ -159,7 +159,9 @@ export function SecurityManager({ initialContext }: { initialContext: MfaContext
         <ul className="security-factors" aria-label="Authenticators">
           {context.factors.map((factor, index) => {
             const verified = factor.status === "verified";
-            const canVerify = verified ? context.aal === "aal1" : setup?.factorId === factor.id;
+            const canVerify = verified
+              ? context.aal === "aal1" || context.role === "owner"
+              : setup?.factorId === factor.id;
             const canRemove = verified && context.role === "customer" && context.aal === "aal2";
             const operation = canRemove ? "remove" : "verify";
             return (

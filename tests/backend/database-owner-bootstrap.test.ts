@@ -4,12 +4,22 @@ import test from "node:test";
 import { createAuthFixture, customerId, otherId } from "./auth-fixture.ts";
 
 const directory = new URL("../../supabase/migrations/", import.meta.url);
-const migration = "20261106020000_owner_bootstrap.sql";
+const migration = "20261109164121_owner_bootstrap.sql";
 const session = "00000000-0000-4000-8000-000000000010";
 const factor = "00000000-0000-4000-8000-000000000011";
 const approval = "00000000-0000-4000-8000-000000000012";
 // Enum-shaped provider fixtures + synthetic claims, never native JWT/MFA proof.
-async function fixture(install = true) {
+// Membership/ACL analogue only: no Supautils/event-trigger control plane or
+// replication pipeline is reproduced or certified by this embedded fixture.
+const platformRoles = `
+  create role supabase_privileged_role nologin;
+  create role supabase_read_only_user login inherit bypassrls nosuperuser nocreaterole nocreatedb noreplication;
+  create role supabase_etl_admin login inherit bypassrls nosuperuser nocreaterole nocreatedb replication;
+  grant pg_read_all_data,pg_monitor to supabase_read_only_user,supabase_etl_admin;
+  grant supabase_privileged_role to supabase_etl_admin;
+  do $$begin execute format('grant create on database %I to supabase_etl_admin',current_database()); end$$;
+`;
+async function fixture(install = true, platform = false) {
   const db = await createAuthFixture();
   await db.exec(`create role service_role nologin;
     alter table auth.users add column email_confirmed_at timestamptz,
@@ -23,15 +33,23 @@ async function fixture(install = true) {
     alter table auth.mfa_factors drop constraint mfa_factors_status_check;
     alter table auth.mfa_factors alter column status type auth.factor_status using status::auth.factor_status;
     create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id) on delete cascade,
-      factor_id uuid,aal auth.aal_level,not_after timestamptz,created_at timestamptz,refreshed_at timestamptz);`);
+      factor_id uuid,aal auth.aal_level,not_after timestamptz,created_at timestamptz,refreshed_at timestamp without time zone);`);
   for (const name of (await readdir(directory))
     .filter((n) => /^\d+_.+\.sql$/.test(n) && n < migration)
     .sort())
     await db.exec(await readFile(new URL(name, directory), "utf8"));
   await db.exec(`insert into auth.users(id,email_confirmed_at) values ('${customerId}',clock_timestamp()),('${otherId}',clock_timestamp());
     insert into auth.mfa_factors(id,user_id,status) values ('${factor}','${customerId}','verified');
-    insert into auth.sessions values ('${session}','${customerId}','${factor}','aal2',clock_timestamp()+interval '1 hour',clock_timestamp()-interval '1 hour',clock_timestamp());`);
-  if (install) await db.exec(await readFile(new URL(migration, directory), "utf8"));
+    insert into auth.sessions values ('${session}','${customerId}','${factor}','aal2',clock_timestamp()+interval '1 hour',clock_timestamp()-interval '1 hour',clock_timestamp() at time zone 'UTC');`);
+  if (platform) await db.exec(platformRoles);
+  if (install) {
+    try {
+      await db.exec(await readFile(new URL(migration, directory), "utf8"));
+    } catch (error) {
+      await db.close();
+      throw error;
+    }
+  }
   return db;
 }
 async function claims(
@@ -81,6 +99,466 @@ async function consent(db: Awaited<ReturnType<typeof fixture>>, id: string) {
     }>("select public.shopthie_owner_bootstrap_consent($1) state", [id])
   ).rows[0].state;
 }
+
+async function rejectPlatformDrift(
+  db: Awaited<ReturnType<typeof fixture>>,
+  changes: string[],
+  expected = /owner_bootstrap_unsafe/,
+) {
+  await claims(db);
+  const id = await designate(db);
+  const result = await consent(db, id);
+  const before = await snapshot(db);
+  const pins = async () =>
+    (
+      await db.query(
+        "select * from shopthie_private.owner_bootstrap_platform_readers order by role_name",
+      )
+    ).rows;
+  const pinned = await pins();
+  for (const ddl of changes) {
+    for (const transition of [
+      () => db.query("select shopthie_private.owner_bootstrap_assert_environment()"),
+      () => db.query("select shopthie_private.designate_first_owner($1,$2)", [customerId, otherId]),
+      () =>
+        db.query("select shopthie_private.activate_first_owner($1,$2,$3)", [
+          id,
+          result.intent.id,
+          approval,
+        ]),
+    ]) {
+      await db.exec("begin");
+      try {
+        await db.exec(ddl);
+        const drifted = await snapshot(db);
+        await db.exec("savepoint rejected_transition");
+        await assert.rejects(transition(), expected, ddl);
+        await db.exec("rollback to savepoint rejected_transition");
+        assert.deepEqual(await snapshot(db), drifted, ddl);
+      } finally {
+        await db.exec("rollback");
+      }
+      assert.deepEqual(await snapshot(db), before, ddl);
+      assert.deepEqual(await pins(), pinned, `no runtime recapture: ${ddl}`);
+    }
+    await db.query("select shopthie_private.owner_bootstrap_assert_environment()");
+  }
+  await db.query("select shopthie_private.activate_first_owner($1,$2,$3)", [
+    id,
+    result.intent.id,
+    approval,
+  ]);
+  assert.equal((await state(db)).status, "completed");
+}
+
+test("managed platform reader attribute drift rejects without consuming and recovers", async () => {
+  const db = await fixture(true, true);
+  try {
+    await rejectPlatformDrift(
+      db,
+      [
+        "alter role supabase_read_only_user nologin",
+        "alter role supabase_read_only_user noinherit",
+        "alter role supabase_read_only_user nobypassrls",
+        "alter role supabase_read_only_user superuser",
+        "alter role supabase_read_only_user createrole",
+        "alter role supabase_read_only_user createdb",
+        "alter role supabase_read_only_user replication",
+        "alter role supabase_etl_admin noreplication",
+        "alter role supabase_etl_admin nologin",
+      ],
+      /owner_bootstrap_unsafe_platform_reader/,
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("managed platform reader membership graph and grant options are exact", async () => {
+  const db = await fixture(true, true);
+  try {
+    await rejectPlatformDrift(
+      db,
+      [
+        "revoke pg_monitor from supabase_read_only_user",
+        "revoke pg_read_all_data from supabase_etl_admin",
+        "revoke supabase_privileged_role from supabase_etl_admin",
+        "grant pg_monitor to supabase_read_only_user with admin true",
+        "grant pg_read_all_data to supabase_etl_admin with inherit false",
+        "grant supabase_privileged_role to supabase_etl_admin with set false",
+        "create role unexpected_group nologin; grant unexpected_group to supabase_read_only_user",
+        "create role unexpected_group nologin; grant unexpected_group to supabase_privileged_role",
+        "revoke pg_read_all_stats from pg_monitor",
+        "grant pg_read_all_stats to pg_monitor with admin true",
+        "grant pg_read_all_stats to pg_monitor with inherit false",
+        "grant pg_read_all_stats to pg_monitor with set false",
+      ],
+      /owner_bootstrap_unsafe_platform_reader/,
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("managed platform baseline pins exact identities in both supported fixtures", async () => {
+  for (const platform of [false, true]) {
+    const db = await fixture(true, platform);
+    try {
+      const names = platform
+        ? [
+            "supabase_read_only_user",
+            "supabase_etl_admin",
+            "pg_read_all_data",
+            "pg_monitor",
+            "pg_read_all_settings",
+            "pg_read_all_stats",
+            "pg_stat_scan_tables",
+            "supabase_privileged_role",
+          ].sort()
+        : [];
+      assert.deepEqual(
+        (
+          await db.query<{ role_name: string; exact: boolean }>(`select b.role_name,
+          (b.role_oid=u.oid and b.role_name=u.rolname) exact
+          from shopthie_private.owner_bootstrap_platform_readers b
+          left join pg_roles u on u.oid=b.role_oid order by b.role_name`)
+        ).rows,
+        names.map((role_name) => ({ role_name, exact: true })),
+      );
+      const roles = (
+        await db.query(`select rolname,rolcanlogin,rolinherit,rolbypassrls,
+        rolsuper,rolcreaterole,rolcreatedb,rolreplication from pg_roles
+        where rolname in ('supabase_read_only_user','supabase_etl_admin') order by rolname`)
+      ).rows;
+      assert.deepEqual(
+        roles,
+        platform
+          ? ["supabase_etl_admin", "supabase_read_only_user"].map((rolname) => ({
+              rolname,
+              rolcanlogin: true,
+              rolinherit: true,
+              rolbypassrls: true,
+              rolsuper: false,
+              rolcreaterole: false,
+              rolcreatedb: false,
+              rolreplication: rolname === "supabase_etl_admin",
+            }))
+          : [],
+      );
+      const graph = (
+        await db.query(`select u.rolname member,p.rolname parent,
+        m.admin_option,m.inherit_option,m.set_option from pg_auth_members m
+        join pg_roles u on u.oid=m.member join pg_roles p on p.oid=m.roleid
+        where u.rolname in ('pg_monitor','supabase_read_only_user','supabase_etl_admin','supabase_privileged_role')
+        order by u.rolname,p.rolname`)
+      ).rows;
+      const edges = [
+        ["pg_monitor", "pg_read_all_settings"],
+        ["pg_monitor", "pg_read_all_stats"],
+        ["pg_monitor", "pg_stat_scan_tables"],
+        ...(platform
+          ? [
+              ["supabase_etl_admin", "pg_monitor"],
+              ["supabase_etl_admin", "pg_read_all_data"],
+              ["supabase_etl_admin", "supabase_privileged_role"],
+              ["supabase_read_only_user", "pg_monitor"],
+              ["supabase_read_only_user", "pg_read_all_data"],
+            ]
+          : []),
+      ];
+      assert.deepEqual(
+        graph,
+        edges.map(([member, parent]) => ({
+          member,
+          parent,
+          admin_option: false,
+          inherit_option: true,
+          set_option: true,
+        })),
+      );
+      assert.deepEqual(
+        (
+          await db.query(`select c.relowner=m.relowner same_owner,c.relrowsecurity,
+        not exists(select 1 from aclexplode(c.relacl) a where a.grantee<>c.relowner) no_grants
+        from pg_class c cross join pg_class m
+        where c.oid='shopthie_private.owner_bootstrap_platform_readers'::regclass
+        and m.oid='shopthie_private.owner_freeze_cutover'::regclass`)
+        ).rows,
+        [{ same_owner: true, relrowsecurity: true, no_grants: true }],
+      );
+    } finally {
+      await db.close();
+    }
+  }
+});
+
+test("managed platform principals never gain operator, helper, wrapper or private write authority", async () => {
+  const db = await fixture(true, true);
+  try {
+    await claims(db);
+    const id = await designate(db);
+    const result = await consent(db, id);
+    const before = await snapshot(db);
+    for (const role of ["supabase_read_only_user", "supabase_etl_admin"]) {
+      await db.exec(`set role ${role}`);
+      try {
+        // The provider-shaped global read is acknowledged, not hidden by RLS.
+        assert.equal(
+          (await db.query("select * from shopthie_private.owner_bootstrap_control")).rows.length,
+          1,
+        );
+        await assert.rejects(designate(db), /permission denied/);
+        await assert.rejects(
+          db.query("select shopthie_private.activate_first_owner($1,$2,$3)", [
+            id,
+            result.intent.id,
+            approval,
+          ]),
+          /permission denied/,
+        );
+        for (const sql of [
+          "select shopthie_private.owner_bootstrap_assert_environment()",
+          "select shopthie_private.owner_bootstrap_modules()",
+          "select public.shopthie_owner_bootstrap_state()",
+          `select public.shopthie_owner_bootstrap_consent('${id}'::uuid)`,
+          "update shopthie_private.owner_bootstrap_control set designated_by=current_user",
+          "truncate shopthie_private.owner_bootstrap_platform_readers",
+          "create table shopthie_private.platform_escape(id int)",
+          "set session_replication_role=replica",
+        ])
+          await assert.rejects(db.exec(sql), /permission denied/, `${role}: ${sql}`);
+      } finally {
+        await db.exec("reset role");
+      }
+      assert.deepEqual(await snapshot(db), before);
+      // Even a trusted fixture-only accidental EXECUTE grant cannot convert
+      // a provider role into an operator through fabricated application claims.
+      await db.exec(
+        `begin; grant execute on function shopthie_private.owner_bootstrap_assert_environment() to ${role}; set local role ${role}`,
+      );
+      try {
+        await assert.rejects(
+          db.query("select shopthie_private.owner_bootstrap_assert_environment()"),
+          /owner_bootstrap_operator_denied/,
+        );
+      } finally {
+        await db.exec("rollback");
+      }
+    }
+  } finally {
+    await db.close();
+  }
+});
+
+test("managed platform identities, recreation and baseline tampering fail closed", async () => {
+  const db = await fixture(true, true);
+  try {
+    await rejectPlatformDrift(db, [
+      "alter role supabase_read_only_user rename to renamed_platform_reader",
+      "alter role supabase_privileged_role rename to renamed_platform_group",
+      `drop role supabase_read_only_user;
+        create role supabase_read_only_user login inherit bypassrls nosuperuser nocreaterole nocreatedb noreplication;
+        grant pg_read_all_data,pg_monitor to supabase_read_only_user`,
+      `drop role supabase_privileged_role; create role supabase_privileged_role nologin;
+        grant supabase_privileged_role to supabase_etl_admin`,
+      "drop role supabase_read_only_user",
+      "drop owned by supabase_etl_admin; drop role supabase_read_only_user,supabase_etl_admin",
+      "delete from shopthie_private.owner_bootstrap_platform_readers where role_name='pg_monitor'",
+      "truncate shopthie_private.owner_bootstrap_platform_readers",
+      "update shopthie_private.owner_bootstrap_platform_readers set role_oid=0 where role_name='supabase_read_only_user'",
+      "update shopthie_private.owner_bootstrap_platform_readers set role_name='impostor' where role_name='pg_monitor'",
+      "alter table shopthie_private.owner_bootstrap_platform_readers owner to anon",
+      "alter table shopthie_private.owner_bootstrap_platform_readers disable row level security",
+      "grant select on shopthie_private.owner_bootstrap_platform_readers to public",
+      "grant select(role_oid) on shopthie_private.owner_bootstrap_platform_readers to anon",
+      "create role baseline_reader nologin; grant baseline_reader to service_role; grant select on shopthie_private.owner_bootstrap_platform_readers to baseline_reader",
+      "grant update(role_oid) on shopthie_private.owner_bootstrap_platform_readers to supabase_etl_admin",
+    ]);
+  } finally {
+    await db.close();
+  }
+});
+
+test("managed platform read exception never exempts non-read privileges or assumption paths", async () => {
+  const db = await fixture(true, true);
+  try {
+    await rejectPlatformDrift(db, [
+      ...["insert", "update", "delete", "truncate", "trigger", "references"].map(
+        (privilege) =>
+          `grant ${privilege} on shopthie_private.owner_bootstrap_control to supabase_read_only_user`,
+      ),
+      "grant update(designated_by) on shopthie_private.owner_bootstrap_control to supabase_etl_admin",
+      "grant insert(role_oid),references(role_name) on shopthie_private.owner_bootstrap_platform_readers to supabase_read_only_user",
+      "grant create on schema shopthie_private to supabase_etl_admin",
+      "grant execute on function shopthie_private.owner_bootstrap_modules() to supabase_read_only_user",
+      "grant execute on function shopthie_private.activate_first_owner(uuid,uuid,uuid) to supabase_etl_admin",
+      "grant execute on function public.shopthie_owner_bootstrap_state() to supabase_read_only_user",
+      "alter table shopthie_private.owner_bootstrap_control owner to supabase_etl_admin",
+      "grant pg_write_all_data to supabase_read_only_user",
+      `do $$declare marker_owner name; begin
+        select pg_get_userbyid(relowner) into marker_owner from pg_class where oid='shopthie_private.owner_freeze_cutover'::regclass;
+        execute format('grant %I to supabase_etl_admin',marker_owner); end$$`,
+      "grant set on parameter session_replication_role to supabase_etl_admin",
+      "grant alter system on parameter session_replication_role to supabase_read_only_user",
+      "grant update on shopthie_private.owner_bootstrap_control to supabase_privileged_role",
+      "grant supabase_read_only_user to anon",
+      "grant supabase_etl_admin to authenticated",
+      "create role unexpected_member nologin; grant supabase_read_only_user to unexpected_member",
+      "create role unexpected_member nologin noinherit; grant supabase_etl_admin to unexpected_member",
+      "create role unexpected_member nologin noinherit; create role middle_group nologin; grant supabase_read_only_user to middle_group; grant middle_group to unexpected_member",
+      "create role unknown_reader login bypassrls; grant pg_read_all_data to unknown_reader",
+      "create role unknown_reader login bypassrls; grant select on shopthie_private.owner_bootstrap_control to unknown_reader",
+      "create role unknown_reader nologin noinherit; grant pg_read_all_data to unknown_reader",
+    ]);
+  } finally {
+    await db.close();
+  }
+});
+
+test("managed platform baseline cannot be added after a default installation", async () => {
+  const db = await fixture();
+  try {
+    await rejectPlatformDrift(
+      db,
+      [
+        platformRoles,
+        "create role supabase_read_only_user login inherit bypassrls",
+        "create role supabase_etl_admin login inherit bypassrls replication",
+      ],
+      /owner_bootstrap_unsafe_platform_reader/,
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("managed platform installation rejects partial, lookalike and drifted capability baselines atomically", async () => {
+  const db = await fixture(false, true);
+  const source = await readFile(new URL(migration, directory), "utf8");
+  const baseline = async () =>
+    (
+      await db.query(`select jsonb_build_array(
+    (select jsonb_agg(r order by user_id) from shopthie_private.app_user_roles r),
+    (select jsonb_agg(e order by id) from shopthie_private.audit_events e),
+    (select relfilenode from pg_class where oid='shopthie_private.owner_freeze_cutover'::regclass),
+    (select jsonb_agg(m order by id) from shopthie_private.app_modules m)) state`)
+    ).rows;
+  try {
+    const before = await baseline();
+    for (const ddl of [
+      "drop role supabase_read_only_user",
+      "drop owned by supabase_etl_admin; drop role supabase_etl_admin",
+      "alter role supabase_read_only_user nobypassrls",
+      "alter role supabase_etl_admin noreplication",
+      "revoke pg_monitor from supabase_read_only_user",
+      "grant pg_read_all_data to supabase_read_only_user with admin true",
+      "grant pg_monitor to supabase_etl_admin with inherit false",
+      "grant supabase_privileged_role to supabase_etl_admin with set false",
+      "create role lookalike_reader login inherit bypassrls; grant pg_read_all_data to lookalike_reader",
+      "grant supabase_etl_admin to authenticated",
+      "grant create on schema shopthie_private to supabase_read_only_user",
+      "alter default privileges in schema shopthie_private grant update on tables to supabase_etl_admin",
+      "alter default privileges in schema shopthie_private grant execute on functions to supabase_read_only_user",
+    ]) {
+      await db.exec("begin");
+      try {
+        await db.exec(ddl);
+        await assert.rejects(db.exec(source), /owner_bootstrap_unsafe/, ddl);
+      } finally {
+        await db.exec("rollback");
+      }
+      assert.deepEqual(await baseline(), before, ddl);
+      assert.deepEqual(
+        (
+          await db.query(`select
+        to_regclass('shopthie_private.owner_bootstrap_platform_readers') pins,
+        to_regclass('shopthie_private.owner_bootstrap_control') control,
+        to_regclass('shopthie_private.owner_bootstrap_intents') intents,
+        to_regprocedure('shopthie_private.activate_first_owner(uuid,uuid,uuid)') operator`)
+        ).rows,
+        [{ pins: null, control: null, intents: null, operator: null }],
+      );
+    }
+    await db.exec(source);
+    await claims(db);
+    assert.equal((await state(db)).status, "unavailable");
+    await designate(db);
+  } finally {
+    await db.close();
+  }
+});
+
+test("managed platform readers install closed and permit the exact synthetic bootstrap flow", async () => {
+  const db = await fixture(true, true);
+  try {
+    await claims(db);
+    assert.deepEqual(await state(db), {
+      subject: customerId,
+      status: "unavailable",
+      designation: null,
+    });
+    assert.deepEqual(
+      (await db.query("select role_id from shopthie_private.app_user_roles order by user_id")).rows,
+      [{ role_id: "customer" }, { role_id: "customer" }],
+    );
+    const id = await designate(db);
+    await db.exec("set role authenticated");
+    const result = await consent(db, id);
+    await db.exec("reset role");
+    await db.query("select shopthie_private.activate_first_owner($1,$2,$3)", [
+      id,
+      result.intent.id,
+      approval,
+    ]);
+    assert.equal((await state(db)).status, "completed");
+    assert.deepEqual(
+      (
+        await db.query(
+          "select event_type from shopthie_private.audit_events where event_type like 'owner.bootstrap.%' order by event_type",
+        )
+      ).rows,
+      ["activate", "consent", "designate"].map((event) => ({
+        event_type: `owner.bootstrap.${event}`,
+      })),
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("native UTC-naive refreshed_at is timezone-independent and future refresh fails without writes", async () => {
+  const db = await fixture();
+  try {
+    await claims(db);
+    const id = await designate(db);
+    for (const zone of ["America/Los_Angeles", "Pacific/Kiritimati"]) {
+      await db.query("select set_config('TimeZone',$1,false)", [zone]);
+      await db.exec(
+        "update auth.sessions set refreshed_at=(clock_timestamp() at time zone 'UTC')-interval '1 minute'",
+      );
+      assert.equal((await state(db)).status, "ready", `${zone}: actual UTC refresh is current`);
+      await db.exec(
+        "update auth.sessions set refreshed_at=(clock_timestamp() at time zone 'UTC')+interval '1 hour'",
+      );
+      assert.equal((await state(db)).status, "mfa_required", `${zone}: future UTC refresh denied`);
+      const before = await snapshot(db);
+      await assert.rejects(consent(db, id), /owner_bootstrap_denied/);
+      assert.deepEqual(await snapshot(db), before);
+    }
+    await db.exec(
+      "set time zone 'UTC'; update auth.sessions set refreshed_at=clock_timestamp() at time zone 'UTC'",
+    );
+    const result = await consent(db, id);
+    await db.query("select shopthie_private.activate_first_owner($1,$2,$3)", [
+      id,
+      result.intent.id,
+      approval,
+    ]);
+    assert.equal((await state(db)).status, "completed");
+  } finally {
+    await db.close();
+  }
+});
 
 test("closed by default; exact self-only state, explicit designation, consent never promotes", async () => {
   const db = await fixture();
@@ -590,6 +1068,7 @@ test("installation requires zero Owners and the exact native session enum/column
      update shopthie_private.app_user_roles set role_id='owner' where user_id='${customerId}';
      alter table shopthie_private.app_user_roles enable always trigger owner_freeze_guard;`,
     "alter table auth.sessions alter column aal type text using aal::text",
+    "alter table auth.sessions alter column refreshed_at type timestamptz using refreshed_at at time zone 'UTC'",
   ]) {
     const db = await fixture(false);
     try {
