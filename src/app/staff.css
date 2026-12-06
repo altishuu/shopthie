@@ -57,10 +57,10 @@
   line-height: 1.5;
 }
 .customer-status-confirm input {
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
   margin: 0;
-  font-size: 16px;
   accent-color: var(--ink);
 }
