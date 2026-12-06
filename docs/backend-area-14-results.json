@@ -1,6 +1,13 @@
 {
   "area": 14,
-  "status": "locally-verified-and-reviewed-hosted-preflight-blocked",
+  "status": "locally-verified-and-reviewed-hosted-installation-rejected",
+  "hostedInstallationAttempt": {
+    "pendingMigration": "20261109165944",
+    "outcome": "staff_assert_environment rejected installation (SQLSTATE 42501)",
+    "readback": { "migrationRecorded": false, "roleRevisionInstalled": false, "readinessRpcInstalled": false, "staffEnabled": false, "ownerCount": 0 },
+    "catalogMismatch": "Hosted managed Storage can SET ROLE authenticator, managed Realtime can SET ROLE authenticated, and the CLI login can SET ROLE to postgres (the freeze marker owner). These direct edges are non-inheriting and non-admin but violate the current role-graph assertions. This establishes catalog incompatibility, not necessarily the first failing assertion.",
+    "localReproduction": "Exact migration rejected with each synthetic role path independently and with all three together. After each rejection, role data was unchanged, staff remained disabled, and the readiness RPC and revision column were absent. Positive control installed when those edges were removed. The synthetic fixture does not establish native provider behavior."
+  },
   "selectedScope": "Owner-only Admin staff management, preserving the Owner freeze",
   "contract": "docs/backend-area-14-contract.md",
   "authorization": "User selected this area after granting normal test-phase implementation latitude; reviewed schema-only delivery within this slice, free-only, no real identities/security changes or deployment inferred",

@@ -458,6 +458,59 @@ test("install ACL: unsafe defaults reject atomically with unchanged prior data",
   }
 });
 
+test("install: hosted managed-role SET edges reject atomically", async () => {
+  const db = await fixture({ install: false });
+  try {
+    const edges = [
+      ["storage_admin", "authenticator"],
+      ["realtime_admin", "anon"],
+      ["realtime_admin", "authenticated"],
+      ["realtime_admin", "service_role"],
+      ["supabase_cli_login", "postgres"],
+    ] as const;
+    await db.exec(`create role authenticator login noinherit;
+      alter role service_role noinherit;
+      create role storage_admin login noinherit createrole;
+      create role realtime_admin nologin noinherit;
+      create role supabase_cli_login login noinherit;
+      grant authenticated to authenticator with admin false, inherit false, set true;`);
+    const migration = await readFile(new URL(candidate, directory), "utf8");
+    for (const selection of [[edges[0]], edges.slice(1, 4), [edges[4]], edges]) {
+      for (const [member, parent] of selection)
+        await db.exec(`grant ${parent} to ${member} with admin false, inherit false, set true`);
+      const before = await db.query(
+        "select user_id,role_id,assigned_at from shopthie_private.app_user_roles order by user_id",
+      );
+      await assert.rejects(db.exec(migration), /staff_management_denied/);
+      await db.exec("rollback");
+      assert.deepEqual(
+        (
+          await db.query(
+            "select user_id,role_id,assigned_at from shopthie_private.app_user_roles order by user_id",
+          )
+        ).rows,
+        before.rows,
+        JSON.stringify(selection),
+      );
+      for (const [member, parent] of selection) {
+        await db.exec(`revoke ${parent} from ${member}`);
+      }
+      const catalog = await db.query<{ enabled: boolean; rpc: boolean; revision: boolean }>(
+        `select (select enabled from shopthie_private.app_modules where id='staff') as enabled,
+          to_regprocedure('public.shopthie_staff_management_ready()') is not null as rpc,
+          exists(select 1 from pg_attribute where attrelid='shopthie_private.app_user_roles'::regclass
+            and attname='role_revision' and not attisdropped) as revision`,
+      );
+      assert.deepEqual(catalog.rows, [{ enabled: false, rpc: false, revision: false }]);
+    }
+    // Positive control: the same fixture installs once the extra edges are absent.
+    await db.exec(migration);
+    assert.equal(await ready(db), true);
+  } finally {
+    await db.close();
+  }
+});
+
 test("ACL/parity: only authenticated RPCs, unchanged permissions and disabled support", async () => {
   const db = await fixture();
   try {
