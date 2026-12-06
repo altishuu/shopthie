@@ -99,9 +99,12 @@ def command(args, **kw):
                           text=True, timeout=40, **kw)
 
 
+FIXTURE_ROOT = 'fixture_root'
+
+
 def psql_args():
     return [binpath('psql'), '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=terse',
-            '-h', str(SOCKET), '-p', '57993', '-U', 'fixture_root', '-d', DB]
+            '-h', str(SOCKET), '-p', '57993', '-U', FIXTURE_ROOT, '-d', DB]
 
 
 def run(sql=None, file=None, role=None):

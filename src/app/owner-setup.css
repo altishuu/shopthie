@@ -26,7 +26,7 @@
 }
 .owner-setup-manager .owner-setup-confirm {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: 20px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   min-height: 44px;
@@ -34,8 +34,9 @@
   line-height: 1.5;
 }
 .owner-setup-manager .owner-setup-confirm input {
-  width: 44px;
-  height: 44px;
+  min-height: 18px;
+  width: 18px;
+  height: 18px;
   margin: 0;
 }
 .owner-setup-manager :is(button, input, a):focus-visible {

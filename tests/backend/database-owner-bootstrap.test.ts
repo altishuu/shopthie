@@ -45,6 +45,9 @@ async function fixture(install = true, platform = false) {
   if (install) {
     try {
       await db.exec(await readFile(new URL(migration, directory), "utf8"));
+      await db.exec(
+        await readFile(new URL("20261109165000_owner_cli_compat.sql", directory), "utf8"),
+      );
     } catch (error) {
       await db.close();
       throw error;

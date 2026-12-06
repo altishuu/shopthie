@@ -66,7 +66,7 @@ export async function fixture(options: { install?: boolean; zero?: boolean } = {
     const files = (await readdir(directory))
       .filter((n) => /^\d+_.+\.sql$/.test(n) && n < candidate)
       .sort();
-    if (files.length !== 10) throw new Error("expected exactly ten actual prior migrations");
+    if (files.length !== 11) throw new Error("expected exactly eleven actual prior migrations");
     for (const file of files) await db.exec(await readFile(new URL(file, directory), "utf8"));
     await db.exec(`insert into auth.users(id,email_confirmed_at) values ('${owner}',clock_timestamp()),('${target}',clock_timestamp());
       insert into auth.mfa_factors(id,user_id,status) values ('${factor}','${owner}','verified'),('${targetFactor}','${target}','verified');

@@ -49,7 +49,161 @@ def audits():
 
 def experiment():
     bootstrap.setup()
-    r.ok('create role authenticator login noinherit; grant anon, authenticated, service_role to authenticator with inherit false;')
+    r.ok('''alter role fixture_owner login inherit createdb createrole replication;
+
+      create role fixture_alternate_grantor superuser;
+      create role cli_login_postgres login noinherit;
+      create role supabase_storage_admin login noinherit createrole;
+      create role supabase_realtime_admin nologin noinherit;
+      create role authenticator login noinherit;
+
+      grant fixture_owner to cli_login_postgres with admin false, inherit false, set true granted by supabase_admin;
+      grant authenticator to supabase_storage_admin with admin false, inherit false, set true granted by supabase_admin;
+      grant anon,authenticated,service_role to supabase_realtime_admin with admin false, inherit false, set true granted by supabase_admin;
+      grant anon,authenticated,service_role to authenticator with admin false, inherit false, set true granted by supabase_admin;
+      grant anon,authenticated,authenticator,pg_create_subscription,pg_monitor,pg_read_all_data,pg_signal_backend,service_role
+        to fixture_owner with admin true, inherit true, set true granted by supabase_admin;
+      grant supabase_privileged_role to fixture_owner with admin false, inherit true, set true granted by supabase_admin;''')
+    r.check('synthetic CLI owner edge and owner outgoing grant options match the recorded topology',
+            r.ok("""select (
+              (select count(*) from pg_auth_members where roleid='fixture_owner'::regrole)=1
+              and exists(select 1 from pg_auth_members where roleid='fixture_owner'::regrole
+                and member='cli_login_postgres'::regrole and grantor='supabase_admin'::regrole
+                and not admin_option and not inherit_option and set_option)
+              and (select count(*) from pg_auth_members where member='fixture_owner'::regrole)=9
+              and (select count(*) from pg_auth_members where member='fixture_owner'::regrole
+                and grantor='supabase_admin'::regrole and inherit_option and set_option
+                and admin_option=(roleid<>'supabase_privileged_role'::regrole)
+                and roleid in ('anon'::regrole,'authenticated'::regrole,'authenticator'::regrole,
+                  'pg_create_subscription'::regrole,'pg_monitor'::regrole,'pg_read_all_data'::regrole,
+                  'pg_signal_backend'::regrole,'service_role'::regrole,'supabase_privileged_role'::regrole))=9
+            )""") == 't',
+            r.ok("""select coalesce(jsonb_agg(jsonb_build_object(
+              'member',member::regrole::text,'parent',roleid::regrole::text,
+              'grantor',grantor::regrole::text,'admin',admin_option,
+              'inherit',inherit_option,'set',set_option) order by member,roleid,grantor),'[]'::jsonb)
+              from pg_auth_members where member='fixture_owner'::regrole or roleid='fixture_owner'::regrole"""))
+    r.check('exact approved CLI, Storage, Realtime, gateway, and postgres role graph',
+            r.ok("""select (
+              (select rolcanlogin and not rolinherit and not rolsuper and not rolcreatedb
+                and not rolcreaterole and not rolreplication and not rolbypassrls
+                from pg_roles where rolname='cli_login_postgres')
+              and (select rolcanlogin and not rolinherit and not rolsuper and not rolcreatedb
+                and rolcreaterole and not rolreplication and not rolbypassrls
+                from pg_roles where rolname='supabase_storage_admin')
+              and (select not rolcanlogin and not rolinherit and not rolsuper and not rolcreatedb
+                and not rolcreaterole and not rolreplication and not rolbypassrls
+                from pg_roles where rolname='supabase_realtime_admin')
+              and (select rolcanlogin and not rolinherit and not rolsuper and not rolcreatedb
+                and not rolcreaterole and not rolreplication and not rolbypassrls
+                from pg_roles where rolname='authenticator')
+              and (select not rolsuper and rolcanlogin and rolinherit and rolcreatedb and rolcreaterole
+                and rolreplication and rolbypassrls from pg_roles where rolname='fixture_owner')
+              and (select count(*) from pg_auth_members where member in
+                ('cli_login_postgres'::regrole,'supabase_storage_admin'::regrole,
+                 'supabase_realtime_admin'::regrole,'authenticator'::regrole)
+                and grantor<>'supabase_admin'::regrole)=0
+              and (select count(*) from pg_auth_members where member='cli_login_postgres'::regrole)=1
+              and (select count(*) from pg_auth_members where roleid='cli_login_postgres'::regrole)=0
+              and exists(select 1 from pg_auth_members where member='cli_login_postgres'::regrole
+                and roleid='fixture_owner'::regrole and not admin_option and not inherit_option and set_option
+                and grantor='supabase_admin'::regrole)
+              and (select count(*) from pg_auth_members where member='supabase_storage_admin'::regrole)=1
+              and exists(select 1 from pg_auth_members where member='supabase_storage_admin'::regrole
+                and roleid='authenticator'::regrole and not admin_option and not inherit_option and set_option)
+              and (select count(*) from pg_auth_members where member='supabase_realtime_admin'::regrole)=3
+              and (select count(*) from pg_auth_members where member='supabase_realtime_admin'::regrole
+                and roleid in ('anon'::regrole,'authenticated'::regrole,'service_role'::regrole)
+                and not admin_option and not inherit_option and set_option)=3
+              and (select count(*) from pg_auth_members where member='authenticator'::regrole)=3
+              and (select count(*) from pg_auth_members where member='authenticator'::regrole
+                and roleid in ('anon'::regrole,'authenticated'::regrole,'service_role'::regrole)
+                and not admin_option and not inherit_option and set_option)=3
+              and (select count(*) from pg_auth_members where roleid='authenticator'::regrole)=2
+              and exists(select 1 from pg_auth_members where roleid='authenticator'::regrole
+                and member='fixture_owner'::regrole and admin_option and inherit_option and set_option)
+              and (select count(*) from pg_auth_members where member='fixture_owner'::regrole)=9
+              and (select count(*) from pg_auth_members where member='fixture_owner'::regrole
+                and grantor='supabase_admin'::regrole and inherit_option and set_option
+                and admin_option=(roleid<>'supabase_privileged_role'::regrole)
+                and roleid in ('anon'::regrole,'authenticated'::regrole,'authenticator'::regrole,
+                  'pg_create_subscription'::regrole,'pg_monitor'::regrole,'pg_read_all_data'::regrole,
+                  'pg_signal_backend'::regrole,'service_role'::regrole,'supabase_privileged_role'::regrole))=9
+            )""") == 't',
+            r.ok("""select coalesce(jsonb_agg(jsonb_build_object(
+              'member',member::regrole::text,'parent',roleid::regrole::text,
+              'grantor',grantor::regrole::text,'admin',admin_option,
+              'inherit',inherit_option,'set',set_option) order by member,roleid,grantor),'[]'::jsonb)
+              from pg_auth_members where member in ('cli_login_postgres'::regrole,
+                'supabase_storage_admin'::regrole,'supabase_realtime_admin'::regrole,
+                'authenticator'::regrole,'fixture_owner'::regrole)
+                or roleid in ('cli_login_postgres'::regrole,'supabase_storage_admin'::regrole,
+                'supabase_realtime_admin'::regrole,'authenticator'::regrole,'fixture_owner'::regrole)"""))
+    compatibility = r.run(file=bootstrap.CANDIDATE.with_name('20261109165000_owner_cli_compat.sql'))
+    if compatibility.returncode:
+        raise RuntimeError(compatibility.stderr)
+
+    # Match observed hosted postgres-owned public defaults. They must not block
+    # staff installation; actual public RPC ACLs remain checked exactly.
+    r.ok('''alter default privileges for role fixture_owner in schema public
+      grant execute on functions to anon,authenticated,service_role;
+      alter default privileges for role fixture_owner in schema public
+      grant select,insert,update,delete on tables to anon,authenticated,service_role;''')
+    default_acl_count = r.ok("""select count(*) from pg_default_acl d, lateral aclexplode(d.defaclacl) a
+      where d.defaclrole='fixture_owner'::regrole and d.defaclnamespace='public'::regnamespace
+        and d.defaclobjtype in ('f','r') and a.grantee in
+          ('anon'::regrole,'authenticated'::regrole,'service_role'::regrole)""")
+    r.check('hosted public default ACL topology is present', int(default_acl_count) >= 2, default_acl_count)
+
+    def assert_guard_drift(label, drift_sql, guard_sql):
+        positive = r.run(guard_sql)
+        r.check(label + ': accepted graph passes actual guard', positive.returncode == 0, positive.stderr)
+        probe = r.run('''begin;
+          ''' + drift_sql + '''
+          do $$begin
+            begin ''' + guard_sql.replace(';', '') + ''';
+              raise exception 'fixture_guard_unexpectedly_accepted';
+            exception when insufficient_privilege then null;
+            end;
+          end$$;
+          rollback;''')
+        r.check(label + ': drift denied by actual guard and transaction rolled back',
+                probe.returncode == 0 and 'fixture_guard_unexpectedly_accepted' not in probe.stderr,
+                probe.stderr)
+        recovered = r.run(guard_sql)
+        r.check(label + ': accepted graph recovers after rollback', recovered.returncode == 0, recovered.stderr)
+
+    bootstrap_guard = 'select shopthie_private.owner_bootstrap_assert_environment();'
+    for label, change_sql in [
+        ('grantor', "set allow_system_table_mods = on; update pg_auth_members set grantor='fixture_alternate_grantor'::regrole where member='cli_login_postgres'::regrole and roleid='fixture_owner'::regrole;"),
+        ('membership option', "revoke fixture_owner from cli_login_postgres; grant fixture_owner to cli_login_postgres with admin false, inherit false, set false granted by supabase_admin;"),
+        ('role attribute', 'alter role cli_login_postgres createdb;'),
+    ]:
+        assert_guard_drift('bootstrap ' + label, change_sql, bootstrap_guard)
+
+    # Negative control: an extra outgoing membership must invalidate the graph.
+    drift_guard = r.run('''begin;
+      create role fixture_unexpected_membership nologin;
+      grant fixture_unexpected_membership to fixture_owner with admin false, inherit true, set true granted by supabase_admin;
+      select shopthie_private.owner_bootstrap_provider_role_graph_valid('fixture_owner'::regrole);
+      rollback;''')
+    r.check('unexpected owner membership drift invalidates exact provider graph',
+            drift_guard.returncode == 0 and drift_guard.stdout.rstrip().endswith('f'))
+    attribute_drift = r.run('''begin;
+      alter role cli_login_postgres createdb;
+      select shopthie_private.owner_bootstrap_provider_role_graph_valid('fixture_owner'::regrole);
+      rollback;''')
+    r.check('CLI role attribute drift rejects provider graph without persistent changes',
+            attribute_drift.returncode == 0 and attribute_drift.stdout.rstrip().endswith('f') and
+            r.ok("select not rolcreatedb from pg_roles where rolname='cli_login_postgres'") == 't')
+    option_drift = r.run('''begin;
+      revoke fixture_owner from cli_login_postgres;
+      grant fixture_owner to cli_login_postgres with admin false, inherit false, set false granted by supabase_admin;
+      select shopthie_private.owner_bootstrap_provider_role_graph_valid('fixture_owner'::regrole);
+      rollback;''')
+    r.check('CLI membership SET-option drift rejects provider graph and rolls back',
+            option_drift.returncode == 0 and option_drift.stdout.rstrip().endswith('f') and
+            r.ok("select set_option from pg_auth_members where member='cli_login_postgres'::regrole and roleid='fixture_owner'::regrole") == 't')
     designation = r.ok('select shopthie_private.designate_first_owner(' +
                        r.lit(r.uid(1)) + ',' + r.lit(r.uid(3001)) + ')', 'fixture_owner')
     consent = json.loads(r.ok(owner_call('select public.shopthie_owner_bootstrap_consent(' + r.lit(designation) + ');')))
@@ -74,6 +228,16 @@ def experiment():
         raise RuntimeError(applied.stderr)
     r.check('exact migration installs with current fixture Owner and provider-role baseline',
             r.ok(owner_call('select public.shopthie_staff_management_ready();')) == 't')
+    staff_guard = 'select shopthie_private.staff_assert_environment();'
+    for label, change_sql in [
+        ('grantor', "set allow_system_table_mods = on; update pg_auth_members set grantor='fixture_alternate_grantor'::regrole where member='cli_login_postgres'::regrole and roleid='fixture_owner'::regrole;"),
+        ('membership option', "revoke fixture_owner from cli_login_postgres; grant fixture_owner to cli_login_postgres with admin false, inherit false, set false granted by supabase_admin;"),
+        ('role attribute', 'alter role cli_login_postgres createdb;'),
+    ]:
+        assert_guard_drift('staff ' + label, change_sql, staff_guard)
+    assert_guard_drift('private default ACL',
+        "alter default privileges for role fixture_owner in schema shopthie_private grant execute on functions to anon;",
+        staff_guard)
     rpc = 'select public.shopthie_staff_management_ready();'
     direct_gateway = r.run('set session authorization authenticator; ' + rpc)
     r.check('gateway has no direct RPC execution but explicit authenticated switch works',
@@ -125,6 +289,8 @@ def experiment():
 
 
 def main():
+    # Match the managed grantor on this private cluster only.
+    r.FIXTURE_ROOT = 'supabase_admin'
     r.INSTALL = r.SCRATCH / 'shopthie-postgres-18.7'
     r.PACKAGES = [r.INSTALL / f'{name}-18.7-1.1-x86_64_v3.pkg.tar.zst' for name in ('postgresql', 'postgresql-libs')]
     r.ENV['LD_LIBRARY_PATH'] = str(r.INSTALL / 'usr/lib')

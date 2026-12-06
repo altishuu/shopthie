@@ -42,7 +42,6 @@ test("environment: all-role helper, inherited, default ACL and exact config drif
       "grant create on schema shopthie_private to anon",
       "grant update(role_id) on shopthie_private.app_user_roles to authenticated",
       "create role staff_extra nologin; alter default privileges in schema shopthie_private grant execute on functions to staff_extra",
-      "create role staff_extra nologin; alter default privileges in schema public grant execute on functions to staff_extra",
       "alter function shopthie_private.staff_owner_proof(uuid) reset search_path",
       "alter function public.shopthie_staff_target_lookup(text,text) set search_path='public'",
       "alter table shopthie_private.app_user_roles enable trigger a_staff_role_revision",
@@ -55,6 +54,11 @@ test("environment: all-role helper, inherited, default ACL and exact config drif
       await db.exec("rollback to attempted");
       await db.exec("rollback");
     }
+    await db.exec(
+      "begin; create role staff_extra nologin; alter default privileges in schema public grant execute on functions to staff_extra; set role authenticated",
+    );
+    assert.equal(await ready(db), true, "unrelated public-schema function defaults are accepted");
+    await db.exec("rollback");
     await db.exec("set role authenticated");
     assert.equal(await ready(db), true);
   } finally {

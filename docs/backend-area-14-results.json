@@ -1,7 +1,24 @@
 {
   "area": 14,
-  "status": "locally-verified-and-reviewed-hosted-installation-rejected",
-  "hostedInstallationAttempt": {
+  "status": "hosted-schema-installed-and-read-back-native-acceptance-pending",
+  "currentHostedReadback": {
+    "projectRef": "sjqpfsjgfzmcsshkdrmc",
+    "status": "ACTIVE_HEALTHY",
+    "installedVersions": ["20261109165000", "20261109165944"],
+    "functionBodiesMatchingLocalSql": 14,
+    "staffEnabled": true,
+    "supportEnabled": false,
+    "roleRevisionPresent": true,
+    "ownerFreezeRoleGuardsAlwaysEnabled": true,
+    "staffManageRoles": ["owner"],
+    "publicStaffRpcCount": 3,
+    "staffRpcExecute": { "authenticated": true, "anon": false, "service_role": false },
+    "ownerCount": 0,
+    "adminCount": 0,
+    "currentFocusedLocalTests": { "passed": 79, "failed": 0 },
+    "nativeAcceptance": "Pending separately authorized first-Owner setup and controlled staff-role validation; no production changes made during this readback."
+  },
+  "historicalRejectedInstallationAttempt": {
     "pendingMigration": "20261109165944",
     "outcome": "staff_assert_environment rejected installation (SQLSTATE 42501)",
     "readback": { "migrationRecorded": false, "roleRevisionInstalled": false, "readinessRpcInstalled": false, "staffEnabled": false, "ownerCount": 0 },
@@ -42,8 +59,8 @@
     "hostedAuthenticatorTopologyVerified": false,
     "reReview": { "id": "deleg_f9fb443d", "status": "passed-both-local-corrections" }
   },
-  "hostedStatusAtCheck": "INACTIVE",
-  "schemaApplied": false,
+  "historicalHostedStatusAtCheck": "INACTIVE",
+  "schemaApplied": true,
   "realStaffOrOwnerAssigned": false,
   "realMfaOrSessionsChanged": false,
   "frontendDeployed": false,
@@ -53,5 +70,34 @@
     "Mandatory staff audit records added; existing restricted audit viewer expansion explicitly separate",
     "Provider administrative/replication interference excluded as already documented",
     "No source snapshots/archives/manifests, Git staging/commits/pushes or unrelated project changes"
-  ]
+  ],
+  "area14OperatorVerification": {
+    "status": "local-exact-provider-graph-verified",
+    "changedPaths": [
+      "supabase/migrations/20261109165000_owner_cli_compat.sql",
+      "supabase/migrations/20261109165944_staff_management.sql",
+      "tests/backend/database-owner-bootstrap.test.ts",
+      "tests/backend/owner-bootstrap-concurrency.py",
+      "tests/backend/staff-management-concurrency.py",
+      "tests/backend/staff-management-fixture.ts",
+      "spikes/012-owner-bootstrap/runner.py",
+      "docs/backend-area-14-results.json"
+    ],
+    "bootstrapSynthetic": "65/65 passed after removing obsolete helper-only coverage; the actual bootstrap environment assertion is exercised in the signed native harness against the accepted graph and drift cases.",
+    "independentPostgres": {
+      "command": "python tests/backend/staff-management-concurrency.py",
+      "engine": "signed private PostgreSQL 18.7",
+      "result": "41/41 passed; complete=true; serverStopped=true",
+      "driftCases": ["grantor", "membership SET option", "CLI role attribute", "private-schema function default ACL"],
+      "guardCoverage": "Actual owner_bootstrap_assert_environment() and staff_assert_environment() each accepted the exact graph; each relevant drift was denied transactionally and each guard accepted the recovered graph. Staff assertion accepted the observed postgres-owned public-schema function/table defaults and rejected a private-schema function default grant.",
+      "grantorCase": "Isolated by a private superuser fixture transaction using allow_system_table_mods=on to update only pg_auth_members.grantor on the existing CLI-to-Owner membership to fixture_alternate_grantor. No membership edge or option changes; both actual guards reject it, rollback restores the pinned supabase_admin grantor, and the guards accept the recovered graph.",
+      "exactGraph": "CLI, Storage, Realtime, authenticator, trusted marker-owner and managed outgoing/incoming edges matched synthetic pinned topology"
+    },
+    "additionalChecks": ["python -m py_compile tests/backend/staff-management-concurrency.py", "git diff --check"],
+    "verificationLimits": [
+      "No hosted PostgreSQL 17.11 catalog/runtime verification was performed in this run.",
+      "Synthetic Auth claims do not verify provider JWT/OTP, Supautils/event-trigger, or replication behavior.",
+      "No hosted database/account writes, Git index changes, or commits were made."
+    ]
+  }
 }

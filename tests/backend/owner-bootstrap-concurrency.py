@@ -297,7 +297,7 @@ def main():
             r.SOCKET = base / 'socket'
             r.SOCKET.mkdir(mode=0o700)
             try:
-                result = r.command([r.binpath('initdb'),'-D',data,'-U','fixture_root','-A','trust','--no-locale','-E','UTF8'])
+                result = r.command([r.binpath('initdb'),'-D',data,'-U',r.FIXTURE_ROOT,'-A','trust','--no-locale','-E','UTF8'])
                 if result.returncode:
                     raise RuntimeError('private initdb failed')
                 cleanup_armed = True  # Arm before pg_ctl can launch and then fail/time out.

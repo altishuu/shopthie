@@ -299,14 +299,22 @@ begin
       and (m.admin_option or m.inherit_option or not m.set_option))
     or pg_catalog.pg_has_role(gateway,'authenticated','USAGE')
     or exists(select 1 from pg_catalog.pg_roles u where u.oid<>gateway and not u.rolsuper
-      and pg_catalog.pg_has_role(u.oid,gateway,'MEMBER'))) then
+      and pg_catalog.pg_has_role(u.oid,gateway,'MEMBER')
+      and not ((u.rolname in ('supabase_storage_admin','cli_login_postgres') or u.oid=trusted)
+        and shopthie_private.owner_bootstrap_provider_role_graph_valid(trusted)))) then
     raise exception using errcode='42501',message='staff_management_denied'; end if;
   if exists(select 1 from pg_catalog.pg_roles u where u.oid<>trusted and not u.rolsuper and (
-    pg_catalog.pg_has_role(u.oid,trusted,'MEMBER')
-    or (u.rolname<>'authenticated' and u.oid is distinct from gateway and pg_catalog.pg_has_role(u.oid,'authenticated','MEMBER'))
+    (pg_catalog.pg_has_role(u.oid,trusted,'MEMBER') and not (u.rolname='cli_login_postgres'
+      and shopthie_private.owner_bootstrap_provider_role_graph_valid(trusted)))
+    or (u.rolname<>'authenticated' and u.oid is distinct from gateway and pg_catalog.pg_has_role(u.oid,'authenticated','MEMBER')
+      and not (u.rolname in ('cli_login_postgres','supabase_storage_admin','supabase_realtime_admin')
+        and shopthie_private.owner_bootstrap_provider_role_graph_valid(trusted)))
     or exists(select 1 from unnest(readers) reader where reader<>u.oid and pg_catalog.pg_has_role(u.oid,reader,'MEMBER'))
-    or exists(select 1 from pg_catalog.pg_roles x where x.oid<>u.oid and (x.rolsuper or x.rolname in ('pg_write_all_data','pg_read_all_data'))
-      and pg_catalog.pg_has_role(u.oid,x.oid,'MEMBER') and not (x.rolname='pg_read_all_data' and u.oid=any(readers)))
+    or exists(select 1 from pg_catalog.pg_roles x where x.oid<>u.oid
+      and (x.rolsuper or x.rolname in ('pg_write_all_data','pg_read_all_data'))
+      and pg_catalog.pg_has_role(u.oid,x.oid,'MEMBER')
+      and not (x.rolname='pg_read_all_data' and (u.oid=any(readers)
+        or (u.rolname='cli_login_postgres' and shopthie_private.owner_bootstrap_provider_role_graph_valid(trusted)))))
     or pg_catalog.has_parameter_privilege(u.oid,'session_replication_role','SET')
     or pg_catalog.has_parameter_privilege(u.oid,'session_replication_role','ALTER SYSTEM'))) then
     raise exception using errcode='42501',message='staff_management_denied'; end if;
@@ -324,8 +332,11 @@ begin
       or exists(select 1 from pg_catalog.pg_class c,lateral pg_catalog.aclexplode(c.relacl) a where c.oid=obj and a.grantee=0) then
       raise exception using errcode='42501',message='staff_management_denied'; end if;
   end loop;
+  -- Ordinary public-schema defaults do not expose the protected private objects;
+  -- public RPC ACLs created here are checked exactly below. Keep rejecting global
+  -- and private-schema defaults that could expose future private objects.
   if exists(select 1 from pg_catalog.pg_default_acl d,lateral pg_catalog.aclexplode(d.defaclacl) a
-    where d.defaclrole=trusted and (d.defaclnamespace=0 or d.defaclnamespace in (select oid from pg_catalog.pg_namespace where nspname in ('public','shopthie_private')))
+    where d.defaclrole=trusted and (d.defaclnamespace=0 or d.defaclnamespace in (select oid from pg_catalog.pg_namespace where nspname='shopthie_private'))
       and d.defaclobjtype in ('f','r') and a.grantee<>trusted) then
     raise exception using errcode='42501',message='staff_management_denied'; end if;
   for f in select p.*,n.nspname from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
