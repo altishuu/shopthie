@@ -32,9 +32,17 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# local environment files; keep the public template tracked
 .env*
 !.env.example
+
+# Supabase CLI local state (keep migrations and config trackable)
+/supabase/.temp/
+/supabase/.branches/
+
+# Python test caches
+__pycache__/
+*.pyc
 
 # vercel
 .vercel
