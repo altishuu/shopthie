@@ -754,10 +754,12 @@ test("status controls are opt-in and require an explicit audited check before a 
     const change = page.getByRole("button", { name: "Suspend application access", exact: true });
     await change.waitFor();
     assert.equal(await change.isDisabled(), true);
+    const confirmationText = "Confirm this application-access change";
+    const confirmation = page.getByRole("checkbox", { name: confirmationText, exact: true });
+    const labelText = page.getByText(confirmationText, { exact: true });
     for (const control of await page
-      .locator(
-        ".customer-status-manager button,.customer-status-manager input,.customer-status-manager select",
-      )
+      .locator(".customer-status-manager")
+      .locator("button,input:not([type=checkbox]),select")
       .all()) {
       assert.ok((await control.boundingBox())!.height >= 44, "status controls have 44px targets");
       assert.ok(
@@ -766,10 +768,35 @@ test("status controls are opt-in and require an explicit audited check before a 
       );
     }
     assert.ok(
+      (await confirmation.evaluate(
+        (input: HTMLInputElement) => input.labels?.[0]?.getBoundingClientRect().height ?? 0,
+      )) >= 44,
+      "the checkbox's associated label provides a 44px target",
+    );
+    assert.ok(
+      await labelText.evaluate((node) => parseFloat(getComputedStyle(node).fontSize) >= 16),
+      "the checkbox label text uses 16px type",
+    );
+    assert.ok(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       "status review fits 320px",
     );
-    await page.getByLabel("Confirm this application-access change").check();
+    assert.equal(await confirmation.isChecked(), false);
+    await labelText.click();
+    assert.equal(await confirmation.isChecked(), true, "clicking the label text checks the box");
+    assert.equal(await change.isEnabled(), true);
+    await confirmation.focus();
+    await page.keyboard.press("Space");
+    assert.equal(await confirmation.isChecked(), false, "Space clears confirmation");
+    assert.equal(await change.isDisabled(), true, "clearing confirmation gates suspension again");
+    await page.keyboard.press("Space");
+    assert.equal(await confirmation.isChecked(), true, "Space restores confirmation");
+    assert.equal(await change.isEnabled(), true);
+    assert.equal(
+      await page.evaluate(() => (window as unknown as FixtureWindow).statusCalls.length),
+      1,
+      "toggling confirmation does not submit a status action",
+    );
     await change.click();
     assert.equal(await change.count(), 0);
     assert.equal(await check.isDisabled(), true);
