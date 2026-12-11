@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { products } from "@/data/products";
 import { useCommerce } from "@/providers/commerce-provider";
 import { Dialog } from "@/components/ui/dialog";
 import { CartContents } from "@/components/cart/cart-contents";
@@ -10,7 +9,7 @@ import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductOptions } from "@/components/product/product-options";
 
 export function CommerceOverlays() {
-  const { overlay, closeOverlay } = useCommerce();
+  const { overlay, closeOverlay, products } = useCommerce();
   if (!overlay) return null;
   if (overlay.type === "cart")
     return (

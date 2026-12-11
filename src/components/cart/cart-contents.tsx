@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Trash2 } from "lucide-react";
-import { products } from "@/data/products";
+import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
 import { cartCount, cartSubtotal, type CartLine } from "@/lib/cart";
 import { formatMoney } from "@/lib/money";
 import { useCommerce } from "@/providers/commerce-provider";
@@ -11,7 +11,7 @@ import { QuantityControl } from "@/components/ui/quantity-control";
 import { EmptyState } from "@/components/ui/empty-state";
 
 function CartLineRow({ line }: { line: CartLine }) {
-  const { send, closeOverlay } = useCommerce();
+  const { send, closeOverlay, products } = useCommerce();
   const product = products.find((item) => item.id === line.productId);
   const variant = product?.variants.find((item) => item.id === line.variantId);
   if (!product || !variant) return null;
@@ -91,7 +91,8 @@ function CartLineRow({ line }: { line: CartLine }) {
 }
 
 export function CartContents({ drawer = false }: { drawer?: boolean }) {
-  const { state, ready, closeOverlay } = useCommerce();
+  const { state, ready, closeOverlay, products, catalogAvailable } = useCommerce();
+  if (!catalogAvailable) return <CatalogUnavailable />;
   if (!ready)
     return (
       <p className="loading-state" role="status">

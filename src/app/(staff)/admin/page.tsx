@@ -9,6 +9,7 @@ import type { StaffPageState } from "@/modules/staff/types";
 import { getCustomerLookupPageState } from "@/modules/customer-lookup/server";
 import { getAuditViewPageState } from "@/modules/audit-view/server";
 import { getStaffManagementPageState } from "@/modules/staff-management/server";
+import { catalogMode } from "@/modules/product-catalog/server";
 
 export const metadata: Metadata = {
   title: "Staff entry",
@@ -36,6 +37,8 @@ async function StaffContent() {
     state.entry.role === "owner" &&
     managementState?.status === "ready" &&
     managementState.subject === state.entry.subject;
+  const showProducts =
+    state.status === "ready" && state.entry.role === "owner" && catalogMode() === "managed";
   return (
     <>
       <p className="eyebrow">Staff access</p>
@@ -57,8 +60,13 @@ async function StaffContent() {
             addresses, email and target MFA tools remain unavailable. Owner-only Admin access
             management is separately gated and requires recent authenticator verification.
           </p>
-          {(lookupReady || auditReady || managementReady) && (
+          {(lookupReady || auditReady || managementReady || showProducts) && (
             <nav className="identity-links" aria-label="Available staff tools">
+              {showProducts && (
+                <Link href="/admin/products" prefetch={false}>
+                  Products
+                </Link>
+              )}
               {lookupReady && (
                 <Link href="/admin/customers" prefetch={false}>
                   Customer lookup

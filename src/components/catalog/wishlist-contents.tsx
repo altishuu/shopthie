@@ -1,13 +1,13 @@
 "use client";
 
 import { useRef } from "react";
-import { products } from "@/data/products";
+import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
 import { useCommerce } from "@/providers/commerce-provider";
 import { ProductCard } from "@/components/catalog/product-card";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export function WishlistContents() {
-  const { state, ready } = useCommerce();
+  const { state, ready, products, catalogAvailable } = useCommerce();
   const heading = useRef<HTMLHeadingElement>(null);
   const saved = products.filter((product) => state.wishlist.includes(product.id));
   return (
@@ -19,7 +19,9 @@ export function WishlistContents() {
         </h1>
         <p>A little collection of possibilities.</p>
       </header>
-      {!ready ? (
+      {!catalogAvailable ? (
+        <CatalogUnavailable />
+      ) : !ready ? (
         <p className="loading-state" role="status">
           Restoring your wishlist…
         </p>

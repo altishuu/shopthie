@@ -4,19 +4,20 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
-import { products } from "@/data/products";
+import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
 import { cartSubtotal } from "@/lib/cart";
 import { formatMoney } from "@/lib/money";
 import { useCommerce } from "@/providers/commerce-provider";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export function CheckoutContents() {
-  const { state, ready } = useCommerce();
+  const { state, ready, products, catalogAvailable } = useCommerce();
   const [complete, setComplete] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (complete) heading.current?.focus({ preventScroll: true });
   }, [complete]);
+  if (!catalogAvailable) return <CatalogUnavailable />;
   if (complete)
     return (
       <div className="demo-complete">

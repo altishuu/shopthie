@@ -11,7 +11,10 @@ import {
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal, X } from "lucide-react";
-import { categoryDefinitions, products } from "@/data/products";
+import { categoryDefinitions } from "@/data/products";
+import { useCommerce } from "@/providers/commerce-provider";
+import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
+import type { Product } from "@/types/product";
 import { filterProducts } from "@/lib/catalog";
 import { gsap, Flip, useGSAP, motion } from "@/lib/gsap";
 import { ProductCard } from "@/components/catalog/product-card";
@@ -66,6 +69,18 @@ function SearchForm({
 }
 
 export function Catalog({ initialCategory = "all" }: { initialCategory?: string }) {
+  const { products, catalogAvailable } = useCommerce();
+  if (!catalogAvailable) return <CatalogUnavailable />;
+  return <CatalogListing products={products} initialCategory={initialCategory} />;
+}
+
+function CatalogListing({
+  products,
+  initialCategory,
+}: {
+  products: Product[];
+  initialCategory: string;
+}) {
   const hydrated = useSyncExternalStore(subscribeToHydration, clientReady, serverReady);
   const [url, setURL] = useState<CatalogURL | null>(null);
   const ready = url !== null;

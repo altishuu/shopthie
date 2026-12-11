@@ -1,0 +1,134 @@
+import { createHmac } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { asActor, provision } from "../backend/auth-fixture.ts";
+import {
+  change,
+  directory,
+  factor,
+  fixture,
+  owner,
+  target,
+  targetFactor,
+} from "../backend/staff-management-fixture.ts";
+
+// TEST ONLY. Loopback provider boundary plus actual local SQL; not native Supabase Auth.
+const db = await fixture();
+await db.exec("set role authenticated");
+await change(db);
+await db.exec("reset role");
+const customer = "00000000-0000-4000-8000-000000000099";
+await provision(db, customer);
+const migration = new URL("20261109170000_product_catalog.sql", directory);
+await db.exec(await readFile(migration, "utf8"));
+await db.exec("update shopthie_private.app_modules set enabled=true where id='product_catalog'");
+await db.exec("create temporary table catalog_seed as select * from shopthie_private.catalog_products");
+
+const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const sessions = Object.entries({ owner, admin: target, customer }).map(([role, id]) => {
+  const aal = role === "customer" ? "aal1" : "aal2";
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const claims = { sub: id, aal, exp, role: "authenticated" };
+  const unsigned = `${encode({ alg: "HS256", typ: "JWT" })}.${encode(claims)}`;
+  const token = `${unsigned}.${createHmac("sha256", "local test provider only").update(unsigned).digest("base64url")}`;
+  const user = {
+    id,
+    email: `${role}@example.invalid`,
+    email_confirmed_at: "2026-01-01T00:00:00Z",
+    factors:
+      role === "customer"
+        ? []
+        : [
+            {
+              id: role === "owner" ? factor : targetFactor,
+              status: "verified",
+              factor_type: "totp",
+            },
+          ],
+  };
+  const cookie = `base64-${encode({ access_token: token, refresh_token: "fixture-refresh", token_type: "bearer", expires_at: exp, user })}`;
+  return { role, claims, token, user, cookie };
+});
+
+const identifier = ["p_id", "p_revision", "p_name", "p_description", "p_price_minor"];
+const rpc = new Map([
+  ["shopthie_actor_context", "select * from public.shopthie_actor_context()"],
+  ["shopthie_staff_entry", "select * from public.shopthie_staff_entry()"],
+  ["shopthie_catalog_public", "select * from public.shopthie_catalog_public()"],
+  ["shopthie_catalog_editor", "select * from public.shopthie_catalog_editor()"],
+  ["shopthie_catalog_update", "select public.shopthie_catalog_update($1,$2,$3,$4,$5) result"],
+]);
+let queue: Promise<unknown> = Promise.resolve();
+let publicAvailable = true;
+createServer(async (req, res) => {
+  const send = (status: number, body: unknown) => {
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify(body));
+  };
+  const path = req.url?.split("?")[0] ?? "";
+  if (path === "/test/ready") return send(200, true);
+  if (req.method === "POST" && path === "/test/reset-catalog") {
+    const reset = queue.then(() => db.transaction(async (tx) => {
+      await tx.exec(`
+        truncate shopthie_private.catalog_audit;
+        update shopthie_private.catalog_products p
+          set name = s.name, description = s.description, price_minor = s.price_minor, revision = s.revision
+          from pg_temp.catalog_seed s where p.id = s.id;
+      `);
+    }));
+    queue = reset.catch(() => undefined);
+    try {
+      await reset;
+      publicAvailable = true;
+      return send(200, true);
+    } catch {
+      return send(500, { message: "TEST: catalog reset failed" });
+    }
+  }
+  if (req.method === "POST" && ["/test/public/off", "/test/public/on"].includes(path)) {
+    publicAvailable = path.endsWith("/on");
+    return send(200, publicAvailable);
+  }
+  if (path.startsWith("/test/session/")) {
+    res.end(sessions.find(({ role }) => path === `/test/session/${role}`)?.cookie);
+    return;
+  }
+  const session = sessions.find(({ token }) => req.headers.authorization === `Bearer ${token}`);
+  if (path === "/auth/v1/user")
+    return session ? send(200, session.user) : send(401, { message: "TEST: missing session" });
+  const name = path.split("/").at(-1) ?? "";
+  const sql = rpc.get(name);
+  if (!path.startsWith("/rest/v1/rpc/") || !sql)
+    return send(404, { message: "TEST: unknown endpoint" });
+  if (name === "shopthie_catalog_public") {
+    if (
+      req.method !== "GET" ||
+      req.headers.authorization ||
+      req.headers.cookie ||
+      req.headers.apikey !== "sb_publishable_catalog_fixture"
+    )
+      return send(400, { message: "TEST: expected cookie-free publishable read" });
+    if (!publicAvailable) return send(503, { message: "TEST: provider detail must not render" });
+  }
+  let raw = "";
+  for await (const chunk of req) raw += chunk;
+  const operation = queue.then(async () => {
+    await db.exec("begin");
+    try {
+      await asActor(db, session ? "authenticated" : "anon", session?.claims);
+      const body = raw ? JSON.parse(raw) : {};
+      const { rows } = await db.query<{ result: string }>(
+        sql,
+        name === "shopthie_catalog_update" ? identifier.map((key) => body[key]) : [],
+      );
+      await db.exec("commit");
+      send(200, name === "shopthie_catalog_update" ? rows[0].result : rows);
+    } catch (error) {
+      await db.exec("rollback");
+      const code = (error as { code?: string }).code;
+      send(code === "42501" ? 403 : 500, { code, message: "TEST database response" });
+    }
+  });
+  queue = operation.catch(() => undefined);
+  await operation;
+}).listen(3132, "127.0.0.1");

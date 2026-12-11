@@ -1,0 +1,35 @@
+import { defineConfig, devices } from "@playwright/test";
+
+export default defineConfig({
+  testDir: "./tests/e2e",
+  testMatch: "product-catalog-managed.spec.ts",
+  outputDir: "playwright/.cache/catalog-managed",
+  workers: 1,
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
+  use: {
+    ...devices["iPhone 13"],
+    defaultBrowserType: "chromium",
+    baseURL: "http://127.0.0.1:3131",
+    reducedMotion: "reduce",
+  },
+  webServer: [
+    {
+      command: "node tests/e2e-fixtures/product-catalog-provider.ts",
+      url: "http://127.0.0.1:3132/test/ready",
+      reuseExistingServer: false,
+    },
+    {
+      command: "npm run dev -- --hostname 127.0.0.1 --port 3131",
+      url: "http://127.0.0.1:3131",
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:3132",
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_catalog_fixture",
+        SHOPTHIE_APP_ORIGIN: "http://127.0.0.1:3131",
+        SHOPTHIE_CATALOG_MODE: "managed",
+      },
+    },
+  ],
+});

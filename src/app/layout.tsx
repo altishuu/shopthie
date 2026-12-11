@@ -6,6 +6,9 @@ import { CommerceProvider } from "@/providers/commerce-provider";
 import { CommerceOverlays } from "@/components/cart/commerce-overlays";
 import { MotionExperience } from "@/providers/motion-experience";
 import { bootVeilCss, noScriptBootFallback } from "@/lib/boot-veil";
+import { products } from "@/data/products";
+import { catalogMode, readPublicCatalog } from "@/modules/product-catalog/server";
+import type { Product } from "@/types/product";
 import "lenis/dist/lenis.css";
 import "./globals.css";
 import "./commerce.css";
@@ -31,7 +34,28 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+function StoreShell({
+  catalog,
+  children,
+}: {
+  catalog: Product[] | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <CommerceProvider catalog={catalog}>
+      <MotionExperience>
+        <SiteHeader />
+        {children}
+        <SiteFooter />
+      </MotionExperience>
+      <CommerceOverlays />
+    </CommerceProvider>
+  );
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const mode = catalogMode();
+  const catalog = mode === "fixture" ? products : await readPublicCatalog();
   return (
     <html lang="en" className={`${display.variable} ${body.variable}`}>
       <head>
@@ -42,14 +66,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        <CommerceProvider>
-          <MotionExperience>
-            <SiteHeader />
-            {children}
-            <SiteFooter />
-          </MotionExperience>
-          <CommerceOverlays />
-        </CommerceProvider>
+        <StoreShell catalog={catalog}>{children}</StoreShell>
       </body>
     </html>
   );

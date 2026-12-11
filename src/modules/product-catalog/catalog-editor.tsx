@@ -1,0 +1,129 @@
+"use client";
+
+import { useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { saveCatalogProduct } from "./actions";
+import type { CatalogEditorRow, CatalogSaveResult } from "./service";
+import "./catalog-editor.css";
+
+const message: Record<CatalogSaveResult, string> = {
+  saved: "Product saved.",
+  unchanged: "No changes to save.",
+  stale: "This product has changed. Reload the saved values before editing it again.",
+  invalid: "Enter a name, description and valid USD price of up to $99,999.99.",
+  denied: "Catalog editing is not available to this account.",
+  unavailable: "Your changes could not be saved. Reload before trying again.",
+};
+const subscribe = () => () => {};
+const hydrated = () => true;
+const notHydrated = () => false;
+
+export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
+  const router = useRouter();
+  const ready = useSyncExternalStore(subscribe, hydrated, notHydrated);
+  const [id, setId] = useState(products[0].id);
+  const [result, setResult] = useState<CatalogSaveResult>();
+  const [reloadCount, setReloadCount] = useState(0);
+  const [pending, startTransition] = useTransition();
+  const product = products.find((item) => item.id === id)!;
+  const blocked = result === "stale" || result === "denied" || result === "unavailable";
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ready || pending || blocked) return;
+    const form = new FormData(event.currentTarget);
+    setResult(undefined);
+    startTransition(async () => {
+      try {
+        setResult(await saveCatalogProduct(form));
+      } catch {
+        setResult("unavailable");
+      }
+    });
+  }
+  const reload = () =>
+    startTransition(() => {
+      router.refresh();
+      setResult(undefined);
+      setReloadCount((count) => count + 1);
+    });
+  return (
+    <>
+      <div className="identity-field catalog-editor-field">
+        <label htmlFor="catalog-choice">Product</label>
+        <select
+          id="catalog-choice"
+          value={id}
+          onChange={(event) => {
+            setId(event.target.value);
+            setResult(undefined);
+          }}
+          disabled={!ready || pending}
+        >
+          {products.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name} ({item.id})
+            </option>
+          ))}
+        </select>
+      </div>
+      <form
+        method="post"
+        className="identity-form"
+        key={`${id}:${product.revision}:${reloadCount}`}
+        onSubmit={submit}
+        aria-busy={pending}
+      >
+        <input type="hidden" name="id" value={id} />
+        <input type="hidden" name="revision" value={product.revision} />
+        <div className="identity-field catalog-editor-field">
+          <label htmlFor="catalog-name">Name</label>
+          <input
+            id="catalog-name"
+            name="name"
+            defaultValue={product.name}
+            maxLength={120}
+            required
+            readOnly={!ready || pending}
+          />
+        </div>
+        <div className="identity-field catalog-editor-field">
+          <label htmlFor="catalog-description">Description</label>
+          <textarea
+            id="catalog-description"
+            name="description"
+            defaultValue={product.description}
+            maxLength={2000}
+            rows={6}
+            required
+            readOnly={!ready || pending}
+          />
+        </div>
+        <div className="identity-field catalog-editor-field">
+          <label htmlFor="catalog-price">Display price (USD)</label>
+          <input
+            id="catalog-price"
+            name="price"
+            defaultValue={(product.priceMinor / 100).toFixed(2)}
+            inputMode="decimal"
+            required
+            readOnly={!ready || pending}
+          />
+        </div>
+        <p className="identity-description">
+          Use amounts such as 49.99. Price and stock are simulated.
+        </p>
+        <button className="identity-button" type="submit" disabled={!ready || pending || blocked}>
+          {pending ? "Working…" : "Save product"}
+        </button>
+        {(result === "stale" || result === "unavailable") && (
+          <button className="identity-button" type="button" onClick={reload} disabled={pending}>
+            Reload saved values
+          </button>
+        )}
+      </form>
+      <p role="status" className="identity-form-status">
+        {result && message[result]}
+      </p>
+    </>
+  );
+}

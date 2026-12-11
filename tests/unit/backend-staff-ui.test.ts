@@ -42,6 +42,7 @@ function staff(
   lookupState: unknown = { status: "unavailable", message: "Unavailable" },
   auditState: unknown = { status: "unavailable", message: "Unavailable" },
   managementState: unknown = { status: "unavailable", message: "Unavailable" },
+  mode: "managed" | "fixture" = "fixture",
 ) {
   let calls = 0;
   let lookupCalls = 0;
@@ -49,6 +50,7 @@ function staff(
   let managementCalls = 0;
   const route = load("src/app/(staff)/admin/page.tsx", {
     ...commonMocks,
+    "@/modules/product-catalog/server": { catalogMode: () => mode },
     "@/modules/staff-management/server": {
       getStaffManagementPageState: async () => {
         managementCalls++;
@@ -137,6 +139,25 @@ test("ready staff entry shows only the own role, honest tools notice and direct 
     assert.equal(forms.length, 1);
     assert.equal(forms[0].props.action, logout);
     assert.equal(elements(forms[0], "button")[0].props.children, "Sign out");
+  }
+});
+
+test("catalog navigation is available only to a ready Owner in managed mode", async () => {
+  for (const mode of ["managed", "fixture"] as const) {
+    for (const role of ["owner", "admin"] as const) {
+      const { route } = staff(
+        { status: "ready", entry: { subject: "fixture-staff", role } },
+        undefined,
+        undefined,
+        undefined,
+        mode,
+      );
+      const links = elements(await content(route.default()), "a");
+      assert.equal(
+        links.some(({ props }) => props.href === "/admin/products" && props.prefetch === false),
+        role === "owner" && mode === "managed",
+      );
+    }
   }
 });
 

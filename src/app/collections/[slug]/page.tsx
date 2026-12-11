@@ -15,9 +15,6 @@ export async function generateMetadata({
   const category = categoryDefinitions.find((item) => item.slug === slug);
   return { title: category?.label || "Collection not found" };
 }
-// Keep URL-specific essential content readable without a streaming reveal script.
-export const instant = false;
-
 export default async function CollectionPage({ params }: { params: Promise<{ slug: string }> }) {
   const content = await CollectionContent({ params });
   return (

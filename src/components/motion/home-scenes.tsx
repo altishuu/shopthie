@@ -4,7 +4,8 @@ import { useRef, type RefObject } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
-import { products } from "@/data/products";
+import { useCommerce } from "@/providers/commerce-provider";
+import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
 import { gsap, ScrollTrigger, useGSAP, motion } from "@/lib/gsap";
 import { formatMoney } from "@/lib/money";
 import { watchMedia } from "@/lib/media-lifecycle";
@@ -16,21 +17,19 @@ const consideredEdit = [
   { slug: "apple-airpods-pro-2nd-gen", caption: "A small daily ritual.", treatment: "pocket" },
   { slug: "bose-quietcomfort-25", caption: "An archival listening study.", treatment: "archive" },
   { slug: "sonos-play-1", caption: "A place on the shelf.", treatment: "shelf" },
-].flatMap((selection) => {
-  const product = products.find((item) => item.slug === selection.slug);
-  return product ? [{ ...selection, product }] : [];
-});
+];
 
 const perspectives = [
   { slug: "google-pixel-8", caption: "A softer angle.", treatment: "rose" },
   { slug: "apple-iphone-15", caption: "A familiar outline.", treatment: "outline" },
-].flatMap((selection) => {
-  const product = products.find((item) => item.slug === selection.slug);
-  return product ? [{ ...selection, product }] : [];
-});
+];
 
-const listeningProduct = products.find((product) => product.slug === "apple-airpods-max");
-const listeningImage = listeningProduct?.images[1] ?? listeningProduct?.images[0];
+function matchSelections(selections: typeof consideredEdit, products: Product[]) {
+  return selections.flatMap((selection) => {
+    const product = products.find((item) => item.slug === selection.slug);
+    return product ? [{ ...selection, product }] : [];
+  });
+}
 
 /** No CSS visibility gate: SSR, failed JS, and reduced motion retain the entire edit. */
 function useEditorialReveals(scope: RefObject<HTMLElement | null>) {
@@ -96,6 +95,7 @@ function ProductSignature({ product }: { product: Product }) {
 }
 
 export function ConsideredEdit() {
+  const { products, catalogAvailable } = useCommerce();
   const editRef = useRef<HTMLElement>(null);
   useEditorialReveals(editRef);
   return (
@@ -121,7 +121,8 @@ export function ConsideredEdit() {
       </header>
 
       <div className="hs-product-shelf">
-        {consideredEdit.map(({ product, caption, treatment }, index) => {
+        {!catalogAvailable && <CatalogUnavailable />}
+        {matchSelections(consideredEdit, products).map(({ product, caption, treatment }, index) => {
           const image = product.images[0];
           return (
             <article className={`hs-shelf-object hs-shelf-object--${treatment}`} key={product.id}>
@@ -159,6 +160,9 @@ export function ConsideredEdit() {
 }
 
 export function ListeningInterlude() {
+  const { products } = useCommerce();
+  const listeningProduct = products.find((product) => product.slug === "apple-airpods-max");
+  const listeningImage = listeningProduct?.images[1] ?? listeningProduct?.images[0];
   const listeningRef = useRef<HTMLElement>(null);
   useGSAP(
     () => {
@@ -285,6 +289,7 @@ export function ListeningInterlude() {
 }
 
 export function NewPerspective() {
+  const { products } = useCommerce();
   const perspectivesRef = useRef<HTMLElement>(null);
   useEditorialReveals(perspectivesRef);
   return (
@@ -317,7 +322,7 @@ export function NewPerspective() {
       </header>
 
       <div className="hs-perspective-diptych">
-        {perspectives.map(({ product, caption, treatment }, index) => {
+        {matchSelections(perspectives, products).map(({ product, caption, treatment }, index) => {
           const image = product.images[0];
           return (
             <article className={`hs-perspective hs-perspective--${treatment}`} key={product.id}>

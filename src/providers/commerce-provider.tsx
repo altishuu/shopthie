@@ -11,7 +11,8 @@ import {
   useState,
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { products } from "@/data/products";
+import { products as immutableProducts } from "@/data/products";
+import type { Product } from "@/types/product";
 import {
   commerceReducer,
   initialCommerceState,
@@ -40,7 +41,11 @@ function reducer(store: Store, action: Action): Store {
       return {
         ...store,
         ready: true,
-        state: commerceReducer(store.state, { type: "hydrate", state: action.state }, products),
+        state: commerceReducer(
+          store.state,
+          { type: "hydrate", state: action.state },
+          immutableProducts,
+        ),
       };
     case "storage-error":
       return { ...store, storageAvailable: false };
@@ -50,6 +55,8 @@ function reducer(store: Store, action: Action): Store {
 }
 
 type CommerceContextValue = Store & {
+  products: Product[];
+  catalogAvailable: boolean;
   // Mutations always commit; this optional UI continuation belongs only to the
   // latest local interaction and runs after its committed render (even no-ops).
   send: (action: CommerceAction, onCommit?: (change: Change) => void) => void;
@@ -77,7 +84,16 @@ function CommerceRouteObserver({ onNavigate }: { onNavigate: () => void }) {
   return null;
 }
 
-export function CommerceProvider({ children }: { children: React.ReactNode }) {
+const unavailableProducts: Product[] = [];
+
+export function CommerceProvider({
+  catalog,
+  children,
+}: {
+  catalog: Product[] | null;
+  children: React.ReactNode;
+}) {
+  const products = catalog ?? unavailableProducts;
   const [store, dispatch] = useReducer(reducer, {
     state: initialCommerceState,
     ready: false,
@@ -147,7 +163,9 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
       // Sandboxed/older browsers still support best-effort local persistence.
     }
     const controller = createCommercePersistence({
-      products,
+      // Only immutable IDs/variant bounds are needed to reconcile saved state,
+      // even while the display catalog is offline. Never persist display fields.
+      products: immutableProducts,
       storage: {
         read: () => localStorage.getItem(COMMERCE_STORAGE_KEY),
         write: (value) => localStorage.setItem(COMMERCE_STORAGE_KEY, value),
@@ -244,6 +262,8 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
     <CommerceContext
       value={{
         ...store,
+        products,
+        catalogAvailable: catalog !== null,
         overlay,
         send,
         notify,
