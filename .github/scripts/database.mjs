@@ -1,6 +1,7 @@
 import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {readdirSync} from 'node:fs';
+import {withMigrationDirectory} from './replay.mjs';
 
 const project='prj_SijFC9odtXKfcQMaIfn8yMCKn04z';
 const team='team_Wk1AgjgyzQs9vgKuGRfLx5Xy';
@@ -32,8 +33,8 @@ export function checkPlan(plan,ref,final=false){
  if(final&&plan.migrations.length)throw Error('Post-deployment check found pending migrations');
  return plan.migrations.length;
 }
-function push(ref,dry){
- const args=['db','push',`--remote=${ref}`,'--skip-vault','--output-format','json',dry?'--dry-run':'--yes'];
+function push(ref,dry,workdir=[]){
+ const args=['db','push',`--remote=${ref}`,'--skip-vault','--output-format','json',dry?'--dry-run':'--yes',...workdir];
  const {VERCEL_TOKEN,...env}=process.env;
  const result=spawnSync('supabase',args,{env,encoding:'utf8',timeout:360000,maxBuffer:4194304});
  if(result.error||result.status!==0){
@@ -54,7 +55,15 @@ async function run(){
  const files=new Set(readdirSync('supabase/migrations',{withFileTypes:true}).filter(f=>f.isFile()).map(f=>f.name));
  for(const file of plan.migrations)if(!files.has(file)||!/^\d{14}_[a-zA-Z0-9_-]+\.sql$/.test(file))throw Error('Unexpected migration filename');
  console.log('Pending:',plan.migrations.join(', '));
- const result=push(ref,false);
+ const result=withMigrationDirectory(ref,plan.migrations,workdir=>{
+  if(workdir.length){
+   const replay=push(ref,true,workdir);
+   checkPlan(replay,ref);
+   if(JSON.stringify(replay.migrations)!==JSON.stringify(plan.migrations))throw Error('Bootstrap preview changed');
+   console.log('Verified development bootstrap plan with the existing CLI role validator');
+  }
+  return push(ref,false,workdir);
+ });
  if(result?.target?.project_ref!==ref||result.dryRun!==false||JSON.stringify(result.migrations)!==JSON.stringify(plan.migrations))throw Error('Apply result differed from preview; inspect history');
  checkPlan(push(ref,true),ref,true);
  console.log(`Verified ${count} applied migrations; none pending.`);

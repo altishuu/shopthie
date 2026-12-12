@@ -23,6 +23,10 @@ jobs:
           package-manager-cache: false
       - name: Test branch routing and refusal cases
         run: node --test .github/scripts/database.test.mjs
+      - name: Verify fresh database compatibility in isolation
+        run: |
+          npm install --prefix .github/scripts --ignore-scripts --no-save --no-audit --no-fund @electric-sql/pglite@0.5.13
+          node --test .github/scripts/replay.test.mjs
       - name: Install pinned Supabase CLI outside the app
         run: |
           npm install --prefix "$RUNNER_TEMP/shopthie-cli" --ignore-scripts --no-audit --no-fund --no-save supabase@3.6.0
