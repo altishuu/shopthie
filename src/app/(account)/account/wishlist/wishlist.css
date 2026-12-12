@@ -1,0 +1,26 @@
+.account-wishlist form,
+.account-wishlist ul {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px 24px;
+}
+
+.account-wishlist ul {
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.account-wishlist .identity-field {
+  margin: 0;
+}
+
+.account-wishlist select {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding-inline: 12px;
+  background: var(--paper);
+  font-size: 16px;
+}

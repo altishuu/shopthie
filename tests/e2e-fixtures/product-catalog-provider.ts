@@ -18,6 +18,8 @@ await db.exec("set role authenticated");
 await change(db);
 await db.exec("reset role");
 const customer = "00000000-0000-4000-8000-000000000099";
+const wishlistFixture = process.env.SHOPTHIE_WISHLIST_BROWSER_TEST === "1";
+const wishlistOther = "00000000-0000-4000-8000-000000000098";
 await provision(db, customer);
 const migration = new URL("20261109170000_product_catalog.sql", directory);
 await db.exec(await readFile(migration, "utf8"));
@@ -30,37 +32,66 @@ await db.exec(
   await readFile(new URL("20261109174000_featured_collections.sql", directory), "utf8"),
 );
 await db.exec("update shopthie_private.app_modules set enabled=true where id='product_catalog'");
+if (wishlistFixture) {
+  await provision(db, wishlistOther);
+  await db.query("update auth.users set email_confirmed_at=now() where id in ($1,$2)", [
+    customer,
+    wishlistOther,
+  ]);
+  await db.exec(await readFile(new URL("20261109175000_account_wishlist.sql", directory), "utf8"));
+  await db.exec("update shopthie_private.app_modules set enabled=true where id='account_wishlist'");
+}
 await db.exec(
   "create temporary table catalog_seed as select * from shopthie_private.catalog_products",
 );
 
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-const sessions = Object.entries({ owner, "owner-aal1": owner, admin: target, customer }).map(
-  ([role, id]) => {
-    const aal = role === "customer" || role === "owner-aal1" ? "aal1" : "aal2";
-    const exp = Math.floor(Date.now() / 1000) + 3600;
-    const claims = { sub: id, aal, exp, role: "authenticated" };
-    const unsigned = `${encode({ alg: "HS256", typ: "JWT" })}.${encode(claims)}`;
-    const token = `${unsigned}.${createHmac("sha256", "local test provider only").update(unsigned).digest("base64url")}`;
-    const user = {
-      id,
-      email: `${role}@example.invalid`,
-      email_confirmed_at: "2026-01-01T00:00:00Z",
-      factors:
-        role === "customer"
-          ? []
-          : [
-              {
-                id: id === owner ? factor : targetFactor,
-                status: "verified",
-                factor_type: "totp",
-              },
-            ],
-    };
-    const cookie = `base64-${encode({ access_token: token, refresh_token: "fixture-refresh", token_type: "bearer", expires_at: exp, user })}`;
-    return { role, claims, token, user, cookie };
-  },
-);
+const sessions = Object.entries({
+  owner,
+  "owner-aal1": owner,
+  admin: target,
+  customer,
+  ...(wishlistFixture ? { "customer-new-session": customer, "wishlist-other": wishlistOther } : {}),
+}).map(([role, id], index) => {
+  const customerSession = id === customer || id === wishlistOther;
+  const aal = customerSession || role === "owner-aal1" ? "aal1" : "aal2";
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const claims = {
+    sub: id,
+    aal,
+    exp,
+    role: "authenticated",
+    session_id: `00000000-0000-4000-8000-00000000004${index}`,
+  };
+  const unsigned = `${encode({ alg: "HS256", typ: "JWT" })}.${encode(claims)}`;
+  const token = `${unsigned}.${createHmac("sha256", "local test provider only").update(unsigned).digest("base64url")}`;
+  const user = {
+    id,
+    email: `${role}@example.invalid`,
+    email_confirmed_at: "2026-01-01T00:00:00Z",
+    factors: customerSession
+      ? []
+      : [
+          {
+            id: id === owner ? factor : targetFactor,
+            status: "verified",
+            factor_type: "totp",
+          },
+        ],
+  };
+  const cookie = `base64-${encode({ access_token: token, refresh_token: "fixture-refresh", token_type: "bearer", expires_at: exp, user })}`;
+  return { role, claims, token, user, cookie };
+});
+
+if (wishlistFixture) {
+  for (const { claims } of sessions) {
+    await db.query("insert into auth.sessions(id,user_id,aal) values ($1,$2,$3)", [
+      claims.session_id,
+      claims.sub,
+      claims.aal,
+    ]);
+  }
+}
 
 const identifier = ["p_id", "p_revision", "p_name", "p_description", "p_price_minor"];
 const visibility = ["p_id", "p_revision", "p_hidden"];
@@ -69,6 +100,8 @@ const cursor = ["p_before_product", "p_before_revision"];
 const rpc = new Map([
   ["shopthie_actor_context", "select * from public.shopthie_actor_context()"],
   ["shopthie_staff_entry", "select * from public.shopthie_staff_entry()"],
+  ["shopthie_wishlist_read", "select public.shopthie_wishlist_read() result"],
+  ["shopthie_wishlist_change", "select public.shopthie_wishlist_change($1,$2,$3,$4) result"],
   ["shopthie_catalog_snapshot_v2", "select public.shopthie_catalog_snapshot_v2() result"],
   ["shopthie_catalog_history", "select public.shopthie_catalog_history($1,$2) result"],
   ["shopthie_featured_collections", "select public.shopthie_featured_collections() result"],
@@ -104,6 +137,7 @@ createServer(async (req, res) => {
       db.transaction(async (tx) => {
         await tx.exec(`
         truncate shopthie_private.catalog_audit, shopthie_private.catalog_hidden_products, shopthie_private.catalog_spec_omissions;
+        ${wishlistFixture ? "truncate shopthie_private.account_wishlists;" : ""}
         update shopthie_private.featured_collections set slugs = default, revision = default;
         update shopthie_private.catalog_products p
           set name = s.name, description = s.description, price_minor = s.price_minor, revision = s.revision
@@ -133,6 +167,26 @@ createServer(async (req, res) => {
   if (req.method === "POST" && path === "/test/featured/off") {
     featuredAvailable = false;
     return send(200, true);
+  }
+  if (
+    wishlistFixture &&
+    req.method === "POST" &&
+    ["/test/wishlist/visibility/hide", "/test/wishlist/visibility/restore"].includes(path)
+  ) {
+    const update = queue.then(() =>
+      db.exec(
+        path.endsWith("/hide")
+          ? "insert into shopthie_private.catalog_hidden_products values ('apple-airpods-max')"
+          : "delete from shopthie_private.catalog_hidden_products where product_id='apple-airpods-max'",
+      ),
+    );
+    queue = update.catch(() => undefined);
+    try {
+      await update;
+      return send(200, true);
+    } catch {
+      return send(500, false);
+    }
   }
   if (path.startsWith("/test/session/")) {
     res.end(sessions.find(({ role }) => path === `/test/session/${role}`)?.cookie);
@@ -179,7 +233,9 @@ createServer(async (req, res) => {
                 ? cursor
                 : name === "shopthie_featured_collections_save"
                   ? ["p_revision", "p_slugs"]
-                  : [];
+                  : name === "shopthie_wishlist_change"
+                    ? ["p_session", "p_revision", "p_op", "p_ids"]
+                    : [];
       const { rows } = await db.query<{ result: unknown }>(
         sql,
         keys.map((key) => body[key]),
@@ -190,7 +246,8 @@ createServer(async (req, res) => {
         keys.length ||
           isSnapshot ||
           isFeaturedOrder ||
-          name === "shopthie_featured_collections_editor"
+          name === "shopthie_featured_collections_editor" ||
+          name === "shopthie_wishlist_read"
           ? rows[0].result
           : rows,
       );

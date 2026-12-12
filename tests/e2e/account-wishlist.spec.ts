@@ -1,0 +1,165 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const enabled = process.env.SHOPTHIE_WISHLIST_BROWSER_TEST === "1";
+test.skip(!enabled, "isolated wishlist fixture only");
+const provider = "http://127.0.0.1:3132";
+const path = "/account/wishlist";
+const key = "shopthie-commerce-v1";
+const first = "apple-airpods-max";
+const state = JSON.stringify({
+  version: 1,
+  cart: [{ productId: first, variantId: "apple-airpods-max-photographed", quantity: 1 }],
+  wishlist: [first, first],
+});
+
+async function signIn(page: Page, role: string, baseURL: string) {
+  const cookie = await page.request.get(`${provider}/test/session/${role}`);
+  const value = await cookie.text();
+  expect(value).toMatch(/^base64-/);
+  await page.context().addCookies([{ name: "shopthie-auth", value, url: baseURL, httpOnly: true }]);
+}
+const saved = (page: Page) => page.getByRole("list", { name: "Saved to your account" });
+const merge = (page: Page) => page.getByRole("button", { name: "Import browser wishlist" });
+
+test.beforeEach(async ({ request }) => {
+  expect((await request.post(`${provider}/test/reset-catalog`)).ok()).toBe(true);
+});
+
+test("guest browsing stays local; explicit import copies only once and does not resurrect a removal", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const guestRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes(path)) guestRequests.push(request.url());
+  });
+  await page.goto("/wishlist");
+  await page.evaluate(([key, state]) => localStorage.setItem(key, state), [key, state]);
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Remove AirPods Max from wishlist" }),
+  ).toBeVisible();
+  expect(guestRequests).toEqual([]);
+  await page.getByRole("link", { name: "Account wishlist" }).click();
+  await expect(
+    page.getByRole("link", { name: "Sign in to see your account wishlist" }),
+  ).toBeVisible();
+  await expect(merge(page)).toHaveCount(0);
+
+  await signIn(page, "customer", baseURL!);
+  await page.reload();
+  await expect(page.getByText("Nothing saved to this account yet.")).toBeVisible();
+  await merge(page).click();
+  await expect(saved(page).getByRole("listitem")).toHaveCount(1);
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toEqual(state);
+
+  const device = await browser.newContext({ baseURL });
+  try {
+    const second = await device.newPage();
+    await signIn(second, "customer-new-session", baseURL!);
+    await second.goto(path);
+    await expect(saved(second).getByText("AirPods Max", { exact: true })).toBeVisible();
+    expect(await second.evaluate((key) => localStorage.getItem(key), key)).toBeNull();
+    await second.getByRole("button", { name: "Remove AirPods Max from account wishlist" }).click();
+    await expect(second.getByText("Nothing saved to this account yet.")).toBeVisible();
+  } finally {
+    await device.close();
+  }
+
+  await page.reload();
+  await merge(page).click();
+  await expect(page.getByText("Nothing new to import.")).toBeVisible();
+  await expect(saved(page)).toHaveCount(0);
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toEqual(state);
+  await page.getByLabel("Product to save").selectOption(first);
+  await page.getByRole("button", { name: "Save to account" }).click();
+  await expect(saved(page).getByText("AirPods Max", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Product to save")).toHaveValue("");
+  await page.goto("/wishlist");
+  await expect(
+    page.getByRole("button", { name: "Remove AirPods Max from wishlist" }),
+  ).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toEqual(state);
+});
+
+test("cookie switches reject stale intents and refocus cannot display the old account", async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page, "customer", baseURL!);
+  await page.goto(path);
+  await page.getByLabel("Product to save").selectOption(first);
+  await page.getByRole("button", { name: "Save to account" }).click();
+  await expect(saved(page).getByText("AirPods Max", { exact: true })).toBeVisible();
+  const accountResponse = await page.request.get(`${path}/state`);
+  expect(accountResponse.headers()["cache-control"]).toContain("no-store");
+  expect(accountResponse.headers()["x-robots-tag"]).toContain("noindex");
+
+  await signIn(page, "wishlist-other", baseURL!);
+  await page.getByRole("button", { name: "Remove AirPods Max from account wishlist" }).click();
+  await expect(
+    page.getByText("Your session changed. Review this wishlist before trying again."),
+  ).toBeVisible();
+  await expect(page.getByText("Nothing saved to this account yet.")).toBeVisible();
+  await expect(saved(page)).toHaveCount(0);
+
+  await signIn(page, "customer-new-session", baseURL!);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(saved(page).getByText("AirPods Max", { exact: true })).toBeVisible();
+  await page.context().clearCookies();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(
+    page.getByRole("link", { name: "Sign in to see your account wishlist" }),
+  ).toBeVisible();
+  await expect(saved(page)).toHaveCount(0);
+});
+
+test("pagehide drops the private DOM before a document can be restored", async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page, "customer", baseURL!);
+  await page.goto(path);
+  await page.getByLabel("Product to save").selectOption(first);
+  await page.getByRole("button", { name: "Save to account" }).click();
+  await expect(saved(page).getByText("AirPods Max", { exact: true })).toBeVisible();
+  const cleared = await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    return document.querySelector('[aria-label="Saved to your account"]') === null;
+  });
+  expect(cleared).toBe(true);
+  await page.context().clearCookies();
+  await page.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+  );
+  await expect(
+    page.getByRole("link", { name: "Sign in to see your account wishlist" }),
+  ).toBeVisible();
+  await expect(saved(page)).toHaveCount(0);
+});
+
+test("hidden IDs are neither imported nor returned; stored hidden items reappear only on restoration", async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page, "customer", baseURL!);
+  await page.goto(path);
+  await page.evaluate(([key, state]) => localStorage.setItem(key, state), [key, state]);
+  await page.reload();
+  expect((await page.request.post(`${provider}/test/wishlist/visibility/hide`)).ok()).toBe(true);
+  await merge(page).click();
+  await expect(page.getByText("Nothing new to import.")).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toEqual(state);
+  expect((await page.request.post(`${provider}/test/wishlist/visibility/restore`)).ok()).toBe(true);
+  await merge(page).click();
+  await expect(saved(page).getByText("AirPods Max", { exact: true })).toBeVisible();
+  expect((await page.request.post(`${provider}/test/wishlist/visibility/hide`)).ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByText("Nothing saved to this account yet.")).toBeVisible();
+  expect((await (await page.request.get(`${path}/state`)).json()).snapshot.ids).toEqual([]);
+  await expect(page.getByRole("option", { name: "AirPods Max", exact: true })).toHaveCount(0);
+  expect((await page.request.post(`${provider}/test/wishlist/visibility/restore`)).ok()).toBe(true);
+  await page.reload();
+  await expect(saved(page).getByText("AirPods Max", { exact: true })).toBeVisible();
+});

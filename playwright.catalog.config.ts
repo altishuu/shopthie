@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: "product-catalog-managed.spec.ts",
+  testMatch: ["product-catalog-managed.spec.ts", "account-wishlist.spec.ts"],
   outputDir: "playwright/.cache/catalog-managed",
   workers: 1,
   timeout: 60_000,
@@ -29,6 +29,7 @@ export default defineConfig({
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_catalog_fixture",
         SHOPTHIE_APP_ORIGIN: "http://127.0.0.1:3131",
         SHOPTHIE_CATALOG_MODE: "managed",
+        SHOPTHIE_ACCOUNT_WISHLIST: process.env.SHOPTHIE_WISHLIST_BROWSER_TEST ?? "0",
       },
     },
   ],
