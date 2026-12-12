@@ -14,7 +14,12 @@ import {
   type WishlistResult,
 } from "./model";
 
-type View = WishlistRead | { status: "loading" };
+type WishlistProduct = { id: string; name: string; slug: string };
+type ReadyView = Extract<WishlistRead, { status: "ready" }> & {
+  products: WishlistProduct[] | null;
+};
+type ReadView = ReadyView | Exclude<WishlistRead, { status: "ready" }>;
+type View = ReadView | { status: "loading" };
 
 function resultMessage(result: WishlistResult, op: WishlistOperation) {
   switch (result) {
@@ -36,7 +41,7 @@ function resultMessage(result: WishlistResult, op: WishlistOperation) {
 }
 
 export function AccountWishlist() {
-  const { state, ready, products, catalogAvailable } = useCommerce();
+  const { state, ready } = useCommerce();
   const [view, setView] = useState<View>({ status: "loading" });
   const [notice, setNotice] = useState("");
   const [selection, setSelection] = useState("");
@@ -51,7 +56,7 @@ export function AccountWishlist() {
     request.current?.abort();
     const current = new AbortController();
     request.current = current;
-    let next: WishlistRead = { status: "unavailable" };
+    let next: ReadView = { status: "unavailable" };
     try {
       const response = await fetch(`${wishlistPath}/state`, {
         cache: "no-store",
@@ -59,7 +64,19 @@ export function AccountWishlist() {
       });
       const body = await response.json();
       const snapshot = response.ok && body.status === "ready" && readSnapshot(body.snapshot);
-      if (snapshot) next = { status: "ready", snapshot };
+      const products = body.products;
+      if (
+        snapshot &&
+        (products === null ||
+          (Array.isArray(products) &&
+            products.every(
+              (product) =>
+                typeof product?.id === "string" &&
+                typeof product?.name === "string" &&
+                typeof product?.slug === "string",
+            )))
+      )
+        next = { status: "ready", snapshot, products };
       else if (response.status === 401 && body.status === "guest") next = { status: "guest" };
       else if (response.status === 403)
         next = { status: body.status === "mfa_required" ? "mfa_required" : "denied" };
@@ -107,9 +124,11 @@ export function AccountWishlist() {
   }, [conceal, load, recheck]);
 
   const snapshot = view.status === "ready" ? view.snapshot : null;
+  const catalog = view.status === "ready" ? view.products : null;
+  const catalogAvailable = catalog !== null;
   const ids = snapshot?.ids ?? [];
-  const saved = products.filter((product) => ids.includes(product.id));
-  const choices = products.filter((product) => !ids.includes(product.id));
+  const saved = catalog?.filter((product) => ids.includes(product.id)) ?? [];
+  const choices = catalog?.filter((product) => !ids.includes(product.id)) ?? [];
   const browserIds = state.wishlist.filter((id) => !ids.includes(id));
 
   async function mutate(op: WishlistOperation, ids: string[], trigger?: HTMLElement) {
@@ -266,18 +285,16 @@ export function AccountWishlist() {
           </>
         )}
       </div>
-      {(view.status === "ready" || view.status === "unavailable") && (
-        <button
-          className="identity-text-link"
-          type="button"
-          aria-disabled={pending}
-          onClick={() => {
-            if (!saving.current) recheck();
-          }}
-        >
-          Refresh account wishlist
-        </button>
-      )}
+      <button
+        className="identity-text-link"
+        type="button"
+        aria-disabled={pending || view.status === "loading"}
+        onClick={() => {
+          if (!saving.current && view.status !== "loading") recheck();
+        }}
+      >
+        Refresh account wishlist
+      </button>
     </div>
   );
 }

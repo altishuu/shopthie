@@ -20,6 +20,7 @@ async function signIn(page: Page, role: string, baseURL: string) {
 }
 const saved = (page: Page) => page.getByRole("list", { name: "Saved to your account" });
 const merge = (page: Page) => page.getByRole("button", { name: "Import browser wishlist" });
+const refresh = (page: Page) => page.getByRole("button", { name: "Refresh account wishlist" });
 
 test.beforeEach(async ({ request }) => {
   expect((await request.post(`${provider}/test/reset-catalog`)).ok()).toBe(true);
@@ -46,6 +47,9 @@ test("guest browsing stays local; explicit import copies only once and does not 
     page.getByRole("link", { name: "Sign in to see your account wishlist" }),
   ).toBeVisible();
   await expect(merge(page)).toHaveCount(0);
+  const guestState = await page.request.get(`${path}/state`);
+  expect(guestState.status()).toBe(401);
+  expect(await guestState.json()).toEqual({ status: "guest" });
 
   await signIn(page, "customer", baseURL!);
   await page.reload();
@@ -154,12 +158,84 @@ test("hidden IDs are neither imported nor returned; stored hidden items reappear
   expect((await page.request.post(`${provider}/test/wishlist/visibility/restore`)).ok()).toBe(true);
   await merge(page).click();
   await expect(saved(page).getByText("AirPods Max", { exact: true })).toBeVisible();
+  const documentRoot = await page.locator("html").elementHandle();
   expect((await page.request.post(`${provider}/test/wishlist/visibility/hide`)).ok()).toBe(true);
-  await page.reload();
+  await refresh(page).click();
   await expect(page.getByText("Nothing saved to this account yet.")).toBeVisible();
   expect((await (await page.request.get(`${path}/state`)).json()).snapshot.ids).toEqual([]);
   await expect(page.getByRole("option", { name: "AirPods Max", exact: true })).toHaveCount(0);
   expect((await page.request.post(`${provider}/test/wishlist/visibility/restore`)).ok()).toBe(true);
-  await page.reload();
+  await refresh(page).click();
+  await expect(saved(page).getByText("AirPods Max", { exact: true })).toBeVisible();
+  expect(await documentRoot?.evaluate((root) => root === document.documentElement)).toBe(true);
+
+  expect((await page.request.post(`${provider}/test/wishlist/visibility/hide`)).ok()).toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByText("Nothing saved to this account yet.")).toBeVisible();
+  await expect(page.getByRole("option", { name: "AirPods Max", exact: true })).toHaveCount(0);
+});
+
+test.describe("desktop keyboard", () => {
+  test.use({ isMobile: false, hasTouch: false, viewport: { width: 1280, height: 900 } });
+
+  test("Refresh retains keyboard focus while clearing the prior account", async ({
+    page,
+    baseURL,
+  }) => {
+    await signIn(page, "customer", baseURL!);
+    await page.goto(path);
+    await page.getByLabel("Product to save").selectOption(first);
+    await page.getByRole("button", { name: "Save to account" }).click();
+    await expect(saved(page).getByText("AirPods Max", { exact: true })).toBeVisible();
+    await expect(refresh(page)).toBeEnabled();
+
+    await signIn(page, "wishlist-other", baseURL!);
+    const { promise: release, resolve: releaseRequest } = Promise.withResolvers<void>();
+    await page.route(
+      `${baseURL}${path}/state`,
+      async (route) => {
+        await release;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await refresh(page).focus();
+    await expect(refresh(page)).toBeFocused();
+    try {
+      await page.keyboard.press("Enter");
+      await expect(refresh(page)).toBeDisabled();
+      await expect(refresh(page)).toBeFocused();
+      await expect(page.locator('[aria-label="Saved to your account"]')).toHaveCount(0);
+    } finally {
+      releaseRequest();
+    }
+    await expect(page.getByText("Nothing saved to this account yet.")).toBeVisible();
+    await expect(page.locator('[aria-label="Saved to your account"]')).toHaveCount(0);
+    await expect(refresh(page)).toBeEnabled();
+    await expect(refresh(page)).toBeFocused();
+  });
+});
+
+test("Refresh drops stale catalog controls during an outage and can retry", async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page, "customer", baseURL!);
+  await page.goto(path);
+  await page.getByLabel("Product to save").selectOption(first);
+  await page.getByRole("button", { name: "Save to account" }).click();
+  await expect(saved(page).getByText("AirPods Max", { exact: true })).toBeVisible();
+
+  expect((await page.request.post(`${provider}/test/public/off`)).ok()).toBe(true);
+  await refresh(page).click();
+  await expect(
+    page.getByText("The catalog is temporarily unavailable.", { exact: true }),
+  ).toBeVisible();
+  await expect(saved(page)).toHaveCount(0);
+  await expect(page.getByLabel("Product to save")).toHaveCount(0);
+  await expect(merge(page)).toHaveCount(0);
+
+  expect((await page.request.post(`${provider}/test/public/on`)).ok()).toBe(true);
+  await refresh(page).click();
   await expect(saved(page).getByText("AirPods Max", { exact: true })).toBeVisible();
 });

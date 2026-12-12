@@ -3,7 +3,8 @@
 The browser wishlist and demo bag still use their original local storage. Storefront hearts
 always edit the browser wishlist, even while signed in. The separate account wishlist lets a
 verified, provisioned Customer with a live session save or remove visible catalog products.
-Read it from another device by opening the account wishlist, refocusing it, or selecting Refresh.
+Opening, refocusing, or refreshing the account wishlist checks both the account and the current
+catalog without changing the browser wishlist or bag.
 
 Nothing copies on sign-in. **Import browser wishlist** copies up to 20 visible product IDs in a
 single request, without changing the browser list or the bag. The database ignores duplicate,

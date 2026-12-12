@@ -1,8 +1,19 @@
+import { readStorefrontCatalog } from "@/modules/product-catalog/server";
 import { readAccountWishlist } from "@/modules/wishlist/server";
 
 export async function GET() {
   const state = await readAccountWishlist();
-  return Response.json(state, {
+  // Only send current, public product summaries after the account read succeeds.
+  const body =
+    state.status === "ready"
+      ? {
+          ...state,
+          products:
+            (await readStorefrontCatalog())?.map(({ id, name, slug }) => ({ id, name, slug })) ??
+            null,
+        }
+      : state;
+  return Response.json(body, {
     status:
       state.status === "ready"
         ? 200
