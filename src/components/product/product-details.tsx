@@ -5,6 +5,7 @@ import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductOptions } from "@/components/product/product-options";
 import { ProductStory } from "@/components/product/product-story";
 import { ProductCard } from "@/components/catalog/product-card";
+import { productSpecificationRows, unlistedSpecification } from "@/lib/catalog";
 import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
 import { useCommerce } from "@/providers/commerce-provider";
 
@@ -34,10 +35,10 @@ export function ProductDetails({ slug }: { slug: string }) {
           <details id="product-details" className="specifications">
             <summary>Details &amp; specification sources</summary>
             <dl>
-              {product.specifications.map((specification) => (
-                <div key={specification.label}>
-                  <dt>{specification.label}</dt>
-                  <dd>{specification.value}</dd>
+              {productSpecificationRows(product).map(({ label, value }) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value ?? unlistedSpecification}</dd>
                 </div>
               ))}
             </dl>

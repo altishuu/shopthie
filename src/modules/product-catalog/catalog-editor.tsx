@@ -2,8 +2,13 @@
 
 import { useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { saveCatalogProduct, setCatalogVisibility } from "./actions";
-import type { CatalogEditorRow, CatalogSaveResult } from "./service";
+import { unlistedSpecification } from "@/lib/catalog";
+import { saveCatalogProduct, saveCatalogSpecifications, setCatalogVisibility } from "./actions";
+import {
+  editableSpecificationFields,
+  type CatalogEditorRow,
+  type CatalogSaveResult,
+} from "./service";
 import "./catalog-editor.css";
 
 const message: Record<CatalogSaveResult, string> = {
@@ -17,7 +22,32 @@ const message: Record<CatalogSaveResult, string> = {
 const subscribe = () => () => {};
 const hydrated = () => true;
 const notHydrated = () => false;
-type Operation = "display" | "hide" | "restore";
+const saveAction = {
+  display: saveCatalogProduct,
+  specifications: saveCatalogSpecifications,
+  hide: setCatalogVisibility,
+  restore: setCatalogVisibility,
+};
+type Operation = keyof typeof saveAction;
+
+function feedbackMessage({
+  result,
+  operation,
+}: {
+  result: CatalogSaveResult;
+  operation: Operation;
+}) {
+  if (result === "saved") {
+    if (operation === "hide") return "Product hidden.";
+    if (operation === "restore") return "Product restored.";
+    if (operation === "specifications") return "Specifications saved.";
+  }
+  if (result === "invalid") {
+    if (operation === "specifications") return "Choose how to list each verified specification.";
+    if (operation !== "display") return "The visibility request was invalid.";
+  }
+  return message[result];
+}
 
 export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
   const router = useRouter();
@@ -27,6 +57,7 @@ export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
   const [reloadCount, setReloadCount] = useState(0);
   const [pending, startTransition] = useTransition();
   const product = products.find((item) => item.id === id)!;
+  const specificationFields = editableSpecificationFields(id);
   const result = feedback?.result;
   const blocked = result === "stale" || result === "denied" || result === "unavailable";
   function submit(event: FormEvent<HTMLFormElement>, operation: Operation) {
@@ -36,8 +67,7 @@ export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
     setFeedback(undefined);
     startTransition(async () => {
       try {
-        const save = operation === "display" ? saveCatalogProduct : setCatalogVisibility;
-        setFeedback({ result: await save(form), operation });
+        setFeedback({ result: await saveAction[operation](form), operation });
       } catch {
         setFeedback({ result: "unavailable", operation });
       }
@@ -124,6 +154,40 @@ export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
           </button>
         )}
       </form>
+      {!!specificationFields.length && (
+        <form
+          method="post"
+          className="identity-form"
+          key={`specifications:${id}:${product.revision}:${reloadCount}`}
+          onSubmit={(event) => submit(event, "specifications")}
+          aria-busy={pending}
+          aria-label="Headphone specifications"
+        >
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="revision" value={product.revision} />
+          <p className="identity-description">
+            Choose which verified headphone specifications appear on the storefront. Fields without
+            verified values are not editable and display as “Not listed”.
+          </p>
+          {specificationFields.map(({ key, label, value }) => (
+            <div key={key} className="identity-field catalog-editor-field">
+              <label htmlFor={`catalog-spec-${key}`}>{label}</label>
+              <select
+                id={`catalog-spec-${key}`}
+                name={key}
+                defaultValue={product.omittedSpecs.includes(key) ? "omit" : "list"}
+                disabled={!ready || pending || blocked}
+              >
+                <option value="list">{value}</option>
+                <option value="omit">{unlistedSpecification}</option>
+              </select>
+            </div>
+          ))}
+          <button className="identity-button" type="submit" disabled={!ready || pending || blocked}>
+            {pending ? "Working…" : "Save specifications"}
+          </button>
+        </form>
+      )}
       <form
         method="post"
         className="identity-form"
@@ -147,13 +211,7 @@ export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
         </button>
       </form>
       <p role="status" className="identity-form-status">
-        {feedback?.operation === "hide" && result === "saved"
-          ? "Product hidden."
-          : feedback?.operation === "restore" && result === "saved"
-            ? "Product restored."
-            : feedback?.operation !== "display" && result === "invalid"
-              ? "The visibility request was invalid."
-              : result && message[result]}
+        {feedback && feedbackMessage(feedback)}
       </p>
     </>
   );

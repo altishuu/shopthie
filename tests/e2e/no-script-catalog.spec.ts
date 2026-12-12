@@ -30,6 +30,13 @@ test("shop and collection links remain browsable with JavaScript disabled", asyn
     await page.getByRole("link", { name: "View AirPods Max", exact: true }).click();
     await expect(page).toHaveURL(/\/products\/apple-airpods-max$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("AirPods Max");
+    const details = page.locator("#product-details");
+    await details.locator("summary").click();
+    await expect(details.locator("dd")).toHaveText([
+      "Apple H1 in each ear cup",
+      "Active Noise Cancellation and Transparency mode",
+      "Not listed",
+    ]);
   } finally {
     await context.close();
   }

@@ -15,7 +15,7 @@ const products: Product[] = [
     currency: "USD",
     images: [],
     specificationSources: [],
-    specifications: [],
+    headphoneSpecifications: { chip: null, noise_control: null, battery: null },
     variants: [
       { id: "black", label: "Black", imageIndex: 0, demoStock: 5 },
       { id: "white", label: "White", imageIndex: 0, demoStock: 3 },

@@ -1,5 +1,24 @@
 import { categoryDefinitions, products } from "../data/products.ts";
-import type { Product } from "../types/product.ts";
+import type { HeadphoneSpecificationKey, Product } from "../types/product.ts";
+
+export const headphoneSpecificationFields = [
+  { key: "chip", label: "Chip" },
+  { key: "noise_control", label: "Noise control" },
+  { key: "battery", label: "Battery" },
+] as const satisfies readonly { key: HeadphoneSpecificationKey; label: string }[];
+
+export const unlistedSpecification = "Not listed";
+
+export function productSpecificationRows(
+  product: Product,
+): { label: string; value: string | null }[] {
+  return product.category === "headphones"
+    ? headphoneSpecificationFields.map(({ key, label }) => ({
+        label,
+        value: product.headphoneSpecifications[key],
+      }))
+    : product.specifications;
+}
 
 type ProductFilters = {
   query?: string;

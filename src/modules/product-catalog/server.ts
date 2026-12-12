@@ -9,6 +9,7 @@ import type { StaffPageState } from "@/modules/staff/types";
 import {
   applyCatalog,
   parseEdit,
+  parseSpecificationEdit,
   parseVisibility,
   readCatalogRows,
   type CatalogEditorRow,
@@ -34,7 +35,7 @@ export const readStorefrontCatalog = cache(async () => {
   if (config.status !== "configured") return null;
   try {
     // No cookie, bearer session, staff call, or service credential is used for guest reads.
-    const response = await fetch(new URL("/rest/v1/rpc/shopthie_catalog_snapshot", config.url), {
+    const response = await fetch(new URL("/rest/v1/rpc/shopthie_catalog_snapshot_v2", config.url), {
       headers: { apikey: config.publishableKey, accept: "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(4000),
@@ -52,7 +53,7 @@ export async function readCatalogEditor(staff: StaffPageState): Promise<CatalogE
     return null;
   try {
     const client = await createIdentityClient();
-    const { data, error } = await client.rpc("shopthie_catalog_editor_v2");
+    const { data, error } = await client.rpc("shopthie_catalog_editor_v3");
     return error ? null : readCatalogRows(data, true);
   } catch {
     return null;
@@ -61,13 +62,18 @@ export async function readCatalogEditor(staff: StaffPageState): Promise<CatalogE
 
 export async function updateCatalogProduct(
   form: FormData,
-  operation: "display" | "visibility",
+  operation: "display" | "visibility" | "specifications",
 ): Promise<CatalogSaveResult> {
   if (catalogMode() !== "managed") return "unavailable";
   const staff = await getStaffPageState();
   if (staff.status === "unavailable") return "unavailable";
   if (staff.status !== "ready" || staff.entry.role !== "owner") return "denied";
-  const edit = operation === "display" ? parseEdit(form) : parseVisibility(form);
+  const edit =
+    operation === "display"
+      ? parseEdit(form)
+      : operation === "visibility"
+        ? parseVisibility(form)
+        : parseSpecificationEdit(form);
   if (!edit) return "invalid";
   try {
     const client = await createIdentityClient(true);
@@ -78,12 +84,17 @@ export async function updateCatalogProduct(
             ...identity,
             p_hidden: edit.hidden,
           })
-        : await client.rpc("shopthie_catalog_update", {
-            ...identity,
-            p_name: edit.name,
-            p_description: edit.description,
-            p_price_minor: edit.priceMinor,
-          });
+        : "omittedSpecs" in edit
+          ? await client.rpc("shopthie_catalog_set_specs", {
+              ...identity,
+              p_omitted: edit.omittedSpecs,
+            })
+          : await client.rpc("shopthie_catalog_update", {
+              ...identity,
+              p_name: edit.name,
+              p_description: edit.description,
+              p_price_minor: edit.priceMinor,
+            });
     if (error) return error.code === "42501" ? "denied" : "unavailable";
     if (data === "saved" || data === "unchanged" || data === "invalid" || data === "stale")
       return data;

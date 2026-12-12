@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { productSpecificationRows, unlistedSpecification } from "@/lib/catalog";
 import type { Product, ProductCategory } from "@/types/product";
 import "./product-story.css";
 
@@ -57,10 +58,10 @@ export function ProductStory({ product }: { product: Product }) {
             The details.
           </h3>
           <dl className="pd-story-specifications" aria-labelledby={specificationsId}>
-            {product.specifications.map(({ label, value }) => (
+            {productSpecificationRows(product).map(({ label, value }) => (
               <div className="pd-story-specification" key={label}>
                 <dt>{label}</dt>
-                <dd>{value}</dd>
+                <dd>{value ?? unlistedSpecification}</dd>
               </div>
             ))}
           </dl>

@@ -62,16 +62,11 @@ export const products: Product[] = [
     ],
     featured: true,
     specificationSources: ["https://support.apple.com/en-ca/111858"],
-    specifications: [
-      {
-        label: "Chip",
-        value: "Apple H1 in each ear cup",
-      },
-      {
-        label: "Noise control",
-        value: "Active Noise Cancellation and Transparency mode",
-      },
-    ],
+    headphoneSpecifications: {
+      chip: "Apple H1 in each ear cup",
+      noise_control: "Active Noise Cancellation and Transparency mode",
+      battery: null,
+    },
   },
   {
     id: "bose-quietcomfort-25",
@@ -105,16 +100,11 @@ export const products: Product[] = [
       "https://support.bose.com/s/product/quietcomfort-25-acoustic-noise-cancelling-headphones/01t8c00000OydKfAAJ?language=en_US",
       "https://bose.com/pressroom/bose-quietcomfort-25-acoustic-noise-cancelling-headphones",
     ],
-    specifications: [
-      {
-        label: "Noise control",
-        value: "Acoustic Noise Cancelling",
-      },
-      {
-        label: "Battery",
-        value: "One AAA battery",
-      },
-    ],
+    headphoneSpecifications: {
+      chip: null,
+      noise_control: "Acoustic Noise Cancelling",
+      battery: "One AAA battery",
+    },
   },
   {
     id: "apple-airpods-pro-2nd-gen",

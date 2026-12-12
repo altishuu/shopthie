@@ -14,3 +14,9 @@ export async function setCatalogVisibility(form: FormData) {
   if (result === "saved") refresh();
   return result;
 }
+
+export async function saveCatalogSpecifications(form: FormData) {
+  const result = await updateCatalogProduct(form, "specifications");
+  if (result === "saved") refresh();
+  return result;
+}

@@ -1,4 +1,6 @@
 export type ProductCategory = "headphones" | "earbuds" | "smartphones" | "speakers";
+export type HeadphoneSpecificationKey = "chip" | "noise_control" | "battery";
+export type HeadphoneSpecifications = Record<HeadphoneSpecificationKey, string | null>;
 
 export type ProductAsset = {
   src: string;
@@ -22,13 +24,17 @@ export type Product = {
   slug: string;
   brand: string;
   name: string;
-  category: ProductCategory;
   description: string;
   priceMinor: number;
   currency: string;
   images: ProductAsset[];
   variants: ProductVariant[];
   specificationSources: string[];
-  specifications: { label: string; value: string }[];
   featured?: boolean;
-};
+} & (
+  | { category: "headphones"; headphoneSpecifications: HeadphoneSpecifications }
+  | {
+      category: Exclude<ProductCategory, "headphones">;
+      specifications: { label: string; value: string }[];
+    }
+);

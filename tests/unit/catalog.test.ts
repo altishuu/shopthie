@@ -238,6 +238,22 @@ test("variants use verified storage options or a photographed-model label and fi
   }
 });
 
+test("headphones use the same specification keys with null for unverified facts", () => {
+  assert.deepEqual(
+    products
+      .filter((product) => product.category === "headphones")
+      .map((product) => product.headphoneSpecifications),
+    [
+      {
+        chip: "Apple H1 in each ear cup",
+        noise_control: "Active Noise Cancellation and Transparency mode",
+        battery: null,
+      },
+      { chip: null, noise_control: "Acoustic Noise Cancelling", battery: "One AAA battery" },
+    ],
+  );
+});
+
 test("each model has minimal manufacturer-sourced specifications with no connector or finish inference", () => {
   const specs: Record<string, [string, string][]> = {
     "apple-airpods-max": [
@@ -271,7 +287,10 @@ test("each model has minimal manufacturer-sourced specifications with no connect
   };
   for (const product of products) {
     assert.deepEqual(
-      product.specifications.map(({ label, value }) => [label, value]),
+      catalog
+        .productSpecificationRows(product)
+        .filter(({ value }) => value !== null)
+        .map(({ label, value }) => [label, value]),
       specs[product.id],
     );
     assert.ok(product.specificationSources.length > 0);

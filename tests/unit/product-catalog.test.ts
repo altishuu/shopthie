@@ -5,6 +5,7 @@ import { cartSubtotal, parseCommerce, serializeCommerce } from "../../src/lib/ca
 import {
   applyCatalog,
   parseEdit,
+  parseSpecificationEdit,
   parseVisibility,
   readCatalogRows,
 } from "../../src/modules/product-catalog/service.ts";
@@ -15,6 +16,7 @@ const rows = products.map(({ id, name, description, priceMinor, currency }) => (
   description,
   price_minor: priceMinor,
   currency,
+  omitted_specs: [],
 }));
 
 test("managed snapshot must cover all and only immutable fixture IDs with public fields", () => {
@@ -24,6 +26,72 @@ test("managed snapshot must cover all and only immutable fixture IDs with public
   assert.equal(readCatalogRows([{ ...rows[0], revision: 1 }, ...rows.slice(1)], false), null);
   assert.equal(readCatalogRows([{ ...rows[0], currency: "CAD" }, ...rows.slice(1)], false), null);
   assert.equal(readCatalogRows([{ ...rows[0], price_minor: 1.5 }, ...rows.slice(1)], false), null);
+});
+
+test("managed omissions mask only sourced headphone fields and preserve commerce data", () => {
+  const effective = applyCatalog(
+    readCatalogRows([{ ...rows[0], omitted_specs: ["chip"] }, ...rows.slice(1)], false)!,
+  );
+  const [base] = products;
+  assert.equal(base.category, "headphones");
+  assert.deepEqual(effective, [
+    { ...base, headphoneSpecifications: { ...base.headphoneSpecifications, chip: null } },
+    ...products.slice(1),
+  ]);
+  assert.equal(base.headphoneSpecifications.chip, "Apple H1 in each ear cup");
+  for (const omitted_specs of [
+    null,
+    "chip",
+    ["chip", "chip"],
+    ["battery"],
+    ["invented"],
+    [null],
+    ["noise_control", "chip"],
+  ]) {
+    assert.equal(readCatalogRows([{ ...rows[0], omitted_specs }, ...rows.slice(1)], false), null);
+  }
+  assert.equal(
+    readCatalogRows(
+      rows.map((row) => (row.id === "google-pixel-8" ? { ...row, omitted_specs: ["chip"] } : row)),
+      false,
+    ),
+    null,
+  );
+  const { omitted_specs: missing, ...legacy } = rows[0];
+  assert.deepEqual(missing, []);
+  assert.equal(readCatalogRows([legacy, ...rows.slice(1)], false), null);
+  assert.equal(
+    readCatalogRows(
+      rows.map((row) => ({ ...row, revision: 0, hidden: false })),
+      true,
+    )?.length,
+    rows.length,
+  );
+});
+
+test("specification edits accept only explicit publication choices for verified model fields", () => {
+  const form = new FormData();
+  form.set("id", rows[0].id);
+  form.set("revision", "2");
+  form.set("chip", "omit");
+  assert.equal(parseSpecificationEdit(form), null);
+  form.set("noise_control", "list");
+  assert.deepEqual(parseSpecificationEdit(form), {
+    id: rows[0].id,
+    revision: 2,
+    omittedSpecs: ["chip"],
+  });
+  form.set("battery", "list");
+  assert.equal(parseSpecificationEdit(form), null);
+  form.delete("battery");
+  form.set("noise_control", "invented claim");
+  assert.equal(parseSpecificationEdit(form), null);
+  form.set("noise_control", "list");
+  form.append("chip", "list");
+  assert.equal(parseSpecificationEdit(form), null);
+  form.set("chip", "list");
+  form.set("id", "google-pixel-8");
+  assert.equal(parseSpecificationEdit(form), null);
 });
 
 test("an existing saved bag and wishlist survive a display edit with updated money", () => {

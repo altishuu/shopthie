@@ -364,6 +364,80 @@ test("hide and restore update an open guest through storefront links and preserv
   }
 });
 
+test("Owner can unlist and relist a verified specification without altering the demo product", async ({
+  page,
+  browser,
+  request,
+  baseURL,
+}) => {
+  const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+  await page
+    .context()
+    .addCookies([
+      { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+    ]);
+  const guest = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    await page.goto("/admin/products");
+    const chip = page.getByLabel("Chip", { exact: true });
+    const save = page.getByRole("button", { name: "Save specifications" });
+    await expect(chip).toBeEnabled();
+    await expect(chip).toHaveValue("list");
+    await expect(page.getByLabel("Battery", { exact: true })).toHaveCount(0);
+    expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(
+      page.viewportSize()!.width,
+    );
+    const storefront = await guest.newPage();
+    const route = "/products/apple-airpods-max";
+    const assertChip = async (value: string) => {
+      expect((await storefront.goto(route))?.status()).toBe(200);
+      const details = storefront.locator("#product-details");
+      await details.locator("summary").click();
+      await expect(
+        details.locator("dl > div").filter({ hasText: "Chip" }).locator("dd"),
+      ).toHaveText(value);
+      await expect(
+        details.locator("dl > div").filter({ hasText: "Battery" }).locator("dd"),
+      ).toHaveText("Not listed");
+      await expect(
+        storefront
+          .locator(".pd-story-specifications > div")
+          .filter({ hasText: "Chip" })
+          .locator("dd"),
+      ).toHaveText(value);
+      await expect(storefront.locator('[data-unit-price="44900"]')).toBeVisible();
+      await expect(storefront.getByRole("combobox", { name: "Product option" })).toHaveValue(
+        "apple-airpods-max-photographed",
+      );
+    };
+    await assertChip("Apple H1 in each ear cup");
+    await page.bringToFront();
+    await chip.focus();
+    await page.keyboard.press("End");
+    await expect(chip).toHaveValue("omit");
+    await page.keyboard.press("Tab");
+    await expect(page.getByLabel("Noise control", { exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(save).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Specifications saved.", { exact: true })).toBeVisible();
+    await assertChip("Not listed");
+    await page.reload();
+    await expect(chip).toHaveValue("omit");
+    await chip.selectOption("list");
+    await save.click();
+    await expect(page.getByText("Specifications saved.", { exact: true })).toBeVisible();
+    await assertChip("Apple H1 in each ear cup");
+    await page.getByLabel("Product", { exact: true }).selectOption("bose-quietcomfort-25");
+    await expect(chip).toHaveCount(0);
+    await expect(page.getByLabel("Battery", { exact: true })).toHaveValue("list");
+    await page.getByLabel("Product", { exact: true }).selectOption("google-pixel-8");
+    await expect(save).toHaveCount(0);
+  } finally {
+    await guest.close();
+  }
+});
+
 test("Admin and Customer cannot open the editor, and guests are sent to login", async ({
   page,
   baseURL,
@@ -384,6 +458,7 @@ test("Admin and Customer cannot open the editor, and guests are sent to login", 
     await expect(alert).toBeVisible();
     await expect(alert).toHaveText("Catalog editing is not available to this account.");
     await expect(products.getByRole("button", { name: "Save product" })).toHaveCount(0);
+    await expect(products.getByRole("button", { name: "Save specifications" })).toHaveCount(0);
     await expect(
       products.getByRole("button", { name: /hide product|restore product/i }),
     ).toHaveCount(0);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { products } from "../../src/data/products.ts";
+import { editableSpecificationFields } from "../../src/modules/product-catalog/service.ts";
 import { asActor, provision } from "./auth-fixture.ts";
 import {
   change,
@@ -43,6 +44,9 @@ before(async () => {
   await db.exec(
     await readFile(new URL("20261109171000_product_visibility.sql", directory), "utf8"),
   );
+  await db.exec(
+    await readFile(new URL("20261109172000_headphone_specifications.sql", directory), "utf8"),
+  );
 });
 after(async () => {
   await db?.close();
@@ -63,6 +67,98 @@ async function denied(run: () => Promise<unknown>) {
   await db.exec("rollback to denied; release savepoint denied");
 }
 const asOwner = () => asActor(db, "authenticated", { sub: owner, aal: "aal2" });
+
+const specifications = (revision: number, omitted: unknown, productId = id) =>
+  db.query<{ result: string }>("select public.shopthie_catalog_set_specs($1,$2,$3) result", [
+    productId,
+    revision,
+    omitted,
+  ]);
+const specificationSnapshot = async () =>
+  (
+    await db.query<{ result: Record<string, unknown>[] }>(
+      "select public.shopthie_catalog_snapshot_v2() result",
+    )
+  ).rows[0].result;
+
+test("Owner controls publication of sourced headphone fields using the shared catalog revision", () =>
+  isolated(async () => {
+    await asOwner();
+    for (const invalid of [null, ["chip", "chip"], [null], ["battery"], ["made_up"]]) {
+      assert.equal((await specifications(0, invalid)).rows[0].result, "invalid");
+    }
+    assert.equal((await specifications(0, [], "google-pixel-8")).rows[0].result, "invalid");
+    assert.equal((await specifications(0, [])).rows[0].result, "unchanged");
+    assert.equal((await specifications(0, ["chip"])).rows[0].result, "saved");
+    assert.equal((await edit()).rows[0].result, "stale");
+    assert.equal((await specifications(0, [])).rows[0].result, "stale");
+    assert.equal((await visibility(0, true)).rows[0].result, "stale");
+    assert.equal((await specifications(1, ["chip"])).rows[0].result, "unchanged");
+    assert.deepEqual(
+      (
+        await db.query(
+          "select revision, omitted_specs from public.shopthie_catalog_editor_v3() where id=$1",
+          [id],
+        )
+      ).rows,
+      [{ revision: 1, omitted_specs: ["chip"] }],
+    );
+    await asActor(db, "anon");
+    assert.deepEqual(
+      (await specificationSnapshot()).find((row) => row.id === id),
+      {
+        id,
+        name: products[0].name,
+        description: products[0].description,
+        currency: "USD",
+        price_minor: products[0].priceMinor,
+        omitted_specs: ["chip"],
+      },
+    );
+    await asOwner();
+    assert.equal((await visibility(1, true)).rows[0].result, "saved");
+    await asActor(db, "anon");
+    assert.deepEqual(
+      (await specificationSnapshot()).find((row) => row.id === id),
+      { id, hidden: true },
+    );
+    await asOwner();
+    assert.equal((await specifications(2, [])).rows[0].result, "saved");
+    assert.equal((await visibility(3, false)).rows[0].result, "saved");
+    await asActor(db, "anon");
+    assert.deepEqual(
+      (await specificationSnapshot()).find((row) => row.id === id)?.omitted_specs,
+      [],
+    );
+    await db.exec("reset role");
+    assert.deepEqual(
+      (
+        await db.query(
+          "select revision, actor_id, changed_fields from shopthie_private.catalog_audit order by revision",
+        )
+      ).rows,
+      [
+        { revision: 1, actor_id: owner, changed_fields: ["specification.chip"] },
+        { revision: 2, actor_id: owner, changed_fields: ["hidden"] },
+        { revision: 3, actor_id: owner, changed_fields: ["specification.chip"] },
+        { revision: 4, actor_id: owner, changed_fields: ["restored"] },
+      ],
+    );
+  }));
+
+test("the database accepts exactly the verified field keys for every sourced product", () =>
+  isolated(async () => {
+    const allowed = await db.query<{ id: string; keys: string[] | null }>(
+      "select id, shopthie_private.catalog_spec_keys(id) keys from shopthie_private.catalog_products",
+    );
+    assert.equal(allowed.rows.length, products.length);
+    for (const { id, keys } of allowed.rows) {
+      assert.deepEqual(
+        keys ?? [],
+        editableSpecificationFields(id).map(({ key }) => key),
+      );
+    }
+  }));
 
 test("hide and restore share the edit revision and audit without leaking hidden display fields", () =>
   isolated(async () => {
@@ -149,6 +245,7 @@ test("edits start disabled; an enabled actual edit is revisioned and audited whi
     await asOwner();
     await denied(() => edit());
     await denied(() => visibility(0, true));
+    await denied(() => specifications(0, ["chip"]));
     await db.exec(`reset role; ${enable}`);
     await asOwner();
     assert.equal((await edit()).rows[0].result, "saved");
@@ -191,14 +288,17 @@ test("Guest, Customer, Admin, and an insufficiently verified Owner cannot read r
       await asActor(db, actor ? "authenticated" : "anon", actor ?? {});
       await denied(editorRows);
       await denied(() => db.query("select * from public.shopthie_catalog_editor_v2()"));
+      await denied(() => db.query("select * from public.shopthie_catalog_editor_v3()"));
       await denied(() => edit());
       await denied(() => visibility(0, true));
+      await denied(() => specifications(0, ["chip"]));
     }
     await asOwner();
     assert.equal((await editorRows()).rows.length, products.length);
     await denied(() => db.query("select * from shopthie_private.catalog_audit"));
     await denied(() => db.exec("update shopthie_private.catalog_products set price_minor=1"));
     await denied(() => db.exec("delete from shopthie_private.catalog_hidden_products"));
+    await denied(() => db.exec("select * from shopthie_private.catalog_spec_omissions"));
     for (const revoke of [
       `delete from auth.mfa_factors where id='${factor}'`,
       "delete from shopthie_private.app_role_permissions where permission_id='catalog.edit'",
@@ -208,6 +308,7 @@ test("Guest, Customer, Admin, and an insufficiently verified Owner cannot read r
       await asOwner();
       await denied(() => edit());
       await denied(() => visibility(0, true));
+      await denied(() => specifications(0, ["chip"]));
       await db.exec("rollback to revoked; release savepoint revoked");
     }
   }));
@@ -255,6 +356,12 @@ test("a rejected or suppressed audit insert rolls back catalog values and revisi
       await db.exec("rollback to attempted_edit");
       await assert.rejects(() => visibility(0, true), { code: "P0001" });
       await db.exec("rollback to attempted_edit");
+      await assert.rejects(() => specifications(0, ["chip"]), { code: "P0001" });
+      await db.exec("rollback to attempted_edit");
+      assert.deepEqual(
+        (await specificationSnapshot()).find((row) => row.id === id)?.omitted_specs,
+        [],
+      );
       assert.equal((await publicRows()).rows.length, products.length);
       assert.deepEqual(
         (
