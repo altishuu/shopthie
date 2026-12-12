@@ -1,20 +1,18 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
+import { adminTaskLinks, readAdminTasks } from "../../src/modules/staff/workspace-tasks.ts";
 
 const require = createRequire(import.meta.url);
 const root = new URL("../../", import.meta.url);
 type Tree = { type: unknown; props: Record<string, unknown> };
 const logout = async () => {};
 
-// Only session resolution/navigation are fixtures. Render the real server page in place.
 function load(relative: string, mocks: Record<string, unknown>) {
-  const url = new URL(relative, root);
-  assert.ok(existsSync(url), `${relative} must exist`);
-  const source = ts.transpileModule(readFileSync(url, "utf8"), {
+  const source = ts.transpileModule(readFileSync(new URL(relative, root), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   const exports: Record<string, unknown> = {};
@@ -22,13 +20,10 @@ function load(relative: string, mocks: Record<string, unknown>) {
     exports,
     require: (id: string) => (id in mocks ? mocks[id] : require(id)),
   });
-  return exports as {
-    default: () => Tree;
-    metadata: { robots: { index: boolean; follow: boolean } };
-  };
+  return exports;
 }
 const commonMocks = {
-  "@/modules/identity/components/identity-shell": { IdentityShell: "shell" },
+  "@/components/motion/route-motion-ready": { RouteMotionReady: "ready-marker" },
   "@/modules/identity/actions": { logoutAction: logout },
   "next/link": { default: "a" },
   "next/navigation": {
@@ -37,258 +32,175 @@ const commonMocks = {
     },
   },
 };
-function staff(
-  state: unknown,
-  lookupState: unknown = { status: "unavailable", message: "Unavailable" },
-  auditState: unknown = { status: "unavailable", message: "Unavailable" },
-  managementState: unknown = { status: "unavailable", message: "Unavailable" },
-  mode: "managed" | "fixture" = "fixture",
-) {
+
+function pages(staff: unknown) {
   let calls = 0;
-  let lookupCalls = 0;
-  let auditCalls = 0;
-  let managementCalls = 0;
-  const route = load("src/app/(staff)/admin/page.tsx", {
-    ...commonMocks,
-    "@/modules/product-catalog/server": { catalogMode: () => mode },
-    "@/modules/staff-management/server": {
-      getStaffManagementPageState: async () => {
-        managementCalls++;
-        if (managementState instanceof Error) throw managementState;
-        return managementState;
-      },
+  const readWorkspaceStaff = async () => (++calls, staff);
+  const ready = { status: "ready", subject: "fixture-self-staff" } as const;
+  const workspace = load("src/modules/staff/workspace.server.ts", {
+    "server-only": {},
+    "@/modules/staff/server": { getStaffPageState: readWorkspaceStaff },
+    "@/modules/customer-lookup/server": { getCustomerLookupPageState: async () => ready },
+    "@/modules/audit-view/server": { getAuditViewPageState: async () => ready },
+    "@/modules/staff-management/server": { getStaffManagementPageState: async () => ready },
+    "@/modules/product-catalog/server": {
+      catalogMode: () => "managed",
+      readCatalogEditor: async () => [],
     },
-    "@/modules/audit-view/server": {
-      getAuditViewPageState: async () => {
-        auditCalls++;
-        if (auditState instanceof Error) throw auditState;
-        return auditState;
-      },
-    },
-    "@/modules/customer-lookup/server": {
-      getCustomerLookupPageState: async () => {
-        lookupCalls++;
-        return lookupState;
-      },
-    },
-    "@/modules/staff/server": {
-      getStaffPageState: async () => {
-        calls++;
-        return state;
-      },
-    },
+    "./workspace-tasks": { readAdminTasks },
   });
-  return {
-    route,
-    calls: () => calls,
-    lookupCalls: () => lookupCalls,
-    auditCalls: () => auditCalls,
-    managementCalls: () => managementCalls,
-  };
+  const shell = load("src/modules/identity/components/identity-shell.tsx", {
+    ...commonMocks,
+    "@/app/identity.css": {},
+  });
+  const chrome = load("src/modules/staff/admin-workspace.tsx", {
+    ...commonMocks,
+    "@/modules/identity/components/identity-shell": shell,
+    "./workspace-tasks": { adminTaskLinks },
+    "./workspace.server": workspace,
+  });
+  const overview = load("src/app/(staff)/admin/page.tsx", {
+    ...commonMocks,
+    "@/modules/staff/admin-workspace": chrome,
+    "@/modules/staff/workspace.server": workspace,
+  });
+  return { overview, chrome, calls: () => calls };
 }
-async function content(shell: Tree) {
-  const boundary = shell.props.children as Tree;
-  assert.equal(shell.type, "shell");
-  assert.equal(boundary.type, Symbol.for("react.suspense"));
-  const child = boundary.props.children as Tree;
-  return (child.type as () => Promise<Tree>)();
-}
-function elements(node: unknown, type: string): Tree[] {
+
+const readyStaff = (role: "owner" | "admin") => ({
+  status: "ready",
+  entry: { subject: "fixture-self-staff", role },
+});
+const render = <Result>(tree: Tree) => (tree.type as (props: Tree["props"]) => Result)(tree.props);
+const firstBodyChild = (page: Tree) => (page.props.children as Tree).props.children as [Tree, Tree];
+const body = (page: Tree) => render<Promise<Tree>>(firstBodyChild(page)[0]);
+const navigation = (page: Tree) => {
+  const shell = render<Tree>(page);
+  const sidebar = (shell.props.workspace as { sidebar: Tree }).sidebar;
+  return render<Promise<Tree | null>>(sidebar.props.children as Tree);
+};
+
+function elements(node: unknown, type: unknown): Tree[] {
   if (Array.isArray(node)) return node.flatMap((child) => elements(child, type));
   if (!node || typeof node !== "object" || !("props" in node)) return [];
   const tree = node as Tree;
   return [...(tree.type === type ? [tree] : []), ...elements(tree.props.children, type)];
 }
-function html(tree: Tree): string {
-  function renderable(node: unknown): unknown {
-    if (Array.isArray(node)) return require("react").Children.toArray(node).map(renderable);
-    if (!node || typeof node !== "object" || !("props" in node)) return node;
-    const element = node as Tree;
-    return require("react").cloneElement(element, {
-      ...(element.type === "a" ? { prefetch: undefined } : {}),
-      children: renderable(element.props.children),
-    });
-  }
-  return require("react-dom/server").renderToStaticMarkup(renderable(tree));
-}
 
-test("ready staff entry shows only the own role, honest tools notice and direct session exits", async () => {
-  for (const role of ["owner", "admin"]) {
-    const { route } = staff({ status: "ready", entry: { subject: "fixture-self-staff", role } });
-    const tree = await content(route.default());
-    const rendered = html(tree);
-    assert.match(rendered, /Staff entry\./);
-    assert.match(rendered, new RegExp(`<dd>${role}</dd>`));
-    assert.match(rendered, /Customer application-access controls/);
-    assert.match(rendered, /customer-supplied, unverified phone/i);
-    assert.match(rendered, /explicit audited request/i);
-    assert.match(rendered, /Private addresses, email and target MFA tools remain unavailable/i);
-    assert.match(rendered, /Owner-only Admin access management is separately gated/i);
-    assert.doesNotMatch(rendered, /private support and staff-role tools remain unavailable/i);
-    assert.doesNotMatch(
-      rendered,
-      /fixture-self-staff|customer directory|revenue|total orders|audit log/i,
+const overviewPage = (overview: Record<string, unknown>) => (overview.default as () => Tree)();
+
+test("Account shell exposes four sections, marks the exact current page, and keeps ordinary auth separate", () => {
+  const { IdentityShell } = load("src/modules/identity/components/identity-shell.tsx", {
+    ...commonMocks,
+    "@/app/identity.css": {},
+  }) as { IdentityShell: (props: Record<string, unknown>) => Tree };
+  for (const path of ["/account/addresses", "/account/wishlist"]) {
+    const shell = IdentityShell({ workspace: { kind: "account", path }, children: null });
+    const [, accountNav] = elements(shell, "aside")[0].props.children as [Tree, Tree];
+    const workspaceLinks = elements(render<Tree>((accountNav.props.children as Tree[])[0]), "a");
+    assert.deepEqual(
+      workspaceLinks.map(({ props }) => props.href),
+      ["/account", "/account/profile", "/account/addresses", "/account/security"],
     );
-    const links = elements(tree, "a");
-    assert.deepEqual(links.map((node) => node.props.href).sort(), [
-      "/account",
-      "/account/security",
-    ]);
-    assert.ok(links.every((node) => node.props.prefetch === false));
-    const forms = elements(tree, "form");
+    assert.deepEqual(
+      workspaceLinks
+        .filter(({ props }) => props["aria-current"] === "page")
+        .map(({ props }) => props.href),
+      path === "/account/wishlist" ? [] : [path],
+    );
+  }
+  const standalone = IdentityShell({ children: null });
+  assert.equal(standalone.props["data-route-focus"], "preserve");
+  assert.equal(elements(standalone, "aside")[0].props["aria-label"], "Shopthie accounts");
+});
+
+test("ready staff overview shows the own role and honest tools notice, shares task links with the sidebar", async () => {
+  for (const role of ["owner", "admin"] as const) {
+    const { overview, chrome } = pages(readyStaff(role));
+    const page = overviewPage(overview);
+    const content = await body(page);
+    const text = JSON.stringify(content);
+    assert.equal(elements(content, "dd")[0].props.children, role);
+    assert.match(text, /Customer application-access controls/);
+    assert.match(text, /customer-supplied, unverified phone.*explicit audited request/);
+    assert.match(text, /Private addresses, email and target MFA tools remain unavailable/);
+    assert.match(text, /Owner-only Admin access management is separately gated/);
+    assert.doesNotMatch(text, /fixture-self-staff|customer directory|revenue|total orders/i);
+    const overviewTasks = await render<Promise<Tree>>(
+      elements(content, chrome.AdminOverviewTasks)[0],
+    );
+    const sidebar = (await navigation(page))!;
+    const sidebarNav = (sidebar.props.children as Tree[])[0];
+    const links = elements(render<Tree>(sidebarNav), "a");
+    assert.equal(links[0].props["aria-current"], "page");
+    assert.deepEqual(
+      links.slice(1).map(({ props }) => props.href),
+      elements(overviewTasks, "a").map(({ props }) => props.href),
+    );
+    assert.deepEqual(
+      links.slice(1).map(({ props }) => props.href),
+      [
+        "/admin/customers",
+        "/admin/audit",
+        ...(role === "owner" ? ["/admin/staff", "/admin/products"] : []),
+      ],
+    );
+    assert.ok(links.every(({ props }) => props.prefetch === false));
+  }
+});
+
+test("Admin restricted and ready states share one real logout action and the same utility returns", async () => {
+  for (const state of [
+    readyStaff("owner"),
+    { status: "denied", message: "Denied" },
+    { status: "unavailable", message: "Unavailable" },
+  ]) {
+    const { overview } = pages(state);
+    const page = overviewPage(overview);
+    const content = await body(page);
+    const sidebar = await navigation(page);
+    assert.equal(elements(content, "form").length, 0);
+    assert.deepEqual(
+      elements(sidebar, "a").map(({ props }) => props.href),
+      ["/account", "/account/security", "/shop"],
+    );
+    assert.ok(elements(sidebar, "a").every(({ props }) => props.prefetch === false));
+    const forms = elements(sidebar, "form");
     assert.equal(forms.length, 1);
     assert.equal(forms[0].props.action, logout);
     assert.equal(elements(forms[0], "button")[0].props.children, "Sign out");
-  }
-});
-
-test("catalog navigation is available only to a ready Owner in managed mode", async () => {
-  for (const mode of ["managed", "fixture"] as const) {
-    for (const role of ["owner", "admin"] as const) {
-      const { route } = staff(
-        { status: "ready", entry: { subject: "fixture-staff", role } },
-        undefined,
-        undefined,
-        undefined,
-        mode,
-      );
-      const links = elements(await content(route.default()), "a");
-      assert.equal(
-        links.some(({ props }) => props.href === "/admin/products" && props.prefetch === false),
-        role === "owner" && mode === "managed",
+    if (state.status !== "ready") {
+      assert.equal(elements(content, "dd").length, 0);
+      const nav = (sidebar!.props.children as Tree[])[0];
+      assert.deepEqual(
+        elements(render<Tree>(nav), "a").map(({ props }) => props.href),
+        ["/admin"],
       );
     }
   }
 });
 
-test("Area14 navigation requires Owner and fresh same-subject staff-management readiness", async () => {
-  for (const role of ["owner", "admin"]) {
-    const loaded = staff(
-      { status: "ready", entry: { subject: "fixture-self-staff", role } },
-      undefined,
-      undefined,
-      { status: "ready", subject: "fixture-self-staff" },
-    );
-    assert.equal(loaded.managementCalls(), 0);
-    const tree = await content(loaded.route.default());
-    assert.equal(
-      elements(tree, "a").some(
-        (link) => link.props.href === "/admin/staff" && link.props.prefetch === false,
-      ),
-      role === "owner",
-    );
-    assert.equal(loaded.managementCalls(), role === "owner" ? 1 : 0);
-  }
-  for (const state of [
-    { status: "ready", subject: "different-owner" },
-    { status: "mfa_required" },
-    new Error("RAW PROVIDER SECRET"),
-  ]) {
-    const loaded = staff(
-      { status: "ready", entry: { subject: "fixture-self-staff", role: "owner" } },
-      undefined,
-      undefined,
-      state,
-    );
-    const tree = await content(loaded.route.default());
-    assert.equal(
-      elements(tree, "a").some((link) => link.props.href === "/admin/staff"),
-      false,
-    );
-    assert.doesNotMatch(html(tree), /RAW PROVIDER SECRET/);
-  }
-});
-
-test("staff entry checks current lookup readiness only after ready staff and links only ready lookup", async () => {
-  for (const status of ["ready", "guest", "mfa_required", "denied", "unavailable"]) {
-    const { route, lookupCalls } = staff(
-      { status: "ready", entry: { subject: "fixture-self-staff", role: "admin" } },
-      { status, subject: "fixture-self-staff", message: "Unavailable" },
-    );
-    assert.equal(lookupCalls(), 0);
-    const tree = await content(route.default());
-    assert.equal(lookupCalls(), 1);
-    assert.equal(
-      elements(tree, "a").some(
-        (link) => link.props.href === "/admin/customers" && link.props.prefetch === false,
-      ),
-      status === "ready",
-    );
-  }
-  for (const status of ["guest", "mfa_required", "denied", "unavailable"]) {
-    const { route, lookupCalls } = staff({ status, message: "Unavailable" });
-    if (status === "guest" || status === "mfa_required")
-      await assert.rejects(content(route.default()), /redirect:/);
-    else await content(route.default());
-    assert.equal(lookupCalls(), 0);
-  }
-});
-
-test("staff entry links audit only after current same-subject readiness and safely ignores failures", async () => {
-  for (const auditState of [
-    { status: "ready", subject: "fixture-self-staff", scope: "own" },
-    { status: "ready", subject: "fixture-self-staff", scope: "all" },
-    { status: "ready", subject: "different-staff", scope: "all" },
-    ...["guest", "mfa_required", "denied", "unavailable"].map((status) => ({
-      status,
-      message: "RAW PROVIDER SECRET",
-    })),
-    new Error("RAW PROVIDER SECRET"),
-  ]) {
-    const loaded = staff(
-      { status: "ready", entry: { subject: "fixture-self-staff", role: "admin" } },
-      undefined,
-      auditState,
-    );
-    assert.equal(loaded.auditCalls(), 0);
-    const tree = await content(loaded.route.default());
-    assert.equal(loaded.auditCalls(), 1);
-    assert.equal(
-      elements(tree, "a").some(
-        (link) => link.props.href === "/admin/audit" && link.props.prefetch === false,
-      ),
-      "status" in auditState &&
-        auditState.status === "ready" &&
-        "subject" in auditState &&
-        auditState.subject === "fixture-self-staff",
-    );
-    assert.doesNotMatch(html(tree), /RAW PROVIDER SECRET/);
-  }
-  for (const status of ["guest", "mfa_required", "denied", "unavailable"]) {
-    const loaded = staff({ status, message: "Unavailable" });
-    try {
-      await content(loaded.route.default());
-    } catch (error) {
-      assert.match(String(error), /redirect:/);
-    }
-    assert.equal(loaded.auditCalls(), 0);
-  }
-});
-
-test("staff entry sends MFA-required sessions straight to their own security page", async () => {
-  const { route } = staff({ status: "mfa_required" });
-  await assert.rejects(content(route.default()), /redirect:\/account\/security/);
-});
-
-test("staff entry is noindex and resolves each guest request only inside Suspense", async () => {
-  const { route, calls } = staff({ status: "guest" });
-  assert.equal(route.metadata.robots.index, false);
-  assert.equal(route.metadata.robots.follow, false);
-  const shell = route.default();
-  assert.equal(calls(), 0, "session work must not run in the static shell");
-  await assert.rejects(content(shell), /redirect:\/login/);
-  await assert.rejects(content(route.default()), /redirect:\/login/);
-  assert.equal(calls(), 2, "do not share session state between requests");
-});
-
-test("denied and unavailable staff entry show a safe message and signout without role data", async () => {
-  for (const status of ["denied", "unavailable"]) {
-    const { route } = staff({ status, message: "Staff access is unavailable." });
-    const tree = await content(route.default());
-    assert.match(html(tree), /Staff access is unavailable/);
-    assert.equal(elements(tree, "dd").length, 0);
-    assert.ok(elements(tree, "form").some((form) => form.props.action === logout));
-  }
+test("staff entry stays noindex; guest and MFA redirects resolve only in the request boundary", async () => {
+  const guest = pages({ status: "guest" });
+  const page = overviewPage(guest.overview);
+  assert.equal(guest.calls(), 0);
+  assert.equal(
+    (guest.overview.metadata as { robots: { index: boolean; follow: boolean } }).robots.index,
+    false,
+  );
+  assert.equal(
+    (guest.overview.metadata as { robots: { index: boolean; follow: boolean } }).robots.follow,
+    false,
+  );
+  assert.equal((page.props.children as Tree).type, Symbol.for("react.suspense"));
+  await assert.rejects(body(page), /redirect:\/login/);
+  await assert.rejects(body(overviewPage(guest.overview)), /redirect:\/login/);
+  assert.equal(guest.calls(), 2);
+  assert.equal(await navigation(page), null);
+  await assert.rejects(
+    body(overviewPage(pages({ status: "mfa_required" }).overview)),
+    /redirect:\/account\/security/,
+  );
 });
 
 test("account navigation links staff entry only for active staff with verified AAL2", async () => {
@@ -299,8 +211,9 @@ test("account navigation links staff entry only for active staff with verified A
     ["owner", "aal1", true, false],
     ["owner", "aal2", false, false],
   ]) {
-    const route = load("src/app/(account)/account/page.tsx", {
+    const account = load("src/app/(account)/account/page.tsx", {
       ...commonMocks,
+      "@/modules/identity/components/identity-shell": { IdentityShell: "shell" },
       "@/modules/identity/server": {
         getIdentity: async () => ({
           status: "active",
@@ -309,10 +222,9 @@ test("account navigation links staff entry only for active staff with verified A
         }),
       },
     });
-    const tree = await content(route.default());
     assert.equal(
-      elements(tree, "a").some(
-        (link) => link.props.href === "/admin" && link.props.prefetch === false,
+      elements(await body(overviewPage(account)), "a").some(
+        ({ props }) => props.href === "/admin" && props.prefetch === false,
       ),
       expected,
     );

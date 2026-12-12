@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import { IdentityShell } from "@/modules/identity/components/identity-shell";
 import { getIdentity } from "@/modules/identity/server";
 import { logoutAction } from "@/modules/identity/actions";
@@ -43,20 +44,8 @@ async function AccountContent() {
             </div>
           </dl>
           <p className="identity-description">
-            <Link className="identity-text-link" href="/account/profile" prefetch={false}>
-              Edit your profile
-            </Link>
-            <br />
-            <Link className="identity-text-link" href="/account/addresses" prefetch={false}>
-              Manage saved addresses
-            </Link>
-            <br />
-            <Link className="identity-text-link" href="/account/security" prefetch={false}>
-              Manage account security
-            </Link>
             {identity.actor.role === "customer" && (
               <>
-                <br />
                 <Link className="identity-text-link" href="/account/owner-setup" prefetch={false}>
                   Owner setup
                 </Link>
@@ -66,7 +55,6 @@ async function AccountContent() {
               identity.actor.aal === "aal2" &&
               identity.actor.hasVerifiedMfa && (
                 <>
-                  <br />
                   <Link className="identity-text-link" href="/admin" prefetch={false}>
                     Staff entry
                   </Link>
@@ -97,7 +85,7 @@ async function AccountContent() {
 
 export default function AccountPage() {
   return (
-    <IdentityShell>
+    <IdentityShell workspace={{ kind: "account", path: "/account" }}>
       <Suspense
         fallback={
           <>
@@ -109,6 +97,7 @@ export default function AccountPage() {
         }
       >
         <AccountContent />
+        <RouteMotionReady />
       </Suspense>
     </IdentityShell>
   );

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import { IdentityShell } from "@/modules/identity/components/identity-shell";
 import { AccountWishlist } from "@/modules/wishlist/account-wishlist";
 import { accountWishlistEnabled } from "@/modules/wishlist/server";
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 export default function AccountWishlistPage() {
   if (!accountWishlistEnabled()) notFound();
   return (
-    <IdentityShell>
+    <IdentityShell workspace={{ kind: "account", path: "/account/wishlist" }}>
       <p className="eyebrow">Your account</p>
       <h1 id="identity-heading" tabIndex={-1}>
         Account wishlist.
@@ -29,6 +30,7 @@ export default function AccountWishlistPage() {
         </Link>
         <Link href="/wishlist">Browser wishlist</Link>
       </div>
+      <RouteMotionReady />
     </IdentityShell>
   );
 }

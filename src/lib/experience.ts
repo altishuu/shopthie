@@ -279,7 +279,7 @@ export function createExperience(
       prepareEntrance();
       entrance();
     }
-    if (shouldFocus && phase === "idle") {
+    if (shouldFocus && phase === "idle" && !main.dataset.routeFocus) {
       main.focus({ preventScroll: true });
       shouldFocus = false;
     }
@@ -494,7 +494,27 @@ export function createExperience(
     if (destination && new URL(destination, location.origin).pathname !== location.pathname) return;
     const hydratedMain = mainElement();
     if (hydratedMain?.dataset.motionReady !== "true") return;
-    lastCommittedPath = location.pathname;
+    const committedPath = location.pathname;
+    if (hydratedMain.dataset.workspacePath && hydratedMain.dataset.workspacePath !== committedPath)
+      return; // Next may still be displaying the outgoing page while the destination streams.
+    const focusCommittedMain = () => {
+      if (
+        !shouldFocus ||
+        location.pathname !== committedPath ||
+        mainElement() !== hydratedMain ||
+        hydratedMain.dataset.motionReady !== "true" ||
+        hydratedMain.dataset.routeFocus === "preserve"
+      )
+        return;
+      // Preserve autofocus or a control the user reached during the entrance.
+      if (
+        hydratedMain.dataset.routeFocus === "workspace" &&
+        hydratedMain.contains(document.activeElement)
+      )
+        return;
+      hydratedMain.focus({ preventScroll: true });
+    };
+    lastCommittedPath = committedPath;
     clearTimeout(routeTimer);
     const wasNavigation = phase === "waiting" || phase === "exiting";
     phase = "entering";
@@ -510,7 +530,7 @@ export function createExperience(
     setupPage();
     if (preference.matches) {
       resetRoute();
-      if (shouldFocus) hydratedMain.focus({ preventScroll: true });
+      focusCommittedMain();
       shouldFocus = false;
       return;
     }
@@ -523,10 +543,8 @@ export function createExperience(
       onComplete: () => {
         resetRoute();
         setupPage();
-        if (shouldFocus) {
-          mainElement()?.focus({ preventScroll: true });
-          shouldFocus = false;
-        }
+        focusCommittedMain();
+        shouldFocus = false;
         refresh();
       },
     });

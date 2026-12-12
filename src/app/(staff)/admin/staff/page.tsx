@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { logoutAction } from "@/modules/identity/actions";
-import { IdentityShell } from "@/modules/identity/components/identity-shell";
-import { getStaffManagementPageState } from "@/modules/staff-management/server";
+import { RouteMotionReady } from "@/components/motion/route-motion-ready";
+import { AdminWorkspace } from "@/modules/staff/admin-workspace";
+import { readWorkspaceManagement } from "@/modules/staff/workspace.server";
 import {
   checkStaffManagementSessionAction,
   lookupStaffTargetAction,
@@ -22,7 +21,7 @@ export const metadata: Metadata = {
 async function StaffManagementContent() {
   // Request-time read inside Suspense; the existing /admin proxy adds private/no-store.
   await connection();
-  const state = await getStaffManagementPageState();
+  const state = await readWorkspaceManagement();
   if (state.status === "guest") redirect("/login");
   return (
     <>
@@ -52,29 +51,13 @@ async function StaffManagementContent() {
           to staff entry.
         </p>
       )}
-      <nav className="identity-links" aria-label="Your staff session">
-        <Link href="/admin" prefetch={false}>
-          Staff entry
-        </Link>
-        <Link href="/account" prefetch={false}>
-          Your account
-        </Link>
-        <Link href="/account/security" prefetch={false}>
-          Account security
-        </Link>
-      </nav>
-      <form className="identity-form" action={logoutAction}>
-        <button className="identity-button" type="submit">
-          Sign out
-        </button>
-      </form>
     </>
   );
 }
 
 export default function StaffManagementPage() {
   return (
-    <IdentityShell>
+    <AdminWorkspace path="/admin/staff">
       <Suspense
         fallback={
           <>
@@ -86,7 +69,8 @@ export default function StaffManagementPage() {
         }
       >
         <StaffManagementContent />
+        <RouteMotionReady />
       </Suspense>
-    </IdentityShell>
+    </AdminWorkspace>
   );
 }

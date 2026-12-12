@@ -6,6 +6,7 @@ export default defineConfig({
     "product-catalog-managed.spec.ts",
     "product-drafts.spec.ts",
     "account-wishlist.spec.ts",
+    "workspaces.spec.ts",
   ],
   outputDir: "playwright/.cache/catalog-managed",
   workers: 1,
@@ -32,7 +33,11 @@ export default defineConfig({
         NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:3132",
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_catalog_fixture",
         SHOPTHIE_APP_ORIGIN: "http://127.0.0.1:3131",
-        SHOPTHIE_CATALOG_MODE: "managed",
+        SHOPTHIE_CATALOG_MODE:
+          process.env.SHOPTHIE_WORKSPACE_BROWSER_TEST === "1" &&
+          process.env.SHOPTHIE_WORKSPACE_CATALOG_MODE === "fixture"
+            ? "fixture"
+            : "managed",
         SHOPTHIE_ACCOUNT_WISHLIST: process.env.SHOPTHIE_WISHLIST_BROWSER_TEST ?? "0",
       },
     },

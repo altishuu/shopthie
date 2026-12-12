@@ -694,7 +694,10 @@ test.describe("Owner catalog overview", () => {
         { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
       ]);
     await page.goto("/admin");
-    await page.getByRole("link", { name: "Products", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "Available staff tools" })
+      .getByRole("link", { name: "Products", exact: true })
+      .click();
     const overview = page.getByRole("region", { name: "Catalog overview", exact: true });
     await expect(overview).toBeVisible();
     const count = (label: RegExp) =>

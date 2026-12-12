@@ -666,7 +666,6 @@ function route(state: unknown) {
     checkStaffManagementSessionAction() {},
     lookupStaffTargetAction() {},
     changeStaffRoleAction() {},
-    logoutAction() {},
   };
   const routeRequire = (id: string) => {
     if (id.endsWith(".css")) return {};
@@ -683,11 +682,12 @@ function route(state: unknown) {
           connections++;
         },
       };
-    if (id.endsWith("/identity-shell")) return { IdentityShell: "shell" };
+    if (id.endsWith("/admin-workspace")) return { AdminWorkspace: "shell" };
+    if (id.endsWith("/route-motion-ready")) return { RouteMotionReady: "marker" };
     if (id.endsWith("/staff-management-manager")) return { StaffManagementManager: "manager" };
-    if (id === "@/modules/staff-management/server")
+    if (id === "@/modules/staff/workspace.server")
       return {
-        getStaffManagementPageState: async () => {
+        readWorkspaceManagement: async () => {
           reads++;
           return state;
         },
@@ -701,6 +701,7 @@ function route(state: unknown) {
   );
   const shell = (exports.default as () => Tree)();
   assert.equal(shell.type, "shell");
+  assert.equal(shell.props.path, "/admin/staff");
   const suspense = shell.props.children as Tree;
   assert.equal(suspense.type, Symbol.for("react.suspense"));
   return {
@@ -708,7 +709,7 @@ function route(state: unknown) {
     actions,
     reads: () => reads,
     connections: () => connections,
-    content: () => ((suspense.props.children as Tree).type as () => Promise<Tree>)(),
+    content: () => ((suspense.props.children as Tree[])[0].type as () => Promise<Tree>)(),
   };
 }
 test("SSR staff route protects guest/MFA/denied paths in the shell and Suspense, uses request-time reads and exact actions", async () => {
@@ -730,17 +731,11 @@ test("SSR staff route protects guest/MFA/denied paths in the shell and Suspense,
     lookupAction: loaded.actions.lookupStaffTargetAction,
     changeAction: loaded.actions.changeStaffRoleAction,
   });
-  const links = elements(content).filter((node) => node.type === "a");
-  assert.deepEqual(links.map((node) => node.props.href).sort(), [
-    "/account",
-    "/account/security",
-    "/admin",
-  ]);
-  assert.ok(links.every((node) => node.props.prefetch === false));
+  assert.equal(elements(content).filter((node) => node.type === "form").length, 0);
   await assert.rejects(route({ status: "guest" }).content, /REDIRECT:\/login/);
   const mfa = elements(await route({ status: "mfa_required" }).content());
   assert.equal(mfa.filter((node) => node.type === "manager").length, 0);
-  assert.ok(mfa.some((node) => node.props.href === "/account/security"));
+
   assert.match(JSON.stringify(mfa), /within 5 minutes/i);
   for (const status of ["denied", "unavailable"]) {
     const tree = await route({ status, message: "RAW PROVIDER SECRET" }).content();

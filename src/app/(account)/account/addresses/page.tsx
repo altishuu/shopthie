@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import { IdentityShell } from "@/modules/identity/components/identity-shell";
 import { AddressBookManager } from "@/modules/addresses/components/address-book-manager";
 import { getOwnAddressBook } from "@/modules/addresses/server";
@@ -57,7 +58,7 @@ async function AddressesContent() {
 
 export default function AddressesPage() {
   return (
-    <IdentityShell>
+    <IdentityShell workspace={{ kind: "account", path: "/account/addresses" }}>
       <Suspense
         fallback={
           <>
@@ -69,6 +70,7 @@ export default function AddressesPage() {
         }
       >
         <AddressesContent />
+        <RouteMotionReady />
       </Suspense>
     </IdentityShell>
   );

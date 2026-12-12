@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import { IdentityShell } from "@/modules/identity/components/identity-shell";
 import { SecurityManager } from "@/modules/identity/mfa/components/security-manager";
 import { getMfaPageState } from "@/modules/identity/mfa/server";
@@ -41,7 +42,7 @@ async function SecurityContent() {
 
 export default function SecurityPage() {
   return (
-    <IdentityShell>
+    <IdentityShell workspace={{ kind: "account", path: "/account/security" }}>
       <Suspense
         fallback={
           <>
@@ -53,6 +54,7 @@ export default function SecurityPage() {
         }
       >
         <SecurityContent />
+        <RouteMotionReady />
       </Suspense>
     </IdentityShell>
   );

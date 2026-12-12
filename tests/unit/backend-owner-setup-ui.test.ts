@@ -252,6 +252,7 @@ function loadRoute(path: string, state: unknown, identity?: unknown) {
         },
       };
     if (id.endsWith("/identity-shell")) return { IdentityShell: "identity-shell" };
+    if (id.endsWith("/route-motion-ready")) return { RouteMotionReady: "marker" };
     if (id.endsWith("/owner-setup-manager")) return { OwnerSetupManager: "owner-manager" };
     if (id === "@/modules/owner-setup/server") return { getOwnerSetupPageState: async () => state };
     if (id === "@/modules/identity/server") return { getIdentity: async () => identity };
@@ -266,7 +267,10 @@ function loadRoute(path: string, state: unknown, identity?: unknown) {
   const shell = (routeModule.exports.default as () => import("react").ReactElement)();
   const suspense = (shell.props as { children: import("react").ReactElement }).children;
   assert.equal(suspense.type, React.Suspense);
-  const child = (suspense.props as { children: import("react").ReactElement }).children;
+  const children = (
+    suspense.props as { children: import("react").ReactElement | import("react").ReactElement[] }
+  ).children;
+  const child = Array.isArray(children) ? children[0] : children;
   return {
     module: routeModule,
     actions,

@@ -46,6 +46,7 @@ function securityPage(state: unknown) {
     "@/modules/identity/actions": { logoutAction: async () => {} },
     "@/modules/identity/mfa/components/security-manager": { SecurityManager: () => null },
     "@/modules/identity/components/identity-shell": { IdentityShell: "shell" },
+    "@/components/motion/route-motion-ready": { RouteMotionReady: "marker" },
     "next/navigation": {
       redirect: (url: string) => {
         throw new Error(`redirect:${url}`);
@@ -216,7 +217,7 @@ function submit(form: Tree, event: unknown): Promise<void> {
   return (form.props.onSubmit as (event: unknown) => Promise<void>)(event);
 }
 function content(boundary: Tree): Promise<Tree> {
-  const child = boundary.props.children as Tree;
+  const [child] = boundary.props.children as Tree[];
   return (child.type as () => Promise<Tree>)();
 }
 function elements(node: unknown, type: string): Tree[] {
@@ -621,12 +622,13 @@ test("customer enrollment explains lockout risk and requires explicit backup ack
   assert.doesNotMatch(html, /<img|synthetic-fixture-only/);
 });
 
-test("account navigation exposes security and MFA-required state redirects without private details", async () => {
+test("account MFA-required state redirects to security without private details", async () => {
   function account(state: unknown) {
     return load("src/app/(account)/account/page.tsx", {
       "@/modules/identity/server": { getIdentity: async () => state },
       "@/modules/identity/actions": { logoutAction: async () => {} },
       "@/modules/identity/components/identity-shell": { IdentityShell: "shell" },
+      "@/components/motion/route-motion-ready": { RouteMotionReady: "marker" },
       "next/navigation": {
         redirect: (url: string) => {
           throw new Error(`redirect:${url}`);
@@ -643,11 +645,7 @@ test("account navigation exposes security and MFA-required state redirects witho
     actor: { role: "customer" },
   }).default().props.children as Tree;
   const rendered = await content(active);
-  assert.ok(
-    elements(rendered, "a").some(
-      (link) => link.props.href === "/account/security" && link.props.prefetch === false,
-    ),
-  );
+  assert.match(JSON.stringify(rendered), /synthetic@example\.invalid/);
 });
 
 test("security controls stay readable and reachable at narrow mobile width", async () => {

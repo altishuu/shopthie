@@ -1,82 +1,89 @@
-"use client";
-
 import type { ReactNode } from "react";
-import { useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import "@/app/identity.css";
 
 const accountNavigation = [
-  { href: "/account", label: "Overview", exact: true },
+  { href: "/account", label: "Overview" },
   { href: "/account/profile", label: "Profile" },
   { href: "/account/addresses", label: "Saved addresses" },
   { href: "/account/security", label: "Security" },
 ] as const;
 
-const adminNavigation = [
-  { href: "/admin", label: "Overview", exact: true },
-  { href: "/admin/customers", label: "Customers" },
-  { href: "/admin/audit", label: "Audit history" },
-  { href: "/admin/staff", label: "Staff management" },
-  { href: "/admin/products", label: "Products" },
-] as const;
+type AccountPath = (typeof accountNavigation)[number]["href"] | "/account/wishlist";
+type Workspace =
+  { kind: "admin"; path: string; sidebar: ReactNode } | { kind: "account"; path: AccountPath };
+type WorkspaceLink = { href: string; label: string; current?: "page" | "location" };
 
-function isCurrent(pathname: string, href: string, exact?: boolean) {
-  return exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
-}
-
-function WorkspaceNavigation({ kind, pathname }: { kind: "account" | "admin"; pathname: string }) {
-  const links = kind === "account" ? accountNavigation : adminNavigation;
+export function WorkspaceNavigation({
+  label,
+  links,
+}: {
+  label: string;
+  links: readonly WorkspaceLink[];
+}) {
   return (
-    <nav
-      className="workspace-navigation"
-      aria-label={kind === "account" ? "Account sections" : "Admin tasks"}
-    >
-      <p className="workspace-navigation-title">
-        {kind === "account" ? "Account" : "Shopthie Admin"}
-      </p>
+    <nav className="workspace-navigation" aria-label={label}>
       <ul>
-        {links.map((link) => {
-          const current = isCurrent(pathname, link.href, "exact" in link ? link.exact : undefined);
-          return (
-            <li key={link.href}>
-              <Link href={link.href} aria-current={current ? "page" : undefined} prefetch={false}>
-                {link.label}
-              </Link>
-            </li>
-          );
-        })}
+        {links.map(({ href, label, current }) => (
+          <li key={href}>
+            <Link href={href} aria-current={current} prefetch={false}>
+              {label}
+            </Link>
+          </li>
+        ))}
       </ul>
-      <Link className="workspace-back-link" href="/shop" prefetch={false}>
-        Back to the edit
-      </Link>
     </nav>
   );
 }
 
-export function IdentityShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
-  const kind =
-    pathname === "/account" || pathname.startsWith("/account/")
-      ? "account"
-      : pathname === "/admin" || pathname.startsWith("/admin/")
-        ? "admin"
-        : null;
-
-  useEffect(() => {
-    document.getElementById("main")?.focus({ preventScroll: true });
-  }, [pathname]);
-
+export function IdentityShell({
+  children,
+  workspace,
+}: {
+  children: ReactNode;
+  workspace?: Workspace;
+}) {
   return (
     <main
       id="main"
-      className={`identity-page container${kind ? ` ${kind}-workspace` : ""}`}
+      className={`identity-page container${workspace ? ` ${workspace.kind}-workspace` : ""}`}
+      data-workspace-path={workspace?.path}
+      data-route-focus={workspace ? "workspace" : "preserve"}
       tabIndex={-1}
     >
-      {kind ? <WorkspaceNavigation kind={kind} pathname={pathname} /> : null}
+      {workspace && (
+        <aside
+          className="workspace-sidebar"
+          aria-label={workspace.kind === "admin" ? "Shopthie Admin" : "Account workspace"}
+        >
+          <h2 className="workspace-navigation-title">
+            {workspace.kind === "admin" ? "Shopthie Admin" : "Account"}
+          </h2>
+          {workspace.kind === "admin" ? (
+            workspace.sidebar
+          ) : (
+            <>
+              <WorkspaceNavigation
+                label="Account sections"
+                links={accountNavigation.map((link) => ({
+                  ...link,
+                  current: workspace.path === link.href ? "page" : undefined,
+                }))}
+              />
+              <Link
+                className="identity-text-link workspace-back-link"
+                href="/shop"
+                prefetch={false}
+              >
+                Back to the edit
+              </Link>
+            </>
+          )}
+        </aside>
+      )}
       <div className="identity-layout">
-        {!kind ? (
+        {!workspace && (
           <aside className="identity-intro" aria-label="Shopthie accounts">
             <p className="eyebrow">Your Shopthie</p>
             <p className="identity-statement">
@@ -91,13 +98,12 @@ export function IdentityShell({ children }: { children: ReactNode }) {
               Back to the edit
             </Link>
           </aside>
-        ) : null}
+        )}
         <section className="identity-panel" aria-labelledby="identity-heading">
-          {kind === "admin" ? <p className="workspace-heading">Shopthie Admin</p> : null}
           {children}
         </section>
       </div>
-      <RouteMotionReady />
+      {!workspace && <RouteMotionReady />}
     </main>
   );
 }

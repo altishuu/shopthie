@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { logoutAction } from "@/modules/identity/actions";
-import { IdentityShell } from "@/modules/identity/components/identity-shell";
-import { getCustomerLookupPageState } from "@/modules/customer-lookup/server";
+import { RouteMotionReady } from "@/components/motion/route-motion-ready";
+import { AdminWorkspace } from "@/modules/staff/admin-workspace";
+import { readWorkspaceLookup } from "@/modules/staff/workspace.server";
 import { CustomerLookupManager } from "@/modules/customer-lookup/components/customer-lookup-manager";
 import { getCustomerStatusPageState } from "@/modules/customer-status/server";
 import { getProfileSupportPageState } from "@/modules/profile-support/server";
@@ -17,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 async function CustomerLookupContent() {
-  const state = await getCustomerLookupPageState();
+  const state = await readWorkspaceLookup();
   if (state.status === "guest") redirect("/login");
   if (state.status === "mfa_required") redirect("/account/security");
   const statusState =
@@ -54,29 +53,13 @@ async function CustomerLookupContent() {
           {state.message}
         </p>
       )}
-      <nav className="identity-links" aria-label="Your staff session">
-        <Link href="/admin" prefetch={false}>
-          Staff entry
-        </Link>
-        <Link href="/account" prefetch={false}>
-          Your account
-        </Link>
-        <Link href="/account/security" prefetch={false}>
-          Account security
-        </Link>
-      </nav>
-      <form className="identity-form" action={logoutAction}>
-        <button className="identity-button" type="submit">
-          Sign out
-        </button>
-      </form>
     </>
   );
 }
 
 export default function CustomerLookupPage() {
   return (
-    <IdentityShell>
+    <AdminWorkspace path="/admin/customers">
       <Suspense
         fallback={
           <>
@@ -88,7 +71,8 @@ export default function CustomerLookupPage() {
         }
       >
         <CustomerLookupContent />
+        <RouteMotionReady />
       </Suspense>
-    </IdentityShell>
+    </AdminWorkspace>
   );
 }

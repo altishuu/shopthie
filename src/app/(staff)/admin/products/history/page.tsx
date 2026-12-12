@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { IdentityShell } from "@/modules/identity/components/identity-shell";
-import { getStaffPageState } from "@/modules/staff/server";
+import { RouteMotionReady } from "@/components/motion/route-motion-ready";
+import { AdminProductsReturn, AdminWorkspace } from "@/modules/staff/admin-workspace";
+import { readWorkspaceStaff } from "@/modules/staff/workspace.server";
 import { readCatalogHistory, type HistorySearch } from "@/modules/product-catalog/history.server";
 import "./history.css";
 
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 const path = "/admin/products/history";
 
 async function HistoryContent({ searchParams }: { searchParams: Promise<HistorySearch> }) {
-  const staff = await getStaffPageState();
+  const staff = await readWorkspaceStaff();
   if (staff.status === "guest") redirect("/login");
   if (staff.status === "mfa_required") redirect("/account/security");
   if (staff.status === "unavailable")
@@ -81,17 +82,14 @@ export default function CatalogHistoryPage({
   searchParams: Promise<HistorySearch>;
 }) {
   return (
-    <IdentityShell>
+    <AdminWorkspace path={path}>
       <p className="eyebrow">Owner tools</p>
       <h1 id="identity-heading">Catalog change history</h1>
       <Suspense fallback={<p role="status">Checking catalog access…</p>}>
         <HistoryContent searchParams={searchParams} />
+        <AdminProductsReturn />
+        <RouteMotionReady />
       </Suspense>
-      <nav className="identity-links" aria-label="Staff navigation">
-        <Link href="/admin/products" prefetch={false}>
-          Back to products
-        </Link>
-      </nav>
-    </IdentityShell>
+    </AdminWorkspace>
   );
 }

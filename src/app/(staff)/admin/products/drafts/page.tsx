@@ -6,7 +6,8 @@ import { Suspense } from "react";
 import { getCollection } from "@/lib/catalog";
 import { standardVariantLabel, validProductSlug } from "@/lib/catalog-product-identity";
 import { formatMoney } from "@/lib/money";
-import { IdentityShell } from "@/modules/identity/components/identity-shell";
+import { RouteMotionReady } from "@/components/motion/route-motion-ready";
+import { AdminProductsReturn, AdminWorkspace } from "@/modules/staff/admin-workspace";
 import { DraftFieldsForm, PublishDraftForm } from "@/modules/product-catalog/draft-forms";
 import {
   draftPath,
@@ -16,7 +17,7 @@ import {
 } from "@/modules/product-catalog/drafts";
 import { readProductDrafts } from "@/modules/product-catalog/drafts.server";
 import { productImagePlaceholder } from "@/modules/product-catalog/service";
-import { getStaffPageState } from "@/modules/staff/server";
+import { readWorkspaceStaff } from "@/modules/staff/workspace.server";
 import { DraftScreenHeading } from "./draft-focus";
 import "./drafts.css";
 
@@ -77,7 +78,7 @@ function DraftPreview({ draft }: { draft: ProductDraft }) {
 }
 
 async function DraftContent({ search }: { search: Promise<Search> }) {
-  const staff = await getStaffPageState();
+  const staff = await readWorkspaceStaff();
   if (staff.status === "guest") redirect("/login");
   if (staff.status === "mfa_required") redirect("/account/security");
   if (staff.status === "unavailable")
@@ -146,17 +147,14 @@ async function DraftContent({ search }: { search: Promise<Search> }) {
 
 export default function ProductDraftsPage({ searchParams }: { searchParams: Promise<Search> }) {
   return (
-    <IdentityShell>
+    <AdminWorkspace path="/admin/products/drafts">
       <p className="eyebrow">Owner tools</p>
       <h1 id="identity-heading">Product drafts</h1>
       <Suspense fallback={<p role="status">Checking catalog access…</p>}>
         <DraftContent search={searchParams} />
+        <AdminProductsReturn />
+        <RouteMotionReady />
       </Suspense>
-      <nav className="identity-links" aria-label="Catalog navigation">
-        <Link href="/admin/products" prefetch={false}>
-          Back to products
-        </Link>
-      </nav>
-    </IdentityShell>
+    </AdminWorkspace>
   );
 }

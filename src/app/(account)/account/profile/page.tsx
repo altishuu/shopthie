@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import { IdentityShell } from "@/modules/identity/components/identity-shell";
 import { ProfileForm } from "@/modules/profiles/components/profile-form";
 import { getOwnProfile } from "@/modules/profiles/server";
@@ -47,7 +48,7 @@ async function ProfileContent() {
 
 export default function ProfilePage() {
   return (
-    <IdentityShell>
+    <IdentityShell workspace={{ kind: "account", path: "/account/profile" }}>
       <Suspense
         fallback={
           <>
@@ -59,6 +60,7 @@ export default function ProfilePage() {
         }
       >
         <ProfileContent />
+        <RouteMotionReady />
       </Suspense>
     </IdentityShell>
   );

@@ -10,7 +10,7 @@ const root = new URL("../../", import.meta.url);
 const subject = "11111111-1111-4111-8111-111111111111";
 const other = "22222222-2222-4222-8222-222222222222";
 type Tree = { type: unknown; props: Record<string, unknown>; key?: string };
-const logout = async () => {};
+
 function compile(path: string) {
   const url = new URL(path, root);
   assert.ok(existsSync(url), `${path} must exist`);
@@ -28,10 +28,10 @@ function route(state: unknown) {
   let calls = 0;
   const exports: Record<string, unknown> = {};
   const mocks: Record<string, unknown> = {
-    "@/modules/identity/components/identity-shell": { IdentityShell: "shell" },
-    "@/modules/identity/actions": { logoutAction: logout },
-    "@/modules/audit-view/server": {
-      getAuditViewPageState: async () => {
+    "@/components/motion/route-motion-ready": { RouteMotionReady: "marker" },
+    "@/modules/staff/admin-workspace": { AdminWorkspace: "shell" },
+    "@/modules/staff/workspace.server": {
+      readWorkspaceAudit: async () => {
         calls++;
         return state;
       },
@@ -57,9 +57,10 @@ function route(state: unknown) {
 }
 async function content(shell: Tree) {
   assert.equal(shell.type, "shell");
+  assert.equal(shell.props.path, "/admin/audit");
   const boundary = shell.props.children as Tree;
   assert.equal(boundary.type, Symbol.for("react.suspense"));
-  const child = boundary.props.children as Tree;
+  const [child] = boundary.props.children as Tree[];
   return (child.type as () => Promise<Tree>)();
 }
 
@@ -880,7 +881,7 @@ test("older response must respect its submitted exclusive boundary, never normal
   }
 });
 
-test("audit route is request-scoped/noindex with subject+scope keyed manager and direct exits", async () => {
+test("audit route is request-scoped/noindex with subject+scope keyed manager", async () => {
   for (const scope of ["own", "all"]) {
     const loaded = route({ status: "ready", subject, scope });
     assert.deepEqual(JSON.parse(JSON.stringify(loaded.metadata.robots)), {
@@ -895,14 +896,7 @@ test("audit route is request-scoped/noindex with subject+scope keyed manager and
     assert.equal(manager.props.subject, subject);
     assert.equal(manager.props.scope, scope);
     assert.equal(manager.key, `${subject}:${scope}`);
-    assert.deepEqual(
-      elements(tree, "a")
-        .map((link) => link.props.href)
-        .sort(),
-      ["/account", "/account/security", "/admin"],
-    );
-    assert.ok(elements(tree, "a").every((link) => link.props.prefetch === false));
-    assert.ok(elements(tree, "form").some((form) => form.props.action === logout));
+    assert.equal(elements(tree, "form").length, 0, "session exits belong to AdminWorkspace");
     assert.match(JSON.stringify(tree), /not a complete security or compliance log/i);
   }
   for (const [status, path] of [
@@ -918,7 +912,7 @@ test("audit route is request-scoped/noindex with subject+scope keyed manager and
     const loaded = route({ status, message: "RAW PROVIDER SECRET" });
     const tree = await content(loaded.page());
     assert.equal(elements(tree, "audit").length, 0);
-    assert.equal(elements(tree, "form").filter((form) => form.props.action !== logout).length, 0);
+    assert.equal(elements(tree, "form").length, 0);
     assert.equal(elements(tree, "[data-audit-event]").length, 0);
     assert.doesNotMatch(JSON.stringify(tree), /RAW PROVIDER SECRET/);
   }

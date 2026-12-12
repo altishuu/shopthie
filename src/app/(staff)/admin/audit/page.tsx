@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { logoutAction } from "@/modules/identity/actions";
-import { IdentityShell } from "@/modules/identity/components/identity-shell";
-import { getAuditViewPageState } from "@/modules/audit-view/server";
+import { RouteMotionReady } from "@/components/motion/route-motion-ready";
+import { AdminWorkspace } from "@/modules/staff/admin-workspace";
+import { readWorkspaceAudit } from "@/modules/staff/workspace.server";
 import { AuditHistoryManager } from "@/modules/audit-view/components/audit-history-manager";
 import "@/app/audit.css";
 
@@ -14,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 async function AuditContent() {
-  const state = await getAuditViewPageState();
+  const state = await readWorkspaceAudit();
   if (state.status === "guest") redirect("/login");
   if (state.status === "mfa_required") redirect("/account/security");
   return (
@@ -38,29 +37,13 @@ async function AuditContent() {
           return to staff entry.
         </p>
       )}
-      <nav className="identity-links" aria-label="Your staff session">
-        <Link href="/admin" prefetch={false}>
-          Staff entry
-        </Link>
-        <Link href="/account" prefetch={false}>
-          Your account
-        </Link>
-        <Link href="/account/security" prefetch={false}>
-          Account security
-        </Link>
-      </nav>
-      <form className="identity-form" action={logoutAction}>
-        <button className="identity-button" type="submit">
-          Sign out
-        </button>
-      </form>
     </>
   );
 }
 
 export default function AuditPage() {
   return (
-    <IdentityShell>
+    <AdminWorkspace path="/admin/audit">
       <Suspense
         fallback={
           <>
@@ -72,7 +55,8 @@ export default function AuditPage() {
         }
       >
         <AuditContent />
+        <RouteMotionReady />
       </Suspense>
-    </IdentityShell>
+    </AdminWorkspace>
   );
 }

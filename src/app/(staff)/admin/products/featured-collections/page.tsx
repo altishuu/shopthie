@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { IdentityShell } from "@/modules/identity/components/identity-shell";
-import { getStaffPageState } from "@/modules/staff/server";
+import { RouteMotionReady } from "@/components/motion/route-motion-ready";
+import { AdminProductsReturn, AdminWorkspace } from "@/modules/staff/admin-workspace";
+import { readWorkspaceStaff } from "@/modules/staff/workspace.server";
 import { readFeaturedEditor } from "@/modules/product-catalog/featured-collections.server";
 import { FeaturedCollectionsForm } from "@/modules/product-catalog/featured-collections-form";
 import "./featured-collections.css";
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 async function FeaturedCollectionsContent() {
-  const staff = await getStaffPageState();
+  const staff = await readWorkspaceStaff();
   if (staff.status === "guest") redirect("/login");
   if (staff.status === "mfa_required") redirect("/account/security");
   if (staff.status === "unavailable")
@@ -39,17 +40,14 @@ async function FeaturedCollectionsContent() {
 
 export default function FeaturedCollectionsPage() {
   return (
-    <IdentityShell>
+    <AdminWorkspace path="/admin/products/featured-collections">
       <p className="eyebrow">Owner tools</p>
       <h1 id="identity-heading">Featured collections</h1>
       <Suspense fallback={<p role="status">Checking catalog access…</p>}>
         <FeaturedCollectionsContent />
+        <AdminProductsReturn />
+        <RouteMotionReady />
       </Suspense>
-      <nav className="identity-links" aria-label="Staff navigation">
-        <Link href="/admin/products" prefetch={false}>
-          Back to products
-        </Link>
-      </nav>
-    </IdentityShell>
+    </AdminWorkspace>
   );
 }

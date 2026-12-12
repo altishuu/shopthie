@@ -19,8 +19,16 @@ await change(db);
 await db.exec("reset role");
 const customer = "00000000-0000-4000-8000-000000000099";
 const wishlistFixture = process.env.SHOPTHIE_WISHLIST_BROWSER_TEST === "1";
+const workspaceFixture = process.env.SHOPTHIE_WORKSPACE_BROWSER_TEST === "1";
 const wishlistOther = "00000000-0000-4000-8000-000000000098";
 await provision(db, customer);
+if (workspaceFixture) {
+  await db.query("update auth.users set email_confirmed_at=now() where id=$1", [customer]);
+  await db.query(
+    "insert into shopthie_private.profiles(user_id,username) values ($1,'Fixture_Customer')",
+    [customer],
+  );
+}
 const migration = new URL("20261109170000_product_catalog.sql", directory);
 await db.exec(await readFile(migration, "utf8"));
 await db.exec(await readFile(new URL("20261109171000_product_visibility.sql", directory), "utf8"));
@@ -53,15 +61,20 @@ const sessions = Object.entries({
   "owner-aal1": owner,
   admin: target,
   customer,
+  ...(workspaceFixture ? { "owner-stale": owner } : {}),
   ...(wishlistFixture ? { "customer-new-session": customer, "wishlist-other": wishlistOther } : {}),
 }).map(([role, id], index) => {
   const customerSession = id === customer || id === wishlistOther;
   const aal = customerSession || role === "owner-aal1" ? "aal1" : "aal2";
-  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const now = Math.floor(Date.now() / 1000);
+  const exp = now + 3600;
   const claims = {
     sub: id,
     aal,
     exp,
+    ...(workspaceFixture && aal === "aal2"
+      ? { amr: [{ method: "totp", timestamp: now - (role === "owner-stale" ? 600 : 0) }] }
+      : {}),
     role: "authenticated",
     session_id: `00000000-0000-4000-8000-00000000004${index}`,
   };
@@ -85,13 +98,17 @@ const sessions = Object.entries({
   return { role, claims, token, user, cookie };
 });
 
-if (wishlistFixture) {
+if (wishlistFixture || workspaceFixture) {
   for (const { claims } of sessions) {
-    await db.query("insert into auth.sessions(id,user_id,aal) values ($1,$2,$3)", [
-      claims.session_id,
-      claims.sub,
-      claims.aal,
-    ]);
+    await db.query(
+      "insert into auth.sessions(id,user_id,aal,factor_id,created_at) values ($1,$2,$3,$4,now()-interval '1 hour')",
+      [
+        claims.session_id,
+        claims.sub,
+        claims.aal,
+        claims.aal === "aal2" ? (claims.sub === owner ? factor : targetFactor) : null,
+      ],
+    );
   }
 }
 
@@ -101,7 +118,10 @@ const specifications = ["p_id", "p_revision", "p_omitted"];
 const cursor = ["p_before_product", "p_before_revision"];
 const rpc = new Map([
   ["shopthie_fixture_gallery", "select public.shopthie_fixture_gallery($1,$2) result"],
-  ["shopthie_fixture_gallery_change", "select public.shopthie_fixture_gallery_change($1,$2,$3,$4,$5,$6,$7) result"],
+  [
+    "shopthie_fixture_gallery_change",
+    "select public.shopthie_fixture_gallery_change($1,$2,$3,$4,$5,$6,$7) result",
+  ],
   ["shopthie_fixture_photo", "select public.shopthie_fixture_photo($1,$2) result"],
   ["shopthie_actor_context", "select * from public.shopthie_actor_context()"],
   ["shopthie_staff_entry", "select * from public.shopthie_staff_entry()"],
@@ -133,6 +153,23 @@ const rpc = new Map([
   ],
 ]);
 let queue: Promise<unknown> = Promise.resolve();
+const workspaceRpc = new Map<string, string[]>([
+  ["shopthie_customer_lookup_ready", []],
+  ["shopthie_customer_status_ready", []],
+  ["shopthie_profile_support_ready", []],
+  ["shopthie_staff_management_ready", []],
+  ["shopthie_audit_view_ready", []],
+  ["shopthie_customer_lookup", ["p_username", "p_reason"]],
+  ["shopthie_audit_events", ["p_before_time", "p_before_id"]],
+  ["shopthie_profile_read", []],
+  ["shopthie_profile_save", ["p_username", "p_phone", "p_revision"]],
+  ["shopthie_addresses_read", []],
+  ["shopthie_address_save", ["p_id", "p_address", "p_revision"]],
+  ["shopthie_address_delete", ["p_id", "p_revision"]],
+  ["shopthie_owner_bootstrap_state", []],
+]);
+const revoked = new Set<string>();
+let staffToolsAvailable = true;
 let publicAvailable = true;
 let editorAvailable = true;
 let featuredAvailable = true;
@@ -165,6 +202,8 @@ createServer(async (req, res) => {
       publicAvailable = true;
       editorAvailable = true;
       featuredAvailable = true;
+      staffToolsAvailable = true;
+      revoked.clear();
       return send(200, true);
     } catch {
       return send(500, { message: "TEST: catalog reset failed" });
@@ -180,6 +219,10 @@ createServer(async (req, res) => {
   }
   if (req.method === "POST" && path === "/test/featured/off") {
     featuredAvailable = false;
+    return send(200, true);
+  }
+  if (workspaceFixture && req.method === "POST" && path === "/test/staff-tools/off") {
+    staffToolsAvailable = false;
     return send(200, true);
   }
   if (
@@ -206,11 +249,21 @@ createServer(async (req, res) => {
     res.end(sessions.find(({ role }) => path === `/test/session/${role}`)?.cookie);
     return;
   }
-  const session = sessions.find(({ token }) => req.headers.authorization === `Bearer ${token}`);
+  const session = sessions.find(
+    ({ token }) => !revoked.has(token) && req.headers.authorization === `Bearer ${token}`,
+  );
   if (path === "/auth/v1/user")
     return session ? send(200, session.user) : send(401, { message: "TEST: missing session" });
+  if (workspaceFixture && req.method === "POST" && path === "/auth/v1/logout" && session) {
+    revoked.add(session.token);
+    res.writeHead(204).end();
+    return;
+  }
   const name = path.split("/").at(-1) ?? "";
-  const sql = rpc.get(name);
+  const workspaceKeys = workspaceFixture ? workspaceRpc.get(name) : undefined;
+  const sql = workspaceKeys
+    ? `select public.${name}(${workspaceKeys.map((_, i) => `$${i + 1}`).join(",")}) result`
+    : rpc.get(name);
   if (!path.startsWith("/rest/v1/rpc/") || !sql)
     return send(404, { message: "TEST: unknown endpoint" });
   const isSnapshot = name === "shopthie_catalog_snapshot_v3";
@@ -219,6 +272,11 @@ createServer(async (req, res) => {
     return send(503, { message: "TEST: featured provider detail must not render" });
   if (name === "shopthie_catalog_editor_v3" && !editorAvailable)
     return send(503, { message: "TEST: private provider detail must not render" });
+  if (
+    !staffToolsAvailable &&
+    ["shopthie_audit_view_ready", "shopthie_customer_lookup_ready"].includes(name)
+  )
+    return send(503, { message: "TEST: staff tools unavailable" });
   if (isSnapshot || isFeaturedOrder) {
     if (
       req.method !== "GET" ||
@@ -237,7 +295,8 @@ createServer(async (req, res) => {
       await asActor(db, session ? "authenticated" : "anon", session?.claims);
       const body = raw ? JSON.parse(raw) : {};
       const keys =
-        name === "shopthie_catalog_update"
+        workspaceKeys ??
+        (name === "shopthie_catalog_update"
           ? identifier
           : name === "shopthie_catalog_set_visibility"
             ? visibility
@@ -253,7 +312,7 @@ createServer(async (req, res) => {
                       ? [...identifier, "p_brand", "p_category", "p_demo_stock"]
                       : name === "shopthie_catalog_draft_publish"
                         ? ["p_id", "p_revision"]
-                        : [];
+                        : []);
       const { rows } = await db.query<{ result: unknown }>(
         sql,
         keys.map((key) => body[key]),
@@ -261,7 +320,8 @@ createServer(async (req, res) => {
       await db.exec("commit");
       send(
         200,
-        keys.length ||
+        workspaceKeys ||
+          keys.length ||
           isSnapshot ||
           isFeaturedOrder ||
           name === "shopthie_featured_collections_editor" ||

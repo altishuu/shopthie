@@ -1,0 +1,425 @@
+import { expect, test, type Page } from "@playwright/test";
+
+test.skip(process.env.SHOPTHIE_WORKSPACE_BROWSER_TEST !== "1", "loopback workspace fixture only");
+test.use({ screenshot: "off", trace: "off", video: "off" });
+
+const provider = "http://127.0.0.1:3132";
+const fixtureMode = process.env.SHOPTHIE_WORKSPACE_CATALOG_MODE === "fixture";
+const adminRoutes = [
+  ["/admin", "Staff entry.", "Overview"],
+  ["/admin/customers", "Customer lookup.", "Customers"],
+  ["/admin/audit", "Operational audit history.", "Audit history"],
+  ["/admin/staff", "Staff management.", "Staff management"],
+  ["/admin/products", "Products", "Products"],
+  ["/admin/products/drafts", "Product drafts", "Products"],
+  ["/admin/products/featured-collections", "Featured collections", "Products"],
+  ["/admin/products/history", "Catalog change history", "Products"],
+  ["/admin/products/bulk", "Catalog CSV", "Products"],
+] as const;
+const accountRoutes = [
+  ["/account", "Your account.", "Overview"],
+  ["/account/profile", "Your profile.", "Profile"],
+  ["/account/addresses", "Your addresses.", "Saved addresses"],
+  ["/account/security", "Account security.", "Security"],
+] as const;
+
+const tasks = (page: Page) => page.getByRole("navigation", { name: "Admin tasks" });
+const sections = (page: Page) => page.getByRole("navigation", { name: "Account sections" });
+const heading = (page: Page, name: string) =>
+  page.getByRole("heading", { name, level: 1, exact: true });
+const denied = (page: Page) => page.getByRole("main").getByRole("alert");
+
+async function signIn(page: Page, baseURL: string, role: string) {
+  const session = await page.request.get(`${provider}/test/session/${role}`);
+  const value = await session.text();
+  expect(session.ok() && value.startsWith("base64-")).toBe(true);
+  await page.context().addCookies([{ name: "shopthie-auth", value, url: baseURL, httpOnly: true }]);
+}
+
+async function openPrivate(page: Page, path: string) {
+  const response = await page.goto(path);
+  expect(response?.headers()["cache-control"]).toContain("no-store");
+}
+
+async function noOverflow(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+
+test.beforeEach(async ({ page, request }) => {
+  expect((await request.post(`${provider}/test/reset-catalog`)).ok()).toBe(true);
+  await page.addInitScript(() => sessionStorage.setItem("shopthie-intro-v1", "seen"));
+});
+
+test("an Admin never gets Owner task links, including on nested Products deep links", async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page, baseURL!, "admin");
+  for (const [path, title] of adminRoutes) {
+    await openPrivate(page, path);
+    await expect(heading(page, title)).toBeVisible();
+    await expect(tasks(page).getByRole("link", { name: "Overview", exact: true })).toBeVisible();
+    await expect(
+      page.locator('main a[href="/admin/staff"], main a[href="/admin/products"]'),
+    ).toHaveCount(0);
+    if (path === "/admin/staff" || path.startsWith("/admin/products"))
+      await expect(denied(page)).toBeVisible();
+  }
+});
+
+test("first-Owner setup stays out of the Account workspace", async ({ page, baseURL }) => {
+  await signIn(page, baseURL!, "customer");
+  await openPrivate(page, "/account/owner-setup");
+  await expect(heading(page, "Owner setup.")).toBeVisible();
+  await expect(sections(page)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Back to account" })).toBeVisible();
+});
+
+test("the Admin utility landmark provides one sign-out and keeps return destinations", async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page, baseURL!, "owner");
+  for (const [path, title] of adminRoutes) {
+    await openPrivate(page, path);
+    await expect(heading(page, title)).toBeVisible();
+    const utilities = page.getByRole("navigation", { name: "Admin utilities" });
+    await expect(utilities.getByRole("link", { name: "Account", exact: true })).toHaveAttribute(
+      "href",
+      "/account",
+    );
+    await expect(utilities.getByRole("link", { name: "Account security" })).toHaveAttribute(
+      "href",
+      "/account/security",
+    );
+    await expect(utilities.getByRole("link", { name: "Back to the edit" })).toHaveAttribute(
+      "href",
+      "/shop",
+    );
+    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(1);
+    await expect(utilities.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  }
+});
+
+test("initial Account and ordinary sign-in do not programmatically focus the main landmark", async ({
+  page,
+  baseURL,
+}) => {
+  await page.goto("/login");
+  await expect(heading(page, "Welcome back.")).toBeVisible();
+  await expect(page.getByRole("main")).toHaveAttribute("data-motion-ready", "true");
+  await expect(page.getByRole("main")).not.toBeFocused();
+  await signIn(page, baseURL!, "customer");
+  await openPrivate(page, "/account");
+  await expect(heading(page, "Your account.")).toBeVisible();
+  await expect(page.getByRole("main")).toHaveAttribute("data-motion-ready", "true");
+  await expect(page.getByRole("main")).not.toBeFocused();
+});
+
+test("an Owner cannot use Products when catalog editing is not ready", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await signIn(page, baseURL!, "owner");
+  if (!fixtureMode) expect((await request.post(`${provider}/test/editor/off`)).ok()).toBe(true);
+  await openPrivate(page, "/admin");
+  await expect(tasks(page).getByRole("link", { name: "Overview" })).toBeVisible();
+  await expect(page.locator('main a[href="/admin/products"]')).toHaveCount(0);
+  await openPrivate(page, "/admin/products");
+  await expect(denied(page)).toHaveText("Catalog editing is temporarily unavailable.");
+  await expect(page.locator('main a[href="/admin/products"]')).toHaveCount(0);
+  for (const [path] of adminRoutes.filter(([path]) => path.startsWith("/admin/products/"))) {
+    await openPrivate(page, path);
+    await expect(tasks(page).getByRole("link", { name: "Overview" })).toBeVisible();
+    await expect(page.locator('main a[href="/admin/products"]')).toHaveCount(0);
+    if (fixtureMode) await expect(denied(page)).toBeVisible();
+  }
+});
+
+test("guest deep links redirect without Account or Admin controls", async ({ page }) => {
+  for (const path of [
+    ...adminRoutes.map(([path]) => path),
+    ...accountRoutes.map(([path]) => path),
+    "/account/owner-setup",
+  ]) {
+    await openPrivate(page, path);
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(heading(page, "Welcome back.")).toBeVisible();
+    await expect(tasks(page)).toHaveCount(0);
+    await expect(sections(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
+  }
+});
+
+test("a signed-in Customer is denied on every Admin deep link", async ({ page, baseURL }) => {
+  await signIn(page, baseURL!, "customer");
+  for (const [path, title] of adminRoutes) {
+    await openPrivate(page, path);
+    await expect(heading(page, title)).toBeVisible();
+    await expect(denied(page)).toBeVisible();
+    await expect(tasks(page).getByRole("link")).toHaveText(["Overview"]);
+    await expect(page.locator('main a[href^="/admin/"]')).toHaveCount(0);
+    await expect(page.getByLabel("Exact username")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Load recent events" })).toHaveCount(0);
+  }
+});
+
+test("AAL1 redirects from gated Admin routes; Staff management keeps its own MFA message", async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page, baseURL!, "owner-aal1");
+  for (const [path] of adminRoutes.filter(([path]) => path !== "/admin/staff")) {
+    await openPrivate(page, path);
+    await expect(page).toHaveURL(/\/account\/security$/);
+    await expect(heading(page, "Account security.")).toBeVisible();
+    await expect(sections(page).getByRole("link", { name: "Security" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(tasks(page)).toHaveCount(0);
+  }
+  await openPrivate(page, "/admin/staff");
+  await expect(denied(page)).toContainText(/within 5 minutes/);
+  await expect(tasks(page).getByRole("link")).toHaveText(["Overview"]);
+});
+
+test("unavailable lookup and audit readiness hide only their corresponding task links", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await signIn(page, baseURL!, "owner-stale");
+  expect((await request.post(`${provider}/test/staff-tools/off`)).ok()).toBe(true);
+  for (const [path] of adminRoutes.slice(0, 4)) {
+    await openPrivate(page, path);
+    await expect(tasks(page).getByRole("link")).toHaveText(
+      fixtureMode ? ["Overview"] : ["Overview", "Products"],
+    );
+    if (path !== "/admin") await expect(denied(page)).toBeVisible();
+  }
+});
+
+test("an eligible Owner sees every current task and guarded catalog return at 320 and 390px", async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(fixtureMode, "managed catalog only");
+  await signIn(page, baseURL!, "owner");
+  for (const [path, title, label] of adminRoutes) {
+    await page.setViewportSize({ width: 320, height: 820 });
+    await openPrivate(page, path);
+    await expect(heading(page, title)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Shopthie Admin", exact: true })).toBeVisible();
+    await expect(tasks(page).getByRole("link")).toHaveText([
+      "Overview",
+      "Customers",
+      "Audit history",
+      "Staff management",
+      "Products",
+    ]);
+    const nested = path.startsWith("/admin/products/");
+    await expect(tasks(page).getByRole("link", { name: label, exact: true })).toHaveAttribute(
+      "aria-current",
+      nested ? "location" : "page",
+    );
+    if (nested)
+      await expect(page.getByRole("link", { name: "Back to products" })).toHaveAttribute(
+        "href",
+        "/admin/products",
+      );
+    if (path === "/admin/staff")
+      await expect(page.getByRole("button", { name: "Look up staff target" })).toBeEnabled();
+    await expect(denied(page)).toHaveCount(0);
+    await noOverflow(page);
+    await page.setViewportSize({ width: 390, height: 820 });
+    await noOverflow(page);
+  }
+  await openPrivate(page, "/admin");
+  const products = tasks(page).getByRole("link", { name: "Products", exact: true });
+  await products.focus();
+  await page.keyboard.press("Enter");
+  await expect(heading(page, "Products")).toBeVisible();
+  await expect(page.getByRole("main")).toBeFocused();
+  await page.goBack();
+  await expect(tasks(page).getByRole("link", { name: "Overview" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.goForward();
+  await expect(products).toHaveAttribute("aria-current", "page");
+});
+
+test("Admin exact lookup, own audit and logout survive navigation without stale private content", async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page, baseURL!, "admin");
+  await page.bringToFront();
+  await openPrivate(page, "/admin/customers");
+  // The server HTML initially has enabled fields. Wait for hydration and the
+  // manager's fresh session check before interacting with them.
+  await expect(page.getByRole("main")).toHaveAttribute("data-motion-ready", "true");
+  const username = page.getByLabel("Exact username");
+  await expect(username).toBeEditable();
+  await page.getByLabel("Lookup reason").selectOption("account_access");
+  await username.fill("Fixture_Custome");
+  await page.getByRole("button", { name: "Look up customer" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: /no (matching|customer)/i }),
+  ).toBeVisible();
+  await username.fill("Fixture_Customer");
+  await page.getByRole("button", { name: "Look up customer" }).click();
+  await expect(
+    page.getByLabel("Customer lookup result").getByText("Fixture_Customer", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("main")).not.toBeFocused();
+  await tasks(page).getByRole("link", { name: "Audit history" }).click();
+  await expect(page.getByText(/Admin scope: only your own/)).toBeVisible();
+  await expect(page.getByRole("main")).toHaveAttribute("data-motion-ready", "true");
+  await expect(page.getByRole("list", { name: "Current audit page" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Load recent events" }).click();
+  await expect(page.getByRole("list", { name: "Current audit page" })).toBeVisible();
+  const signout = page.getByRole("button", { name: "Sign out", exact: true });
+  await signout.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/login$/);
+  expect((await page.context().cookies()).some(({ name }) => name === "shopthie-auth")).toBe(false);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByText("Fixture_Customer", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Current audit page" })).toHaveCount(0);
+  await expect(tasks(page)).toHaveCount(0);
+  await signIn(page, baseURL!, "customer");
+  await openPrivate(page, "/admin/audit");
+  await expect(denied(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Load recent events" })).toHaveCount(0);
+});
+
+test("profile save does not refocus the page and address and Security controls remain reachable", async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page, baseURL!, "customer");
+  await openPrivate(page, "/account/profile");
+  const username = page.getByLabel("Username", { exact: true });
+  await expect(username).toHaveValue("Fixture_Customer");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Profile saved.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main")).not.toBeFocused();
+  await openPrivate(page, "/account/addresses");
+  await page.getByRole("button", { name: "Add address" }).click();
+  const form = page.getByRole("form", { name: "Add address" });
+  await form.getByLabel("Label (optional)").fill("Fixture address");
+  await form.getByLabel("Recipient").fill("Fixture Recipient");
+  await form.getByLabel("Address line 1").fill("1 Fixture Way");
+  await form.getByLabel(/Country/).selectOption("US");
+  await form.locator('select[name="subdivision_code"]').selectOption({ label: "California" });
+  await form.getByLabel(/Locality/).fill("Fixture City");
+  await form.getByLabel(/Postal code/).fill("90001");
+  await form.getByRole("button", { name: "Save address" }).click();
+  await expect(page.getByRole("heading", { name: "Fixture address" })).toBeVisible();
+  await openPrivate(page, "/account/addresses");
+  const saved = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "Fixture address" }) });
+  await expect(saved.getByText("1 Fixture Way", { exact: true })).toBeVisible();
+  await saved.getByRole("button", { name: /Delete address/ }).click();
+  await saved.getByRole("button", { name: "Confirm delete" }).click();
+  await expect(saved).toHaveCount(0);
+  await openPrivate(page, "/account/security");
+  await expect(page.getByRole("button", { name: "Set up authenticator" })).toBeEnabled();
+});
+
+test("a slow keyboard route does not focus outgoing content or steal focus from the resolved form", async ({
+  page,
+  baseURL,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await signIn(page, baseURL!, "customer");
+  await openPrivate(page, "/account");
+  await expect(page.getByRole("main")).toHaveAttribute("data-motion-ready", "true");
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route(
+    (url) => url.pathname === "/account/profile",
+    async (route) => {
+      started.resolve();
+      await release.promise;
+      await route.continue();
+    },
+  );
+  await page.evaluate(() => {
+    document.addEventListener("focusin", (event) => {
+      const main = document.querySelector("main");
+      if (event.target === main && main?.dataset.workspacePath !== "/account/profile")
+        document.documentElement.dataset.focusedOutgoingWorkspace = "true";
+    });
+    // Simulate a destination control receiving focus as the streamed form mounts, before
+    // the route entrance completes (as a native autofocus field or a user may do).
+    const observer = new MutationObserver(() => {
+      const field = document.querySelector<HTMLInputElement>(
+        'main[data-workspace-path="/account/profile"] input[name="username"]',
+      );
+      if (field) {
+        observer.disconnect();
+        field.focus();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  const link = sections(page).getByRole("link", { name: "Profile" });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  try {
+    await started.promise;
+    await expect(page.getByRole("main")).not.toBeFocused();
+    await expect(page.locator("html")).not.toHaveAttribute("data-focused-outgoing-workspace");
+  } finally {
+    release.resolve();
+  }
+  await expect(heading(page, "Your profile.")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-route-state", "idle");
+  await expect(page.getByLabel("Username", { exact: true })).toBeFocused();
+  await expect(page.locator("html")).not.toHaveAttribute("data-focused-outgoing-workspace");
+});
+
+for (const [width, reducedMotion] of [
+  [320, "reduce"],
+  [390, "no-preference"],
+] as const) {
+  test(`Account keyboard sections, route focus, Back/Forward and geometry at ${width}px`, async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize({ width, height: 820 });
+    await page.emulateMedia({ reducedMotion });
+    await signIn(page, baseURL!, "customer");
+    await openPrivate(page, "/account");
+    await expect(heading(page, "Your account.")).toBeVisible();
+    for (const [path, title, label] of accountRoutes) {
+      const link = sections(page).getByRole("link", { name: label, exact: true });
+      if (path !== "/account") {
+        await link.focus();
+        await expect(link).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(new RegExp(`${path}$`));
+        await expect(page.getByRole("main")).toBeFocused();
+      }
+      await expect(heading(page, title)).toBeVisible();
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await noOverflow(page);
+    }
+    await page.goBack();
+    await expect(sections(page).getByRole("link", { name: "Saved addresses" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await page.goForward();
+    await expect(sections(page).getByRole("link", { name: "Security" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+}

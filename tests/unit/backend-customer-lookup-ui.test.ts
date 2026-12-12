@@ -8,7 +8,7 @@ import ts from "typescript";
 const require = createRequire(import.meta.url);
 const root = new URL("../../", import.meta.url);
 type Tree = { type: unknown; props: Record<string, unknown>; key?: string };
-const logout = async () => {};
+
 const subject = "11111111-1111-4111-8111-111111111111";
 function compile(path: string) {
   const url = new URL(path, root);
@@ -27,10 +27,10 @@ function route(
   let profileCalls = 0;
   const exports: Record<string, unknown> = {};
   const mocks: Record<string, unknown> = {
-    "@/modules/identity/components/identity-shell": { IdentityShell: "shell" },
-    "@/modules/identity/actions": { logoutAction: logout },
-    "@/modules/customer-lookup/server": {
-      getCustomerLookupPageState: async () => {
+    "@/components/motion/route-motion-ready": { RouteMotionReady: "marker" },
+    "@/modules/staff/admin-workspace": { AdminWorkspace: "shell" },
+    "@/modules/staff/workspace.server": {
+      readWorkspaceLookup: async () => {
         calls++;
         return state;
       },
@@ -81,9 +81,10 @@ function elements(node: unknown, type: unknown): Tree[] {
 }
 async function content(shell: Tree) {
   assert.equal(shell.type, "shell");
+  assert.equal(shell.props.path, "/admin/customers");
   const boundary = shell.props.children as Tree;
   assert.equal(boundary.type, Symbol.for("react.suspense"));
-  const child = boundary.props.children as Tree;
+  const [child] = boundary.props.children as Tree[];
   return (child.type as () => Promise<Tree>)();
 }
 
@@ -1523,7 +1524,7 @@ test("RSC enables profile support only after current same-actor lookup readiness
   }
 });
 
-test("lookup route is request-scoped/noindex, gates its form and keeps direct exits", async () => {
+test("lookup route is request-scoped/noindex and gates its form", async () => {
   for (const state of [
     { status: "ready", subject },
     { status: "denied", message: "Lookup access unavailable." },
@@ -1541,14 +1542,7 @@ test("lookup route is request-scoped/noindex, gates its form and keeps direct ex
     const managers = elements(tree, "lookup");
     assert.equal(managers.length, state.status === "ready" ? 1 : 0);
     if (state.status === "ready") assert.equal(managers[0].props.subject, subject);
-    assert.deepEqual(
-      elements(tree, "a")
-        .map((link) => link.props.href)
-        .sort(),
-      ["/account", "/account/security", "/admin"],
-    );
-    assert.ok(elements(tree, "a").every((link) => link.props.prefetch === false));
-    assert.ok(elements(tree, "form").some((form) => form.props.action === logout));
+    assert.equal(elements(tree, "form").length, 0, "session exits belong to AdminWorkspace");
   }
   for (const [status, path] of [
     ["guest", "/login"],
