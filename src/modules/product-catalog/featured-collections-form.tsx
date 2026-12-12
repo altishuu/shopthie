@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { categoryDefinitions } from "@/data/products";
 import { saveFeaturedCollections } from "./actions";
 import type { FeaturedSettings } from "./featured-collections";
@@ -26,10 +26,16 @@ export function FeaturedCollectionsForm({ settings }: { settings: FeaturedSettin
     slots: slotsFor(settings),
   }));
   const slots = draft.revision === settings.revision ? draft.slots : slotsFor(settings);
+  const edit = useRef<{ index: number; revision: number; slots: string[] } | null>(null);
   const blocked = result === "stale" || result === "denied" || result === "unavailable";
 
   function choose(index: number, slug: string) {
-    const next = [...slots];
+    // Native arrow keys emit intermediate changes. Preview each choice against the same order
+    // until this select loses focus, so only the final choice determines the swap.
+    if (edit.current?.index !== index || edit.current.revision !== settings.revision) {
+      edit.current = { index, revision: settings.revision, slots };
+    }
+    const next = [...edit.current.slots];
     const previous = slug === "" ? -1 : next.indexOf(slug);
     if (previous !== -1) next[previous] = next[index];
     next[index] = slug;
@@ -37,7 +43,13 @@ export function FeaturedCollectionsForm({ settings }: { settings: FeaturedSettin
   }
 
   return (
-    <form action={action} className="identity-form featured-collections-form">
+    <form
+      action={action}
+      className="identity-form featured-collections-form"
+      onSubmit={(event) => {
+        if (pending || blocked) event.preventDefault();
+      }}
+    >
       <fieldset disabled={pending || blocked}>
         <input type="hidden" name="revision" value={settings.revision} />
         {categoryDefinitions.map(({ slug }, index) => (
@@ -48,6 +60,9 @@ export function FeaturedCollectionsForm({ settings }: { settings: FeaturedSettin
               name="collection"
               value={slots[index]}
               onChange={(event) => choose(index, event.currentTarget.value)}
+              onBlur={() => {
+                edit.current = null;
+              }}
             >
               <option value="">None</option>
               {categoryDefinitions.map(({ slug, label }) => (
@@ -58,10 +73,10 @@ export function FeaturedCollectionsForm({ settings }: { settings: FeaturedSettin
             </select>
           </div>
         ))}
-        <button className="identity-button" type="submit">
-          Save featured collections
-        </button>
       </fieldset>
+      <button className="identity-button" type="submit" aria-disabled={pending || blocked}>
+        Save featured collections
+      </button>
       <p className="identity-form-status" role="status">
         {pending ? "Saving featured collections…" : result ? messages[result] : ""}
       </p>

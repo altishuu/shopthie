@@ -956,6 +956,107 @@ test("Owner selects and orders homepage collections without changing category ro
   }
 });
 
+test("arrowing through featured choices publishes only the final swap", async ({
+  page,
+  request,
+  baseURL,
+  browser,
+}) => {
+  const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+  await page
+    .context()
+    .addCookies([
+      { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+    ]);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/admin/products");
+  await page.bringToFront();
+  await page.getByRole("link", { name: "Featured collections" }).press("Enter");
+  const panel = page.getByRole("region", { name: "Featured collections" });
+  const first = panel.getByLabel("Position 1");
+  await expect(first).toHaveValue("headphones");
+  await first.focus();
+  await expect(first).toBeFocused();
+  for (const choice of ["earbuds", "smartphones", "speakers"]) {
+    await page.keyboard.press("ArrowDown");
+    await expect(first).toHaveValue(choice);
+  }
+  for (let position = 2; position <= 4; position++) {
+    await page.keyboard.press("Tab");
+    await expect(panel.getByLabel(`Position ${position}`)).toBeFocused();
+  }
+  await page.keyboard.press("Tab");
+  await expect(panel.getByRole("button", { name: "Save featured collections" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(panel.getByRole("status")).toHaveText("Featured collections saved.");
+
+  const guest = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const store = await guest.newPage();
+    await store.goto("/");
+    await expect(store.locator("#collection h3")).toHaveText([
+      "Speakers",
+      "Earbuds",
+      "Smartphones",
+      "Headphones",
+    ]);
+  } finally {
+    await guest.close();
+  }
+});
+
+for (const reducedMotion of ["reduce", "no-preference"] as const) {
+  test(`featured collection Save keeps keyboard focus (${reducedMotion})`, async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+    await page
+      .context()
+      .addCookies([
+        { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+      ]);
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/admin/products/featured-collections");
+    await page.bringToFront();
+    const panel = page.getByRole("region", { name: "Featured collections" });
+    const save = panel.getByRole("button", { name: "Save featured collections" });
+    await panel.getByLabel("Position 1").selectOption("speakers");
+    await expect(panel.getByLabel("Position 4")).toHaveValue("headphones");
+    await panel.getByLabel("Position 4").focus();
+    await page.keyboard.press("Tab");
+    await expect(save).toBeFocused();
+
+    const { promise: allowPost, resolve: releasePost } = Promise.withResolvers<void>();
+    let posts = 0;
+    await page.route("**/admin/products/featured-collections", async (route) => {
+      if (route.request().method() === "POST") {
+        posts++;
+        await allowPost;
+      }
+      await route.continue();
+    });
+    const status = panel.getByRole("status");
+    try {
+      await page.keyboard.press("Enter");
+      await expect(status).toHaveText("Saving featured collections…");
+      await expect(save).toBeDisabled();
+      await expect(save).toBeFocused();
+      await page.keyboard.press("Enter");
+    } finally {
+      releasePost();
+    }
+    await expect(status).toHaveText("Featured collections saved.");
+    await expect(save).toBeFocused();
+    await expect(save).toBeEnabled();
+    expect(posts).toBe(1);
+    await page.keyboard.press("Tab");
+    await expect(panel.getByRole("link", { name: "Back to products" })).toBeFocused();
+  });
+}
+
 test("featured collection settings stay private to Owners with verified MFA", async ({
   page,
   request,
