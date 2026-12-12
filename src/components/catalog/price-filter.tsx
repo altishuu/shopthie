@@ -7,22 +7,22 @@ type PriceValues = { minPrice: string; maxPrice: string };
 
 export function PriceFilter({
   values,
-  urlKey,
+  resetKey,
   urlError,
   ready,
   onApply,
 }: {
   values: PriceValues;
-  urlKey: string;
+  resetKey: string;
   urlError?: string;
   ready: boolean;
   onApply: (values: PriceValues) => void;
 }) {
   const errorId = useId();
-  const initialDraft = { urlKey, values, error: "" };
+  const initialDraft = { resetKey, values, error: "" };
   const [savedDraft, setDraft] = useState(initialDraft);
-  const draft = savedDraft.urlKey === urlKey ? savedDraft : initialDraft;
-  // Reset to the applied values on navigation without remounting the focused input/button.
+  const draft = savedDraft.resetKey === resetKey ? savedDraft : initialDraft;
+  // Restore applied prices without remounting the focused input or button.
   if (draft !== savedDraft) setDraft(draft);
   const error = draft.error || (urlError && `Price filter not applied. ${urlError}`);
 
@@ -35,7 +35,7 @@ export function PriceFilter({
       setDraft({ ...draft, error: range.error });
       return;
     }
-    setDraft({ urlKey, values: { minPrice, maxPrice }, error: "" });
+    setDraft({ resetKey, values: { minPrice, maxPrice }, error: "" });
     onApply({ minPrice, maxPrice });
   }
 
@@ -59,7 +59,7 @@ export function PriceFilter({
             aria-describedby={error ? errorId : undefined}
             onChange={(event) =>
               setDraft({
-                urlKey,
+                resetKey,
                 values: { ...draft.values, [key]: event.currentTarget.value },
                 error: "",
               })

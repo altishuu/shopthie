@@ -97,6 +97,7 @@ function CatalogListing({
   const pathname = url?.pathname || "";
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [priceReset, setPriceReset] = useState(0);
   const scope = useRef<HTMLDivElement>(null);
   const allProducts = useRef<HTMLButtonElement>(null);
   const layout = useRef<ReturnType<typeof Flip.from> | null>(null);
@@ -128,6 +129,13 @@ function CatalogListing({
   });
   const active =
     query || category !== "all" || brand !== "all" || sort !== "featured" || minPrice || maxPrice;
+
+  useLayoutEffect(() => {
+    // Back/Forward restores the URL's price even if the bounds did not change.
+    const resetPrice = () => setPriceReset((version) => version + 1);
+    window.addEventListener("popstate", resetPrice);
+    return () => window.removeEventListener("popstate", resetPrice);
+  }, []);
 
   useGSAP(
     () => {
@@ -240,6 +248,7 @@ function CatalogListing({
   };
   const clear = (event: MouseEvent<HTMLButtonElement>) => {
     if (!ready) return;
+    setPriceReset((version) => version + 1);
     // Clear filters disappears on success. Move focus before it is removed.
     if (document.activeElement === event.currentTarget) allProducts.current?.focus();
     captureLayout(pathname === "/shop" ? "" : "category=all");
@@ -325,7 +334,7 @@ function CatalogListing({
       </div>
       <PriceFilter
         values={priceError ? { minPrice: "", maxPrice: "" } : { minPrice, maxPrice }}
-        urlKey={`${pathname}?${queryKey}`}
+        resetKey={JSON.stringify([pathname, minPrice, maxPrice, priceReset])}
         urlError={priceError}
         ready={ready}
         onApply={update}

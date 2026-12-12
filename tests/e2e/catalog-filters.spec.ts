@@ -41,6 +41,74 @@ test("price, brand, search and sort survive reload and browser history", async (
   await expect(cards).toHaveCount(1);
 });
 
+test("a price draft survives sorting and is applied alongside the other filters", async ({
+  page,
+}) => {
+  await page.goto("/shop?q=airpods&brand=Apple");
+  const max = page.getByLabel("Maximum price (USD)");
+  const cards = page.locator("[data-product-card]");
+  await max.fill("199.00");
+  await page.getByLabel("Sort products").selectOption("name");
+  await expect(page).toHaveURL(/sort=name/);
+  await expect(max).toHaveValue("199.00");
+  expect(new URL(page.url()).searchParams.has("maxPrice")).toBe(false);
+  await expect(cards).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Apply price filter" }).click();
+  await expect(page).toHaveURL(/maxPrice=199\.00/);
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
+    q: "airpods",
+    brand: "Apple",
+    sort: "name",
+    maxPrice: "199.00",
+  });
+  await expect(cards).toHaveCount(1);
+  await expect(page.locator(proCard)).toBeVisible();
+});
+
+test("a collection price draft survives changing brand at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 830 });
+  await page.goto("/collections/headphones?minPrice=100");
+  const max = page.getByLabel("Maximum price (USD)");
+  const cards = page.locator("[data-product-card]");
+  await max.fill("150");
+  await page.getByLabel("Filter by brand").selectOption("Bose");
+  await expect(page).toHaveURL(/brand=Bose/);
+  await expect(max).toHaveValue("150");
+  expect(new URL(page.url()).searchParams.has("maxPrice")).toBe(false);
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toHaveAttribute("data-product-card", "bose-quietcomfort-25");
+
+  await page.getByRole("button", { name: "Apply price filter" }).click();
+  await expect(page).toHaveURL(/maxPrice=150/);
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
+    minPrice: "100",
+    brand: "Bose",
+    maxPrice: "150",
+  });
+  await expect(cards).toHaveCount(0);
+});
+
+test("clear and browser history discard an unapplied price even without a URL price", async ({
+  page,
+}) => {
+  await page.goto("/shop?q=airpods");
+  const max = page.getByLabel("Maximum price (USD)");
+  await max.fill("199");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/shop$/);
+  await expect(max).toHaveValue("");
+
+  await max.fill("150");
+  await page.goBack();
+  await expect(page).toHaveURL(/\?q=airpods$/);
+  await expect(max).toHaveValue("");
+  await max.fill("200");
+  await page.goForward();
+  await expect(page).toHaveURL(/\/shop$/);
+  await expect(max).toHaveValue("");
+});
+
 test("invalid price input does not navigate; shared invalid bounds can be cleared on a narrow screen", async ({
   page,
 }) => {
