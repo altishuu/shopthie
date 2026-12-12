@@ -48,6 +48,9 @@ before(async () => {
     await readFile(new URL("20261109172000_headphone_specifications.sql", directory), "utf8"),
   );
   await db.exec(await readFile(new URL("20261109173000_catalog_history.sql", directory), "utf8"));
+  await db.exec(
+    await readFile(new URL("20261109174000_featured_collections.sql", directory), "utf8"),
+  );
 });
 after(async () => {
   await db?.close();
@@ -68,6 +71,71 @@ async function denied(run: () => Promise<unknown>) {
   await db.exec("rollback to denied; release savepoint denied");
 }
 const asOwner = () => asActor(db, "authenticated", { sub: owner, aal: "aal2" });
+
+const featuredOrder = async () =>
+  (await db.query<{ value: unknown }>("select public.shopthie_featured_collections() as value"))
+    .rows[0].value;
+const featuredEditor = async () =>
+  (
+    await db.query<{ value: unknown }>(
+      "select public.shopthie_featured_collections_editor() as value",
+    )
+  ).rows[0].value;
+const saveFeatured = async (revision: unknown, order: unknown) =>
+  (
+    await db.query<{ value: string }>(
+      "select public.shopthie_featured_collections_save($1,$2) as value",
+      [revision, order],
+    )
+  ).rows[0].value;
+const defaultFeatured = ["headphones", "earbuds", "smartphones", "speakers"];
+
+test("featured collections publish only the ordered slugs, independently from editing access", () =>
+  isolated(async () => {
+    await asActor(db, "anon");
+    assert.deepEqual(await featuredOrder(), defaultFeatured);
+    await denied(featuredEditor);
+    await denied(() => saveFeatured(0, []));
+    await denied(() => db.query("select * from shopthie_private.featured_collections"));
+    await asOwner();
+    await denied(() => db.query("select * from shopthie_private.featured_collections"));
+    assert.deepEqual(await featuredEditor(), { revision: 0, slugs: defaultFeatured });
+    assert.equal(await saveFeatured(0, defaultFeatured), "unchanged");
+    const order = ["speakers", "headphones"];
+    assert.equal(await saveFeatured(0, order), "saved");
+    assert.equal(await saveFeatured(0, []), "stale");
+    assert.deepEqual(await featuredEditor(), { revision: 1, slugs: order });
+    await asActor(db, "anon");
+    assert.deepEqual(await featuredOrder(), order);
+    await asOwner();
+    assert.equal(await saveFeatured(1, []), "saved");
+    assert.deepEqual(await featuredOrder(), []);
+  }));
+
+test("featured editor rejects malformed orders and requires live Owner MFA and the existing edit capability", () =>
+  isolated(async () => {
+    await asOwner();
+    for (const order of [null, [null], ["unknown"], ["speakers", "speakers"], [["earbuds"]]]) {
+      assert.equal(await saveFeatured(0, order), "invalid");
+    }
+    assert.equal(await saveFeatured(-1, []), "invalid");
+    for (const [sub, aal] of [
+      [owner, "aal1"],
+      [target, "aal2"],
+      [customer, "aal2"],
+    ]) {
+      await asActor(db, "authenticated", { sub, aal });
+      await denied(featuredEditor);
+      await denied(() => saveFeatured(0, []));
+    }
+    await db.exec(
+      "reset role; update shopthie_private.app_modules set enabled=false where id='product_catalog'",
+    );
+    await asOwner();
+    await denied(featuredEditor);
+    await denied(() => saveFeatured(0, []));
+    assert.deepEqual(await featuredOrder(), defaultFeatured);
+  }));
 
 const specifications = (revision: number, omitted: unknown, productId = id) =>
   db.query<{ result: string }>("select public.shopthie_catalog_set_specs($1,$2,$3) result", [

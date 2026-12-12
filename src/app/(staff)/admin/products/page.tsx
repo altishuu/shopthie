@@ -22,6 +22,11 @@ async function ProductEditorContent() {
   return products ? (
     <>
       <CatalogOverview products={products} />
+      <nav className="identity-links" aria-label="Collection tools">
+        <Link href="/admin/products/featured-collections" prefetch={false}>
+          Featured collections
+        </Link>
+      </nav>
       <h2 id="catalog-editor" tabIndex={-1}>
         Product editor
       </h2>

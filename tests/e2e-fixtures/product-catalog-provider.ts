@@ -26,6 +26,9 @@ await db.exec(
   await readFile(new URL("20261109172000_headphone_specifications.sql", directory), "utf8"),
 );
 await db.exec(await readFile(new URL("20261109173000_catalog_history.sql", directory), "utf8"));
+await db.exec(
+  await readFile(new URL("20261109174000_featured_collections.sql", directory), "utf8"),
+);
 await db.exec("update shopthie_private.app_modules set enabled=true where id='product_catalog'");
 await db.exec(
   "create temporary table catalog_seed as select * from shopthie_private.catalog_products",
@@ -68,6 +71,15 @@ const rpc = new Map([
   ["shopthie_staff_entry", "select * from public.shopthie_staff_entry()"],
   ["shopthie_catalog_snapshot_v2", "select public.shopthie_catalog_snapshot_v2() result"],
   ["shopthie_catalog_history", "select public.shopthie_catalog_history($1,$2) result"],
+  ["shopthie_featured_collections", "select public.shopthie_featured_collections() result"],
+  [
+    "shopthie_featured_collections_editor",
+    "select public.shopthie_featured_collections_editor() result",
+  ],
+  [
+    "shopthie_featured_collections_save",
+    "select public.shopthie_featured_collections_save($1,$2) result",
+  ],
   ["shopthie_catalog_editor_v3", "select * from public.shopthie_catalog_editor_v3()"],
   ["shopthie_catalog_set_specs", "select public.shopthie_catalog_set_specs($1,$2,$3) result"],
   ["shopthie_catalog_update", "select public.shopthie_catalog_update($1,$2,$3,$4,$5) result"],
@@ -79,6 +91,7 @@ const rpc = new Map([
 let queue: Promise<unknown> = Promise.resolve();
 let publicAvailable = true;
 let editorAvailable = true;
+let featuredAvailable = true;
 createServer(async (req, res) => {
   const send = (status: number, body: unknown) => {
     res.writeHead(status, { "content-type": "application/json" });
@@ -91,6 +104,7 @@ createServer(async (req, res) => {
       db.transaction(async (tx) => {
         await tx.exec(`
         truncate shopthie_private.catalog_audit, shopthie_private.catalog_hidden_products, shopthie_private.catalog_spec_omissions;
+        update shopthie_private.featured_collections set slugs = default, revision = default;
         update shopthie_private.catalog_products p
           set name = s.name, description = s.description, price_minor = s.price_minor, revision = s.revision
           from pg_temp.catalog_seed s where p.id = s.id;
@@ -102,6 +116,7 @@ createServer(async (req, res) => {
       await reset;
       publicAvailable = true;
       editorAvailable = true;
+      featuredAvailable = true;
       return send(200, true);
     } catch {
       return send(500, { message: "TEST: catalog reset failed" });
@@ -113,6 +128,10 @@ createServer(async (req, res) => {
   }
   if (req.method === "POST" && path === "/test/editor/off") {
     editorAvailable = false;
+    return send(200, true);
+  }
+  if (req.method === "POST" && path === "/test/featured/off") {
+    featuredAvailable = false;
     return send(200, true);
   }
   if (path.startsWith("/test/session/")) {
@@ -127,9 +146,12 @@ createServer(async (req, res) => {
   if (!path.startsWith("/rest/v1/rpc/") || !sql)
     return send(404, { message: "TEST: unknown endpoint" });
   const isSnapshot = name === "shopthie_catalog_snapshot_v2";
+  const isFeaturedOrder = name === "shopthie_featured_collections";
+  if (name.startsWith("shopthie_featured_collections") && !featuredAvailable)
+    return send(503, { message: "TEST: featured provider detail must not render" });
   if (name === "shopthie_catalog_editor_v3" && !editorAvailable)
     return send(503, { message: "TEST: private provider detail must not render" });
-  if (isSnapshot) {
+  if (isSnapshot || isFeaturedOrder) {
     if (
       req.method !== "GET" ||
       req.headers.authorization ||
@@ -155,13 +177,23 @@ createServer(async (req, res) => {
               ? specifications
               : name === "shopthie_catalog_history"
                 ? cursor
-                : [];
+                : name === "shopthie_featured_collections_save"
+                  ? ["p_revision", "p_slugs"]
+                  : [];
       const { rows } = await db.query<{ result: unknown }>(
         sql,
         keys.map((key) => body[key]),
       );
       await db.exec("commit");
-      send(200, keys.length || isSnapshot ? rows[0].result : rows);
+      send(
+        200,
+        keys.length ||
+          isSnapshot ||
+          isFeaturedOrder ||
+          name === "shopthie_featured_collections_editor"
+          ? rows[0].result
+          : rows,
+      );
     } catch (error) {
       await db.exec("rollback");
       const code = (error as { code?: string }).code;

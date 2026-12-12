@@ -2,6 +2,14 @@
 
 import { refresh } from "next/cache";
 import { updateCatalogProduct } from "./server";
+import { updateFeaturedCollections } from "./featured-collections.server";
+import type { CatalogSaveResult } from "./service";
+
+export async function saveFeaturedCollections(_: CatalogSaveResult | null, form: FormData) {
+  const result = await updateFeaturedCollections(form);
+  if (result === "saved") refresh();
+  return result;
+}
 
 export async function saveCatalogProduct(form: FormData) {
   const result = await updateCatalogProduct(form, "display");

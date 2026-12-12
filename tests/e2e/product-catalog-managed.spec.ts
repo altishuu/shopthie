@@ -879,3 +879,184 @@ test("guests, Admin, and Customer cannot read catalog change history", async ({
     await expect(page.getByRole("list", { name: "Catalog changes" })).toHaveCount(0);
   }
 });
+
+test("Owner selects and orders homepage collections without changing category routes", async ({
+  page,
+  request,
+  baseURL,
+  browser,
+}) => {
+  const guest = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const store = await guest.newPage();
+    const titles = store.locator("#collection h3");
+    await store.goto("/");
+    await expect(titles).toHaveText(["Headphones", "Earbuds", "Smartphones", "Speakers"]);
+    const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+    await page
+      .context()
+      .addCookies([
+        { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+      ]);
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/admin/products");
+    await page.getByRole("link", { name: "Featured collections" }).click({ timeout: 5000 });
+    const panel = page.getByRole("region", { name: "Featured collections" });
+    const first = panel.getByLabel("Position 1");
+    await expect(first).toHaveValue("headphones");
+    await first.selectOption("speakers");
+    await expect(panel.getByLabel("Position 4")).toHaveValue("headphones");
+    await panel.getByLabel("Position 2").selectOption("headphones");
+    await panel.getByLabel("Position 3").selectOption("");
+    await panel.getByLabel("Position 4").selectOption("");
+    await panel.getByLabel("Position 4").focus();
+    await page.keyboard.press("Tab");
+    const save = panel.getByRole("button", { name: "Save featured collections" });
+    await expect(save).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(panel.getByRole("status")).toHaveText("Featured collections saved.");
+    expect(
+      (await new AxeBuilder({ page }).include(".featured-collections-form").analyze()).violations,
+    ).toEqual([]);
+    expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+    await page.reload();
+    await expect(first).toHaveValue("speakers");
+    await expect(panel.getByLabel("Position 2")).toHaveValue("headphones");
+    await store.reload();
+    await expect(titles).toHaveText(["Speakers", "Headphones"]);
+    await store.goto("/collections/earbuds");
+    await expect(store.locator('[data-product-card="apple-airpods-pro-2nd-gen"]')).toBeVisible();
+    await store.goto("/products/apple-airpods-pro-2nd-gen");
+    await expect(store.getByRole("heading", { level: 1, name: /AirPods Pro/ })).toBeVisible();
+
+    await page.goto("/admin/products");
+    await page.getByRole("button", { name: "Hide product", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Restore product", exact: true })).toBeVisible();
+    await store.goto("/");
+    await expect(titles).toHaveText(["Speakers", "Headphones"]);
+    await expect(
+      store.locator("#collection").getByText("Apple AirPods Max", { exact: true }),
+    ).toHaveCount(0);
+    await store.goto("/collections/headphones");
+    await expect(store.locator('[data-product-card="apple-airpods-max"]')).toHaveCount(0);
+    await expect(store.locator('[data-product-card="bose-quietcomfort-25"]')).toBeVisible();
+    expect((await store.goto("/products/apple-airpods-max"))?.status()).toBe(404);
+
+    await page.getByLabel("Product", { exact: true }).selectOption("bose-quietcomfort-25");
+    await page.getByRole("button", { name: "Hide product", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Restore product", exact: true })).toBeVisible();
+    await store.goto("/");
+    await expect(titles).toHaveText(["Speakers"]);
+    expect((await store.goto("/collections/headphones"))?.status()).toBe(200);
+    await expect(store.locator("[data-product-card]")).toHaveCount(0);
+  } finally {
+    await guest.close();
+  }
+});
+
+test("featured collection settings stay private to Owners with verified MFA", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const path = "/admin/products/featured-collections";
+  await page.goto(path);
+  await expect(page).toHaveURL(/\/login$/);
+  for (const role of ["admin", "customer", "owner-aal1", "owner"]) {
+    const session = await request.get(`http://127.0.0.1:3132/test/session/${role}`);
+    await page
+      .context()
+      .addCookies([
+        { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+      ]);
+    const response = await page.goto(path);
+    const control = page.getByLabel("Position 1");
+    if (role === "owner") {
+      await expect(control).toBeVisible();
+      expect(response?.headers()["cache-control"]).toContain("no-store");
+      await expect(page.locator("meta[name=robots]")).toHaveAttribute(
+        "content",
+        "noindex, nofollow",
+      );
+    } else {
+      if (role === "owner-aal1") await expect(page).toHaveURL(/\/account\/security$/);
+      else
+        await expect(
+          page.getByRole("region", { name: "Featured collections" }).getByRole("alert"),
+        ).toHaveText("Featured collection settings are not available to this account.");
+      await expect(control).toHaveCount(0);
+    }
+  }
+});
+
+test("featured collection saves refresh the revision and reject a stale tab", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+  await page
+    .context()
+    .addCookies([
+      { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+    ]);
+  const stale = await page.context().newPage();
+  const path = "/admin/products/featured-collections";
+  await stale.goto(path);
+  const staleFirst = stale.getByLabel("Position 1");
+  await expect(staleFirst).toHaveValue("headphones");
+  await page.goto(path);
+  const first = page.getByLabel("Position 1");
+  const save = (tab: Page) => tab.getByRole("button", { name: "Save featured collections" });
+  const status = (tab: Page) => tab.locator(".featured-collections-form").getByRole("status");
+  await first.selectOption("speakers");
+  await save(page).click();
+  await expect(status(page)).toHaveText("Featured collections saved.");
+  await staleFirst.selectOption("smartphones");
+  await save(stale).click();
+  await expect(status(stale)).toHaveText(/changed in another session/);
+  await expect(save(stale)).toBeDisabled();
+  await stale.reload();
+  await expect(staleFirst).toHaveValue("speakers");
+  await page.bringToFront();
+  for (let position = 1; position <= 4; position++) {
+    await page.getByLabel(`Position ${position}`).selectOption("");
+  }
+  await save(page).click();
+  await save(page).click();
+  await expect(status(page)).toHaveText("Featured collections are unchanged.");
+  const home = await request.get("/");
+  expect(home.ok()).toBe(true);
+  const html = await home.text();
+  expect(html).not.toContain('<article class="collection-card');
+  expect(html).toContain("Browse the catalog");
+  await stale.close();
+});
+
+test("featured collection outage does not expose fallback cards or block catalog browsing", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  expect((await request.post("http://127.0.0.1:3132/test/featured/off")).ok()).toBe(true);
+  await page.goto("/");
+  await expect(page.locator("#collection .collection-card")).toHaveCount(0);
+  await page.locator("#collection").getByRole("link", { name: "Browse the catalog" }).click();
+  await expect(page).toHaveURL(/\/shop$/);
+  await expect(page.locator("[data-product-card]")).toHaveCount(products.length);
+
+  const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+  await page
+    .context()
+    .addCookies([
+      { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+    ]);
+  await page.goto("/admin/products/featured-collections");
+  const panel = page.getByRole("region", { name: "Featured collections" });
+  await expect(panel.getByRole("alert")).toHaveText(
+    "Featured collection settings are temporarily unavailable.",
+  );
+  await expect(panel.getByLabel("Position 1")).toHaveCount(0);
+});

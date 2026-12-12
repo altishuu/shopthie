@@ -3,6 +3,7 @@ import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
 import { readStorefrontCatalog } from "@/modules/product-catalog/server";
+import { readStorefrontFeaturedCollections } from "@/modules/product-catalog/featured-collections.server";
 import {
   ConsideredEdit,
   ListeningInterlude,
@@ -58,7 +59,14 @@ const categories = [
 ];
 
 export default async function Home() {
-  const catalog = await readStorefrontCatalog();
+  const [catalog, order] = await Promise.all([
+    readStorefrontCatalog(),
+    readStorefrontFeaturedCollections(),
+  ]);
+  const featured = (order ?? []).flatMap((slug) => {
+    const card = categories.find((category) => category.slug === slug);
+    return card && catalog?.some((product) => product.category === slug) ? [card] : [];
+  });
   const hasProduct = (slug: string) => catalog?.some((product) => product.slug === slug);
   const showFlagship = hasProduct("apple-airpods-max");
   return (
@@ -259,13 +267,15 @@ export default async function Home() {
       >
         <div className="section-heading">
           <div>
-            <p className="eyebrow">Four ways to find your better</p>
+            <p className="eyebrow">
+              {featured.length === 4 ? "Four ways to find your better" : "The Shopthie collections"}
+            </p>
             <h2 id="collection-title">Meet the edit.</h2>
           </div>
           <p>Sound. Connection. Everyday possibilities. Explore the world of Shopthie.</p>
         </div>
         <div className="collection-grid">
-          {categories.map((category, index) => (
+          {featured.map((category, index) => (
             <article className={`collection-card ${category.className}`} key={category.title}>
               {hasProduct(category.product) && (
                 <Link
@@ -304,6 +314,11 @@ export default async function Home() {
             </article>
           ))}
         </div>
+        {featured.length === 0 && (
+          <Link className="pill-link" href="/shop">
+            Browse the catalog <ArrowRight size={17} aria-hidden="true" />
+          </Link>
+        )}
         <p className="collection-disclaimer">
           A working frontend demonstration using photographed example models, including older
           products. Prices and stock are simulated; no purchases or payments are processed.
