@@ -152,6 +152,9 @@ select:focus-visible {
   color: var(--muted);
   font-size: 14px;
 }
+.catalog[aria-busy="true"] :is([aria-disabled="true"], input[readonly]) {
+  cursor: wait;
+}
 .catalog-search {
   display: flex;
   align-items: center;

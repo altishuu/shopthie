@@ -10,12 +10,14 @@ export function PriceFilter({
   resetKey,
   urlError,
   ready,
+  pending,
   onApply,
 }: {
   values: PriceValues;
   resetKey: string;
   urlError?: string;
   ready: boolean;
+  pending: boolean;
   onApply: (values: PriceValues) => void;
 }) {
   const errorId = useId();
@@ -28,6 +30,7 @@ export function PriceFilter({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!ready || pending) return;
     const minPrice = draft.values.minPrice.trim();
     const maxPrice = draft.values.maxPrice.trim();
     const range = readPriceRange(minPrice, maxPrice);
@@ -54,6 +57,7 @@ export function PriceFilter({
             inputMode="decimal"
             maxLength={32}
             disabled={!ready}
+            readOnly={pending}
             value={draft.values[key]}
             aria-invalid={draft.error ? true : undefined}
             aria-describedby={error ? errorId : undefined}
@@ -67,7 +71,7 @@ export function PriceFilter({
           />
         </label>
       ))}
-      <button type="submit" disabled={!ready}>
+      <button type="submit" disabled={!ready} aria-disabled={pending || undefined}>
         Apply price filter
       </button>
       {error && (

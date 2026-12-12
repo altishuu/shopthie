@@ -66,6 +66,99 @@ test("a price draft survives sorting and is applied alongside the other filters"
   await expect(page.locator(proCard)).toBeVisible();
 });
 
+for (const first of ["sort", "price"] as const) {
+  test(`a pending ${first} navigation pauses other filter commits without losing the draft`, async ({
+    page,
+  }) => {
+    await page.goto("/shop?q=airpods&brand=Apple");
+    const catalog = page.locator(".catalog");
+    const sort = page.getByLabel("Sort products");
+    const max = page.getByLabel("Maximum price (USD)");
+    const apply = page.getByRole("button", { name: "Apply price filter" });
+    const cards = page.locator("[data-product-card]");
+    const heldParam = first === "sort" ? "sort" : "maxPrice";
+    const otherParam = first === "sort" ? "maxPrice" : "sort";
+    const heldValue = first === "sort" ? "name" : "199";
+    const { promise: requestHeld, resolve: markHeld } = Promise.withResolvers<void>();
+    const { promise: release, resolve: releaseRequest } = Promise.withResolvers<void>();
+
+    await page.route(/\/shop\?/, async (route) => {
+      const request = route.request();
+      const { pathname, searchParams } = new URL(request.url());
+      if (
+        pathname === "/shop" &&
+        request.headers().rsc === "1" &&
+        searchParams.get(heldParam) === heldValue &&
+        !searchParams.has(otherParam)
+      ) {
+        markHeld();
+        await release;
+      }
+      await route.continue();
+    });
+
+    await max.fill("199");
+    let commitsPaused: boolean[];
+    try {
+      if (first === "sort") await sort.selectOption("name");
+      else await apply.click();
+      await requestHeld;
+      await expect(catalog).toHaveAttribute("aria-busy", "true");
+      commitsPaused = await Promise.all(
+        [
+          sort,
+          apply,
+          page.getByLabel("Filter by brand"),
+          page.getByRole("button", { name: "Search", exact: true }),
+          page.getByRole("button", { name: "Clear filters" }),
+          page.getByRole("button", { name: "All products" }),
+        ].map((control) => control.isDisabled()),
+      );
+      // Bypass Playwright's disabled checks to exercise the event guards too.
+      if (first === "sort") {
+        await apply.evaluate((button) => (button as HTMLButtonElement).form!.requestSubmit());
+      } else {
+        await sort.evaluate((select) => {
+          (select as HTMLSelectElement).value = "name";
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      }
+      await expect(max).toHaveJSProperty("readOnly", true);
+      await expect(max).toHaveValue("199");
+    } finally {
+      releaseRequest();
+    }
+
+    await expect(catalog).toHaveAttribute("aria-busy", "false");
+    await expect(sort).toBeEnabled();
+    await expect(apply).toBeEnabled();
+    expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
+      q: "airpods",
+      brand: "Apple",
+      [heldParam]: heldValue,
+    });
+    expect(commitsPaused).toEqual([true, true, true, true, true, true]);
+    await expect(sort).toHaveValue(first === "sort" ? "name" : "featured");
+    await expect(max).toHaveValue("199");
+    await expect(cards).toHaveCount(first === "sort" ? 2 : 1);
+    if (first === "price") await expect(apply).toBeFocused();
+
+    if (first === "sort") await apply.click();
+    else await sort.selectOption("name");
+    await expect(page.locator(proCard)).toBeVisible();
+    await expect(catalog).toHaveAttribute("aria-busy", "false");
+    expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
+      q: "airpods",
+      brand: "Apple",
+      sort: "name",
+      maxPrice: "199",
+    });
+    await expect(sort).toHaveValue("name");
+    await expect(max).toHaveValue("199");
+    await expect(cards).toHaveCount(1);
+  });
+}
+
 test("a collection price draft survives changing brand at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 830 });
   await page.goto("/collections/headphones?minPrice=100");

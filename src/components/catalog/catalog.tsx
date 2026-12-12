@@ -48,10 +48,12 @@ function SearchForm({
   initialValue,
   onSearch,
   ready,
+  pending,
 }: {
   initialValue: string;
   onSearch: (query: string) => void;
   ready: boolean;
+  pending: boolean;
 }) {
   // Sync the draft on URL changes without remounting a focused form control.
   const [draft, setDraft] = useState({ query: initialValue, value: initialValue });
@@ -69,9 +71,10 @@ function SearchForm({
         placeholder="Find your next everyday favorite"
         value={draft.value}
         disabled={!ready}
+        readOnly={pending}
         onChange={(event) => setDraft({ query: initialValue, value: event.currentTarget.value })}
       />
-      <button type="submit" disabled={!ready}>
+      <button type="submit" disabled={!ready} aria-disabled={pending || undefined}>
         Search
       </button>
     </form>
@@ -97,6 +100,9 @@ function CatalogListing({
   const pathname = url?.pathname || "";
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Each filter commit starts from the applied URL. Gate new commits until it settles,
+  // using aria-disabled during the transition so focused controls do not lose focus.
+  const canCommit = ready && !pending;
   const [priceReset, setPriceReset] = useState(0);
   const scope = useRef<HTMLDivElement>(null);
   const allProducts = useRef<HTMLButtonElement>(null);
@@ -234,7 +240,7 @@ function CatalogListing({
   };
 
   const update = (changes: Record<string, string>) => {
-    if (!ready) return;
+    if (!canCommit) return;
     const params = new URLSearchParams(queryKey);
     for (const [key, value] of Object.entries(changes)) {
       if (value) params.set(key, value);
@@ -247,7 +253,7 @@ function CatalogListing({
     );
   };
   const clear = (event: MouseEvent<HTMLButtonElement>) => {
-    if (!ready) return;
+    if (!canCommit) return;
     setPriceReset((version) => version + 1);
     // Clear filters disappears on success. Move focus before it is removed.
     if (document.activeElement === event.currentTarget) allProducts.current?.focus();
@@ -270,7 +276,12 @@ function CatalogListing({
           JavaScript.
         </p>
       </noscript>
-      <SearchForm initialValue={query} ready={ready} onSearch={(value) => update({ q: value })} />
+      <SearchForm
+        initialValue={query}
+        ready={ready}
+        pending={pending}
+        onSearch={(value) => update({ q: value })}
+      />
       <div className="category-chips" aria-label="Product categories">
         {[{ slug: "all", label: "All products" }, ...categoryDefinitions].map((item) => (
           <button
@@ -278,6 +289,7 @@ function CatalogListing({
             key={item.slug}
             ref={item.slug === "all" ? allProducts : undefined}
             disabled={!ready}
+            aria-disabled={pending || undefined}
             aria-pressed={category === item.slug}
             onClick={() => update({ category: item.slug })}
           >
@@ -297,6 +309,7 @@ function CatalogListing({
             <select
               aria-label="Filter by brand"
               disabled={!ready}
+              aria-disabled={pending || undefined}
               value={brand}
               onChange={(event) =>
                 update({
@@ -320,6 +333,7 @@ function CatalogListing({
             <select
               aria-label="Sort products"
               disabled={!ready}
+              aria-disabled={pending || undefined}
               value={sort}
               onChange={(event) => update({ sort: event.currentTarget.value })}
             >
@@ -337,10 +351,16 @@ function CatalogListing({
         resetKey={JSON.stringify([pathname, minPrice, maxPrice, priceReset])}
         urlError={priceError}
         ready={ready}
+        pending={pending}
         onApply={update}
       />
       {active && result.length > 0 && (
-        <button className="clear-filters" disabled={!ready} onClick={clear}>
+        <button
+          className="clear-filters"
+          disabled={!ready}
+          aria-disabled={pending || undefined}
+          onClick={clear}
+        >
           <X size={14} aria-hidden="true" />
           Clear filters
         </button>
@@ -355,7 +375,12 @@ function CatalogListing({
         <div className="empty-state">
           <h2>Nothing here. Yet.</h2>
           <p>Try another search or let the whole collection back in.</p>
-          <button className="pill-link" disabled={!ready} onClick={clear}>
+          <button
+            className="pill-link"
+            disabled={!ready}
+            aria-disabled={pending || undefined}
+            onClick={clear}
+          >
             Clear filters
           </button>
         </div>
