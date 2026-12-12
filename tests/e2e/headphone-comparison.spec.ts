@@ -1,19 +1,58 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 const pair = "/compare?first=apple-airpods-max&second=bose-quietcomfort-25";
 
+async function openReadyShop(page: Page) {
+  await page.goto("/shop");
+  await expect(page.getByRole("main")).toHaveAttribute("data-motion-ready", "true");
+  await expect(page.locator("html")).toHaveAttribute("data-intro-state", "complete");
+}
+
 test.use({ reducedMotion: "reduce" });
 
+test.describe("with normal motion", () => {
+  test.use({ reducedMotion: "no-preference" });
+
+  test("keyboard arrival completes the comparison transition and focuses main", async ({
+    page,
+  }) => {
+    await openReadyShop(page);
+    const routeStates = await page.evaluateHandle(() => {
+      const states: (string | null)[] = [];
+      const observer = new MutationObserver((records) => {
+        for (const record of records) states.push(record.oldValue);
+      });
+      observer.observe(document.documentElement, {
+        attributeFilter: ["data-route-state"],
+        attributeOldValue: true,
+      });
+      return states;
+    });
+
+    await page.getByRole("link", { name: "Compare headphones", exact: true }).press("Enter");
+    await expect(page).toHaveURL(/\/compare$/);
+    await expect(page.locator("html")).toHaveAttribute("data-route-state", "idle");
+    await expect(page.locator("#route-veil")).toBeHidden();
+    // A fallback resets waiting straight to idle, without the entering phase.
+    expect(await routeStates.jsonValue()).toEqual(["idle", "exiting", "waiting", "entering"]);
+    await expect(page.getByRole("main")).toBeFocused();
+  });
+});
+
 test("guests can select two headphones and submit with the keyboard", async ({ page }) => {
-  await page.goto("/shop");
+  await openReadyShop(page);
   await page.getByRole("link", { name: "Compare headphones", exact: true }).press("Enter");
   await expect(page).toHaveURL(/\/compare$/);
   await expect(page.getByRole("heading", { name: "Compare headphones", level: 1 })).toBeVisible();
+  await expect(page.getByRole("main")).toBeFocused();
   await expect(page.getByRole("table")).toHaveCount(0);
   const first = page.getByRole("combobox", { name: "First headphone", exact: true });
   const second = page.getByRole("combobox", { name: "Second headphone", exact: true });
-  await first.focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Back to the collection" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(first).toBeFocused();
   await first.press("ArrowDown");
   await expect(first).toHaveValue("apple-airpods-max");
   await page.keyboard.press("Tab");

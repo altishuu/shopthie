@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import { headphoneSpecificationFields, unlistedSpecification } from "@/lib/catalog";
 import { formatMoney } from "@/lib/money";
 import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
@@ -31,7 +32,10 @@ export default function ComparePage({ searchParams }: { searchParams: Promise<Se
       </header>
       {/* Only the fixture build needs a streaming boundary for request-time selections. */}
       {mode === "invalid" ? (
-        <CatalogUnavailable />
+        <>
+          <RouteMotionReady />
+          <CatalogUnavailable />
+        </>
       ) : mode === "fixture" ? (
         <Suspense
           fallback={
@@ -56,10 +60,15 @@ export default function ComparePage({ searchParams }: { searchParams: Promise<Se
 
 async function Comparison({ searchParams }: { searchParams: Promise<Selection> }) {
   const [catalog, selection] = await Promise.all([readStorefrontCatalog(), searchParams]);
-  return catalog ? (
-    <ComparisonContent catalog={catalog} selection={selection} />
-  ) : (
-    <CatalogUnavailable />
+  return (
+    <>
+      <RouteMotionReady />
+      {catalog ? (
+        <ComparisonContent catalog={catalog} selection={selection} />
+      ) : (
+        <CatalogUnavailable />
+      )}
+    </>
   );
 }
 
