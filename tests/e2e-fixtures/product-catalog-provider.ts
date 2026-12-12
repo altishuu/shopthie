@@ -42,6 +42,7 @@ if (wishlistFixture) {
   await db.exec("update shopthie_private.app_modules set enabled=true where id='account_wishlist'");
 }
 await db.exec(await readFile(new URL("20261109176000_product_drafts.sql", directory), "utf8"));
+await db.exec(await readFile(new URL("20261109177000_product_images.sql", directory), "utf8"));
 await db.exec(
   "create temporary table catalog_seed as select * from shopthie_private.catalog_products",
 );
@@ -99,6 +100,9 @@ const visibility = ["p_id", "p_revision", "p_hidden"];
 const specifications = ["p_id", "p_revision", "p_omitted"];
 const cursor = ["p_before_product", "p_before_revision"];
 const rpc = new Map([
+  ["shopthie_fixture_gallery", "select public.shopthie_fixture_gallery($1,$2) result"],
+  ["shopthie_fixture_gallery_change", "select public.shopthie_fixture_gallery_change($1,$2,$3,$4,$5,$6,$7) result"],
+  ["shopthie_fixture_photo", "select public.shopthie_fixture_photo($1,$2) result"],
   ["shopthie_actor_context", "select * from public.shopthie_actor_context()"],
   ["shopthie_staff_entry", "select * from public.shopthie_staff_entry()"],
   ["shopthie_wishlist_read", "select public.shopthie_wishlist_read() result"],
@@ -144,6 +148,7 @@ createServer(async (req, res) => {
       db.transaction(async (tx) => {
         await tx.exec(`
         truncate shopthie_private.catalog_audit, shopthie_private.catalog_hidden_products, shopthie_private.catalog_spec_omissions;
+        truncate shopthie_private.catalog_product_images;
         truncate shopthie_private.catalog_product_entries;
         delete from shopthie_private.catalog_products p where not exists (select 1 from pg_temp.catalog_seed s where s.id = p.id);
         ${wishlistFixture ? "truncate shopthie_private.account_wishlists;" : ""}
