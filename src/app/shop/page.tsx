@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Catalog } from "@/components/catalog/catalog";
 
 export const metadata: Metadata = {
@@ -21,6 +22,9 @@ export default function ShopPage() {
           </p>
           <span className="demo-label">Demo catalog · Prices &amp; stock simulated</span>
         </div>
+        <Link className="text-link" href="/compare" prefetch={false}>
+          Compare headphones
+        </Link>
       </header>
       <Catalog />
     </main>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductOptions } from "@/components/product/product-options";
@@ -54,6 +55,15 @@ export function ProductDetails({ slug }: { slug: string }) {
               ))}
             </ul>
           </details>
+          {product.category === "headphones" && (
+            <Link
+              className="text-link"
+              href={{ pathname: "/compare", query: { first: product.slug } }}
+              prefetch={false}
+            >
+              Compare headphones
+            </Link>
+          )}
         </div>
       </div>
       <ProductStory product={product} />

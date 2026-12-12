@@ -494,6 +494,76 @@ test("keyboard saves preserve the other catalog form draft in the same document"
   await expect(chip).toHaveValue("omit");
 });
 
+test("guest comparison reflects saved display fields, hidden products and snapshot outages", async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+  await page
+    .context()
+    .addCookies([
+      { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+    ]);
+  const guest = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const store = await guest.newPage();
+    await store.goto("/shop");
+    await store.getByRole("link", { name: "Compare headphones", exact: true }).click();
+    await store.getByLabel("First headphone").selectOption("apple-airpods-max");
+    await store.getByLabel("Second headphone").selectOption("bose-quietcomfort-25");
+    await store.getByRole("button", { name: "Compare", exact: true }).click();
+    const table = store.getByRole("table", { name: "Headphone comparison" });
+    await expect(table.getByRole("cell", { name: "$449.00", exact: true })).toBeVisible();
+    await expect(table.getByRole("cell", { name: "Apple H1 in each ear cup" })).toBeVisible();
+
+    await page.goto("/admin/products");
+    await page.getByLabel("Name", { exact: true }).fill("Fixture comparison edit");
+    await enterPrice(page, "345.67");
+    await page.getByRole("button", { name: "Save product", exact: true }).click();
+    await expect(page.getByText("Product saved.", { exact: true })).toBeVisible();
+    await page.getByLabel("Chip", { exact: true }).selectOption("omit");
+    await page.getByRole("button", { name: "Save specifications" }).click();
+    await expect(page.getByText("Specifications saved.", { exact: true })).toBeVisible();
+    await store.reload();
+    await expect(
+      table.getByRole("columnheader", { name: "Apple Fixture comparison edit" }),
+    ).toBeVisible();
+    await expect(table.getByRole("cell", { name: "$345.67", exact: true })).toBeVisible();
+    await expect(table.getByRole("row", { name: /^Chip/ }).getByRole("cell").first()).toHaveText(
+      "Not listed",
+    );
+
+    await page.getByRole("button", { name: "Hide product", exact: true }).click();
+    await expect(page.getByText("Product hidden.", { exact: true })).toBeVisible();
+    await store.reload();
+    await expect(store.getByText(/selections are unavailable/i)).toBeVisible();
+    await expect(store.getByText(/fewer than two headphones/i)).toBeVisible();
+    await expect(table).toHaveCount(0);
+    await expect(
+      store.getByRole("main").getByText(/Fixture comparison edit|AirPods Max|\$345\.67|\$449\.00/),
+    ).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Restore product", exact: true }).click();
+    await expect(page.getByText("Product restored.", { exact: true })).toBeVisible();
+    await store.reload();
+    await expect(table.getByRole("cell", { name: "$345.67", exact: true })).toBeVisible();
+
+    expect((await request.post("http://127.0.0.1:3132/test/public/off")).ok()).toBe(true);
+    try {
+      await store.reload();
+      await expect(store.getByText(/product catalog is temporarily unavailable/i)).toBeVisible();
+      await expect(table).toHaveCount(0);
+      await expect(store.getByLabel("First headphone")).toHaveCount(0);
+    } finally {
+      expect((await request.post("http://127.0.0.1:3132/test/public/on")).ok()).toBe(true);
+    }
+  } finally {
+    await guest.close();
+  }
+});
+
 test("Admin and Customer cannot open the editor, and guests are sent to login", async ({
   page,
   baseURL,
