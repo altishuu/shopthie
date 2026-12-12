@@ -12,6 +12,7 @@ const original = "apple-airpods-max";
 const one = "10000000-0000-4000-8000-000000000001";
 const two = "10000000-0000-4000-8000-000000000002";
 const three = "10000000-0000-4000-8000-000000000003";
+const four = "10000000-0000-4000-8000-000000000004";
 const enable = "update shopthie_private.app_modules set enabled=true where id='product_catalog'";
 before(async () => {
   db = await fixture();
@@ -22,6 +23,7 @@ before(async () => {
     "20261109172000_headphone_specifications", "20261109176000_product_drafts"])
     await db.exec(await readFile(new URL(`${file}.sql`, directory), "utf8"));
   await db.exec(await readFile(new URL("../../supabase/migrations/20261109177000_product_images.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../../supabase/migrations/20261212180000_product_images_reorder.sql", import.meta.url), "utf8"));
   content = (await sharp({ create: { width: 32, height: 24, channels: 3, background: "red" } }).webp().toBuffer()).toString("base64");
 });
 after(() => db?.close());
@@ -85,6 +87,15 @@ test("reorder preserves bytes, replace retires the old key, delete leaves no ass
   assert.equal(await value("select count(*)::int value from shopthie_private.catalog_product_images"), 0);
 }));
 
+test("reorders a full gallery in both directions without colliding positions", () => isolated(async () => {
+  const edit = (rev: number, op: string, key: string | null, next?: string) => mutate(rev, op, key, next, original, false);
+  await asOwner();
+  for (const [revision, key] of [one, two, three, four].entries()) assert.equal(await edit(revision, "add", null, key), "saved");
+  assert.equal(await edit(4, "down", one), "saved");
+  assert.deepEqual((await gallery(original, false) as { images: { key: string }[] }).images.map(({ key }) => key), [two, one, three, four]);
+  assert.equal(await edit(5, "up", four), "saved");
+  assert.deepEqual((await gallery(original, false) as { images: { key: string }[] }).images.map(({ key }) => key), [two, one, four, three]);
+}));
 test("gallery RPCs require current Owner MFA, deny direct table access, and cap rows at four", () => isolated(async () => {
   for (const [sub, aal] of [[target, "aal2"], [owner, "aal1"]]) {
     await asActor(db, "authenticated", { sub, aal });
