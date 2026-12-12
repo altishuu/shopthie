@@ -496,6 +496,55 @@ test("keyboard saves preserve the other catalog form draft in the same document"
   await expect(chip).toHaveValue("omit");
 });
 
+for (const publication of ["battery omitted", "product hidden"] as const) {
+  test(`headphone buying guide does not disclose Bose battery when ${publication}`, async ({
+    page,
+    browser,
+    baseURL,
+    request,
+  }) => {
+    const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+    await page
+      .context()
+      .addCookies([
+        { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+      ]);
+    await page.goto("/admin/products");
+    await page.getByLabel("Product", { exact: true }).selectOption("bose-quietcomfort-25");
+
+    const guest = await browser.newContext({ baseURL, javaScriptEnabled: false });
+    try {
+      const store = await guest.newPage();
+      const boseRoute = "/products/bose-quietcomfort-25";
+      if (publication === "battery omitted") {
+        await page.getByLabel("Battery", { exact: true }).selectOption("omit");
+        await page.getByRole("button", { name: "Save specifications" }).click();
+        await expect(page.getByText("Specifications saved.", { exact: true })).toBeVisible();
+        await store.goto(boseRoute);
+        const details = store.locator("#product-details");
+        await details.locator("summary").click();
+        await expect(
+          details.locator("dl > div").filter({ hasText: "Battery" }).locator("dd"),
+        ).toHaveText("Not listed");
+      } else {
+        await page.getByRole("button", { name: "Hide product", exact: true }).click();
+        await expect(page.getByText("Product hidden.", { exact: true })).toBeVisible();
+        await store.goto("/products/apple-airpods-max");
+        const related = store.getByRole("region", { name: "Good company." });
+        await expect(related).toBeVisible();
+        await expect(related.locator(`a[href="${boseRoute}"]`)).toHaveCount(0);
+      }
+
+      const guide = store.getByRole("region", { name: "A considered way to compare headphones." });
+      await expect(guide).toBeVisible();
+      await expect(guide.getByRole("listitem").filter({ hasText: /battery/i })).toBeVisible();
+      await expect(guide).not.toContainText(/\bAAA\b|QuietComfort|\bBose\b/i);
+    } finally {
+      await guest.close();
+    }
+  });
+}
+
 test("guest comparison reflects saved display fields, hidden products and snapshot outages", async ({
   page,
   browser,

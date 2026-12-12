@@ -28,7 +28,7 @@ const buyingGuides: Partial<Record<Product["category"], BuyingGuide>> = {
     intro: "Use the details listed for each model to choose what belongs in your listening edit.",
     tips: [
       "Compare noise-control entries model by model; the collection lists the wording provided by each source.",
-      "Check the battery entry before choosing: this edit records one AAA battery for one model and leaves unavailable details unlisted.",
+      "Check any listed battery details against how you plan to listen. If the entry is unlisted, confirm power requirements with the manufacturer before choosing.",
       "Use the photographed finish as a visual reference, not as a promise that every configuration is pictured.",
     ],
   },
