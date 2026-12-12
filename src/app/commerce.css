@@ -659,6 +659,31 @@ select:focus-visible {
 .related-products {
   padding-top: 110px;
 }
+.buying-guide {
+  padding-top: 90px;
+  max-width: 900px;
+}
+.buying-guide ul {
+  display: grid;
+  gap: 12px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.buying-guide li {
+  border-top: 1px solid var(--line);
+  padding: 16px 0 4px 24px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+  position: relative;
+}
+.buying-guide li::before {
+  content: "—";
+  position: absolute;
+  left: 0;
+  color: var(--ink);
+}
 
 .shop-dialog {
   margin: auto;

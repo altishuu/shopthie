@@ -6,7 +6,12 @@ import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductOptions } from "@/components/product/product-options";
 import { ProductStory } from "@/components/product/product-story";
 import { ProductCard } from "@/components/catalog/product-card";
-import { productSpecificationRows, unlistedSpecification } from "@/lib/catalog";
+import {
+  getBuyingGuide,
+  getRelatedProducts,
+  productSpecificationRows,
+  unlistedSpecification,
+} from "@/lib/catalog";
 import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
 import { useCommerce } from "@/providers/commerce-provider";
 
@@ -17,10 +22,14 @@ export function ProductDetails({ slug }: { slug: string }) {
   const related = products.filter(
     (item) => item.id !== product.id && item.category === product.category,
   );
+  const curatedRelated = getRelatedProducts(product.slug, products).filter(
+    (item) => item.id !== product.id,
+  );
   const suggestions = [
-    ...related,
+    ...(curatedRelated.length > 0 ? curatedRelated : related),
     ...products.filter((item) => item.id !== product.id && item.category !== product.category),
   ].slice(0, 3);
+  const buyingGuide = getBuyingGuide(product.category);
 
   return (
     <>
@@ -67,6 +76,22 @@ export function ProductDetails({ slug }: { slug: string }) {
         </div>
       </div>
       <ProductStory product={product} />
+      {buyingGuide && (
+        <section className="buying-guide" aria-labelledby="buying-guide-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Buying guide</p>
+              <h2 id="buying-guide-title">{buyingGuide.title}</h2>
+            </div>
+            <p>{buyingGuide.intro}</p>
+          </div>
+          <ul>
+            {buyingGuide.tips.map((tip) => (
+              <li key={tip}>{tip}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="related-products" aria-labelledby="related-title">
         <div className="section-heading">
           <div>

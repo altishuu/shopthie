@@ -9,6 +9,31 @@ export const headphoneSpecificationFields = [
 
 export const unlistedSpecification = "Not listed";
 
+export type BuyingGuide = {
+  title: string;
+  intro: string;
+  tips: string[];
+};
+
+const curatedRelatedSlugs: Partial<Record<Product["category"], Record<string, string[]>>> = {
+  headphones: {
+    "apple-airpods-max": ["bose-quietcomfort-25"],
+    "bose-quietcomfort-25": ["apple-airpods-max"],
+  },
+};
+
+const buyingGuides: Partial<Record<Product["category"], BuyingGuide>> = {
+  headphones: {
+    title: "A considered way to compare headphones.",
+    intro: "Use the details listed for each model to choose what belongs in your listening edit.",
+    tips: [
+      "Compare noise-control entries model by model; the collection lists the wording provided by each source.",
+      "Check the battery entry before choosing: this edit records one AAA battery for one model and leaves unavailable details unlisted.",
+      "Use the photographed finish as a visual reference, not as a promise that every configuration is pictured.",
+    ],
+  },
+};
+
 export function productSpecificationRows(
   product: Product,
 ): { label: string; value: string | null }[] {
@@ -82,4 +107,21 @@ export function getCollection(category: string): (typeof categoryDefinitions)[nu
 
 export function getProduct(slug: string): Product | undefined {
   return products.find((product) => product.slug === slug);
+}
+
+/** Resolve editorial links against the supplied visible catalog snapshot. */
+export function getRelatedProducts(
+  currentSlug: string,
+  visibleProducts: readonly Product[],
+): Product[] {
+  const relatedSlugs = Object.values(curatedRelatedSlugs).flatMap(
+    (category) => category[currentSlug] ?? [],
+  );
+  return relatedSlugs
+    .map((slug) => visibleProducts.find((product) => product.slug === slug))
+    .filter((product): product is Product => product !== undefined);
+}
+
+export function getBuyingGuide(category: Product["category"]): BuyingGuide | undefined {
+  return buyingGuides[category];
 }
