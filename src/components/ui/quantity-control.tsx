@@ -17,13 +17,22 @@ export function QuantityControl({
   label?: string;
   disabled?: boolean;
 }) {
+  const step = (delta: -1 | 1) => {
+    const next = value + delta;
+    if (disabled || next < 1 || next > max) return;
+    if (onStep) onStep(delta);
+    else onChange(next);
+  };
+
   return (
     <div className="quantity-control">
       <button
         type="button"
         aria-label={`Decrease ${label.toLowerCase()}`}
-        disabled={disabled || value <= 1}
-        onClick={() => (onStep ? onStep(-1) : onChange(value - 1))}
+        disabled={disabled}
+        // Stay focusable when a step reaches its bound; step() blocks activation.
+        aria-disabled={value <= 1 || undefined}
+        onClick={() => step(-1)}
       >
         <Minus size={15} aria-hidden="true" />
       </button>
@@ -43,8 +52,9 @@ export function QuantityControl({
       <button
         type="button"
         aria-label={`Increase ${label.toLowerCase()}`}
-        disabled={disabled || value >= max}
-        onClick={() => (onStep ? onStep(1) : onChange(value + 1))}
+        disabled={disabled}
+        aria-disabled={value >= max || undefined}
+        onClick={() => step(1)}
       >
         <Plus size={15} aria-hidden="true" />
       </button>

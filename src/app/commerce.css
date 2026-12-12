@@ -530,6 +530,12 @@ select:focus-visible {
   align-items: center;
   justify-content: center;
 }
+.quantity-control button[aria-disabled="true"]:not(:disabled) {
+  cursor: not-allowed;
+}
+.quantity-control button[aria-disabled="true"]:not(:disabled) svg {
+  opacity: 0.45;
+}
 .quantity-control input {
   width: 44px;
   min-height: 44px;

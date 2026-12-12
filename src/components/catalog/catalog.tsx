@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
   useTransition,
   type FormEvent,
+  type MouseEvent,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal, X } from "lucide-react";
@@ -45,10 +46,12 @@ function SearchForm({
   onSearch: (query: string) => void;
   ready: boolean;
 }) {
-  const [value, setValue] = useState(initialValue);
+  // Sync the draft on URL changes without remounting a focused form control.
+  const [draft, setDraft] = useState({ query: initialValue, value: initialValue });
+  if (draft.query !== initialValue) setDraft({ query: initialValue, value: initialValue });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onSearch(value.trim());
+    onSearch(draft.value.trim());
   };
   return (
     <form role="search" aria-label="Product search" className="catalog-search" onSubmit={submit}>
@@ -57,9 +60,9 @@ function SearchForm({
         type="search"
         aria-label="Search products"
         placeholder="Find your next everyday favorite"
-        value={value}
+        value={draft.value}
         disabled={!ready}
-        onChange={(event) => setValue(event.currentTarget.value)}
+        onChange={(event) => setDraft({ query: initialValue, value: event.currentTarget.value })}
       />
       <button type="submit" disabled={!ready}>
         Search
@@ -88,6 +91,7 @@ function CatalogListing({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const scope = useRef<HTMLDivElement>(null);
+  const allProducts = useRef<HTMLButtonElement>(null);
   const layout = useRef<ReturnType<typeof Flip.from> | null>(null);
   const snapshot = useRef<{
     state: ReturnType<typeof Flip.getState> | null;
@@ -213,8 +217,10 @@ function CatalogListing({
       router.push(`${pathname}${params.size ? `?${params}` : ""}`, { scroll: false }),
     );
   };
-  const clear = () => {
+  const clear = (event: MouseEvent<HTMLButtonElement>) => {
     if (!ready) return;
+    // Clear filters disappears on success. Move focus before it is removed.
+    if (document.activeElement === event.currentTarget) allProducts.current?.focus();
     captureLayout(pathname === "/shop" ? "" : "category=all");
     startTransition(() =>
       router.push(pathname === "/shop" ? "/shop" : `${pathname}?category=all`, { scroll: false }),
@@ -234,17 +240,13 @@ function CatalogListing({
           JavaScript.
         </p>
       </noscript>
-      <SearchForm
-        key={query}
-        initialValue={query}
-        ready={ready}
-        onSearch={(value) => update({ q: value })}
-      />
+      <SearchForm initialValue={query} ready={ready} onSearch={(value) => update({ q: value })} />
       <div className="category-chips" aria-label="Product categories">
         {[{ slug: "all", label: "All products" }, ...categoryDefinitions].map((item) => (
           <button
             type="button"
             key={item.slug}
+            ref={item.slug === "all" ? allProducts : undefined}
             disabled={!ready}
             aria-pressed={category === item.slug}
             onClick={() => update({ category: item.slug })}
