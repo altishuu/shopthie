@@ -438,6 +438,62 @@ test("Owner can unlist and relist a verified specification without altering the 
   }
 });
 
+test("keyboard saves preserve the other catalog form draft in the same document", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+  await page
+    .context()
+    .addCookies([
+      { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+    ]);
+  await page.goto("/admin/products");
+  await page.bringToFront();
+  const name = page.getByLabel("Name", { exact: true });
+  const description = page.getByLabel("Description", { exact: true });
+  const price = page.getByLabel("Display price (USD)");
+  const chip = page.getByLabel("Chip", { exact: true });
+  const saveSpecs = page.getByRole("button", { name: "Save specifications" });
+  const saveProduct = page.getByRole("button", { name: "Save product" });
+  const choice = page.getByLabel("Product", { exact: true });
+  const selectedProduct = choice.locator("option:checked");
+  const documentHandle = await page.evaluateHandle(() => document);
+  const draftName = "AirPods Max display draft";
+  const draftDescription = "Local display draft description.";
+
+  await expect(name).toBeEditable();
+  await name.fill(draftName);
+  await description.fill(draftDescription);
+  await price.fill("450.25");
+  await chip.selectOption("omit");
+  await saveSpecs.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Specifications saved.", { exact: true })).toBeVisible();
+  await expect(name).toHaveValue(draftName);
+  await expect(description).toHaveValue(draftDescription);
+  await expect(price).toHaveValue("450.25");
+  await expect(saveSpecs).toBeFocused();
+  await expect(selectedProduct).toHaveText("AirPods Max (apple-airpods-max)");
+
+  await chip.selectOption("list");
+  await name.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Product saved.", { exact: true })).toBeVisible();
+  await expect(selectedProduct).toHaveText(`${draftName} (apple-airpods-max)`);
+  await expect(chip).toHaveValue("list");
+  await expect(saveProduct).toBeFocused();
+  expect(await documentHandle.evaluate((initial) => initial === document)).toBe(true);
+  await documentHandle.dispose();
+
+  await page.reload();
+  await expect(name).toHaveValue(draftName);
+  await expect(description).toHaveValue(draftDescription);
+  await expect(price).toHaveValue("450.25");
+  await expect(chip).toHaveValue("omit");
+});
+
 test("Admin and Customer cannot open the editor, and guests are sent to login", async ({
   page,
   baseURL,

@@ -58,12 +58,29 @@ export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
   const [pending, startTransition] = useTransition();
   const product = products.find((item) => item.id === id)!;
   const specificationFields = editableSpecificationFields(id);
+  // Reset controls only when their form's saved values change, not on every shared revision bump.
+  const displayKey = JSON.stringify([
+    id,
+    reloadCount,
+    product.name,
+    product.description,
+    product.priceMinor,
+  ]);
+  const specificationsKey = JSON.stringify([id, reloadCount, product.omittedSpecs]);
   const result = feedback?.result;
   const blocked = result === "stale" || result === "denied" || result === "unavailable";
   function submit(event: FormEvent<HTMLFormElement>, operation: Operation) {
     event.preventDefault();
     if (!ready || pending || blocked) return;
     const form = new FormData(event.currentTarget);
+    const { submitter } = event.nativeEvent as SubmitEvent;
+    // Enter from a text input can submit implicitly; focus the stable button before fields reset.
+    if (
+      submitter instanceof HTMLButtonElement &&
+      event.currentTarget.contains(document.activeElement)
+    ) {
+      submitter.focus();
+    }
     setFeedback(undefined);
     startTransition(async () => {
       try {
@@ -102,13 +119,12 @@ export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
       <form
         method="post"
         className="identity-form"
-        key={`${id}:${product.revision}:${reloadCount}`}
         onSubmit={(event) => submit(event, "display")}
         aria-busy={pending}
       >
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="revision" value={product.revision} />
-        <div className="identity-field catalog-editor-field">
+        <div key={`name:${displayKey}`} className="identity-field catalog-editor-field">
           <label htmlFor="catalog-name">Name</label>
           <input
             id="catalog-name"
@@ -119,7 +135,7 @@ export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
             readOnly={!ready || pending}
           />
         </div>
-        <div className="identity-field catalog-editor-field">
+        <div key={`description:${displayKey}`} className="identity-field catalog-editor-field">
           <label htmlFor="catalog-description">Description</label>
           <textarea
             id="catalog-description"
@@ -131,7 +147,7 @@ export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
             readOnly={!ready || pending}
           />
         </div>
-        <div className="identity-field catalog-editor-field">
+        <div key={`price:${displayKey}`} className="identity-field catalog-editor-field">
           <label htmlFor="catalog-price">Display price (USD)</label>
           <input
             id="catalog-price"
@@ -145,7 +161,12 @@ export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
         <p className="identity-description">
           Use amounts such as 49.99. Price and stock are simulated.
         </p>
-        <button className="identity-button" type="submit" disabled={!ready || pending || blocked}>
+        <button
+          className="identity-button"
+          type="submit"
+          disabled={!ready}
+          aria-disabled={pending || blocked}
+        >
           {pending ? "Working…" : "Save product"}
         </button>
         {(result === "stale" || result === "unavailable") && (
@@ -158,7 +179,6 @@ export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
         <form
           method="post"
           className="identity-form"
-          key={`specifications:${id}:${product.revision}:${reloadCount}`}
           onSubmit={(event) => submit(event, "specifications")}
           aria-busy={pending}
           aria-label="Headphone specifications"
@@ -170,7 +190,10 @@ export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
             verified values are not editable and display as “Not listed”.
           </p>
           {specificationFields.map(({ key, label, value }) => (
-            <div key={key} className="identity-field catalog-editor-field">
+            <div
+              key={`${key}:${specificationsKey}`}
+              className="identity-field catalog-editor-field"
+            >
               <label htmlFor={`catalog-spec-${key}`}>{label}</label>
               <select
                 id={`catalog-spec-${key}`}
@@ -183,7 +206,12 @@ export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
               </select>
             </div>
           ))}
-          <button className="identity-button" type="submit" disabled={!ready || pending || blocked}>
+          <button
+            className="identity-button"
+            type="submit"
+            disabled={!ready}
+            aria-disabled={pending || blocked}
+          >
             {pending ? "Working…" : "Save specifications"}
           </button>
         </form>
@@ -205,7 +233,8 @@ export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
           className="identity-button"
           type="submit"
           aria-describedby="catalog-visibility"
-          disabled={!ready || pending || blocked}
+          disabled={!ready}
+          aria-disabled={pending || blocked}
         >
           {product.hidden ? "Restore product" : "Hide product"}
         </button>
