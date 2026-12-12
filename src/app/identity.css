@@ -3,6 +3,81 @@
   padding-block: clamp(145px, 16vw, 205px) 90px;
   min-height: 75svh;
 }
+.identity-page:focus {
+  outline: none;
+}
+.workspace-navigation {
+  display: none;
+}
+.workspace-heading {
+  margin: 0 0 26px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.account-workspace,
+.admin-workspace {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 720px);
+  gap: clamp(28px, 6vw, 84px);
+  align-items: start;
+  justify-content: center;
+}
+.account-workspace .identity-layout,
+.admin-workspace .identity-layout {
+  display: block;
+  max-width: none;
+  margin: 0;
+}
+.account-workspace .identity-panel,
+.admin-workspace .identity-panel {
+  min-width: 0;
+}
+.workspace-navigation {
+  position: sticky;
+  top: 32px;
+  display: block;
+  min-width: 0;
+  padding-block: 24px;
+}
+.workspace-navigation-title {
+  margin: 0 0 18px;
+  font-family: var(--font-display), sans-serif;
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.workspace-navigation ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.workspace-navigation a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.workspace-navigation a:hover,
+.workspace-navigation a[aria-current="page"] {
+  background: var(--surface);
+  color: var(--ink);
+}
+.workspace-navigation a[aria-current="page"] {
+  font-weight: 650;
+  box-shadow: inset 3px 0 var(--accent);
+}
+.workspace-back-link {
+  margin-top: 28px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .identity-layout {
   display: grid;
   grid-template-columns: 1fr minmax(0, 440px);
@@ -151,6 +226,43 @@
   }
   .identity-page {
     padding-block: 124px 60px;
+  }
+  .account-workspace,
+  .admin-workspace {
+    display: block;
+  }
+  .workspace-navigation {
+    position: static;
+    padding: 0;
+    margin-bottom: 22px;
+  }
+  .workspace-navigation-title {
+    margin-bottom: 10px;
+    font-size: 22px;
+  }
+  .workspace-navigation ul {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 4px 2px 8px;
+    scrollbar-width: thin;
+  }
+  .workspace-navigation li {
+    flex: 0 0 auto;
+  }
+  .workspace-navigation a {
+    white-space: nowrap;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .workspace-navigation a[aria-current="page"] {
+    border-color: var(--ink);
+  }
+  .workspace-back-link {
+    display: inline-flex;
+    margin-top: 8px;
+    min-height: 44px;
+    align-items: center;
   }
   .identity-layout {
     grid-template-columns: minmax(0, 1fr);
