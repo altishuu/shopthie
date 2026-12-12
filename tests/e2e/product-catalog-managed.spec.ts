@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { products } from "../../src/data/products";
 
 // The dedicated config starts an isolated loopback provider; normal browser runs never use it.
@@ -656,6 +657,7 @@ test("Admin and Customer cannot open the editor, and guests are sent to login", 
 }) => {
   await page.goto("/admin/products");
   await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole("region", { name: "Catalog overview" })).toHaveCount(0);
   for (const role of ["admin", "customer"]) {
     const response = await request.get(`http://127.0.0.1:3132/test/session/${role}`);
     await page
@@ -668,12 +670,117 @@ test("Admin and Customer cannot open the editor, and guests are sent to login", 
     const alert = products.getByRole("alert");
     await expect(alert).toBeVisible();
     await expect(alert).toHaveText("Catalog editing is not available to this account.");
+    await expect(page.getByRole("region", { name: "Catalog overview" })).toHaveCount(0);
     await expect(products.getByRole("button", { name: "Save product" })).toHaveCount(0);
     await expect(products.getByRole("button", { name: "Save specifications" })).toHaveCount(0);
     await expect(
       products.getByRole("button", { name: /hide product|restore product/i }),
     ).toHaveCount(0);
   }
+});
+
+test.describe("Owner catalog overview", () => {
+  test.use({ viewport: { width: 320, height: 720 } });
+
+  test("shows current storefront visibility and actionable verified omissions", async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+    await page
+      .context()
+      .addCookies([
+        { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+      ]);
+    await page.goto("/admin");
+    await page.getByRole("link", { name: "Products", exact: true }).click();
+    const overview = page.getByRole("region", { name: "Catalog overview", exact: true });
+    await expect(overview).toBeVisible();
+    const count = (label: RegExp) =>
+      overview.locator("dt").filter({ hasText: label }).locator("xpath=following-sibling::dd");
+    const visible = count(/^Visible products$/);
+    const hidden = count(/^Hidden products$/);
+    await expect(visible).toHaveText(String(products.length));
+    await expect(hidden).toHaveText("0");
+    await expect(overview.getByText("No hidden products.")).toBeVisible();
+    await expect(
+      overview.getByText("No verified specifications are unlisted on visible products."),
+    ).toBeVisible();
+
+    const editor = overview.getByRole("link", { name: "Go to product editor" });
+    await editor.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "Product editor" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    const choice = page.getByLabel("Product", { exact: true });
+    await expect(choice).toBeFocused();
+    await choice.selectOption("apple-airpods-max");
+    await page.getByLabel("Noise control", { exact: true }).selectOption("omit");
+    await page.getByRole("button", { name: "Save specifications" }).click();
+    await expect(page.getByText("Specifications saved.")).toBeVisible();
+    const omissions = overview.getByRole("list", { name: "Unlisted verified specifications" });
+    await expect(omissions.getByRole("listitem")).toHaveText([
+      "AirPods Max (apple-airpods-max): Noise control",
+    ]);
+
+    await page.getByRole("button", { name: "Hide product", exact: true }).click();
+    await expect(hidden).toHaveText("1");
+    await expect(visible).toHaveText(String(products.length - 1));
+    await expect(
+      overview.getByRole("list", { name: "Hidden products" }).getByRole("listitem"),
+    ).toHaveText(["AirPods Max (apple-airpods-max)"]);
+    await expect(omissions).toHaveCount(0);
+    expect(await overview.evaluate((region) => region.scrollWidth)).toBeLessThanOrEqual(
+      await overview.evaluate((region) => region.clientWidth),
+    );
+    expect(
+      (await new AxeBuilder({ page }).include("#catalog-overview").analyze()).violations,
+    ).toEqual([]);
+
+    await page.getByRole("button", { name: "Restore product", exact: true }).click();
+    await expect(hidden).toHaveText("0");
+    await expect(omissions.getByRole("listitem")).toHaveCount(1);
+    const response = await page.request.get("/admin/products", {
+      headers: { "User-Agent": "Slackbot" },
+    });
+    const html = await response.text();
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect(html.split("</head>")[0]).toContain('<meta name="robots" content="noindex, nofollow"');
+    expect(html).toContain('id="catalog-overview"');
+  });
+
+  test("requires completed Owner MFA and never substitutes counts for an unavailable read", async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const overview = page.getByRole("region", { name: "Catalog overview" });
+    const useSession = async (role: "owner-aal1" | "owner") => {
+      const session = await request.get(`http://127.0.0.1:3132/test/session/${role}`);
+      expect(session.ok()).toBe(true);
+      await page
+        .context()
+        .addCookies([
+          { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+        ]);
+    };
+    await useSession("owner-aal1");
+    await page.goto("/admin/products");
+    await expect(page).toHaveURL(/\/account\/security$/);
+    await expect(overview).toHaveCount(0);
+
+    await useSession("owner");
+    await page.goto("/admin/products");
+    await expect(overview).toBeVisible();
+    expect((await request.post("http://127.0.0.1:3132/test/editor/off")).ok()).toBe(true);
+    await page.reload();
+    await expect(
+      page.getByRole("region", { name: "Products", exact: true }).getByRole("alert"),
+    ).toHaveText("Catalog editing is temporarily unavailable.");
+    await expect(overview).toHaveCount(0);
+    await expect(page.getByText(/TEST: private provider detail/)).toHaveCount(0);
+  });
 });
 
 test.describe("Owner catalog change history", () => {

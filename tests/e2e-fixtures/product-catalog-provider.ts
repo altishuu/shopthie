@@ -32,30 +32,32 @@ await db.exec(
 );
 
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-const sessions = Object.entries({ owner, admin: target, customer }).map(([role, id]) => {
-  const aal = role === "customer" ? "aal1" : "aal2";
-  const exp = Math.floor(Date.now() / 1000) + 3600;
-  const claims = { sub: id, aal, exp, role: "authenticated" };
-  const unsigned = `${encode({ alg: "HS256", typ: "JWT" })}.${encode(claims)}`;
-  const token = `${unsigned}.${createHmac("sha256", "local test provider only").update(unsigned).digest("base64url")}`;
-  const user = {
-    id,
-    email: `${role}@example.invalid`,
-    email_confirmed_at: "2026-01-01T00:00:00Z",
-    factors:
-      role === "customer"
-        ? []
-        : [
-            {
-              id: role === "owner" ? factor : targetFactor,
-              status: "verified",
-              factor_type: "totp",
-            },
-          ],
-  };
-  const cookie = `base64-${encode({ access_token: token, refresh_token: "fixture-refresh", token_type: "bearer", expires_at: exp, user })}`;
-  return { role, claims, token, user, cookie };
-});
+const sessions = Object.entries({ owner, "owner-aal1": owner, admin: target, customer }).map(
+  ([role, id]) => {
+    const aal = role === "customer" || role === "owner-aal1" ? "aal1" : "aal2";
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const claims = { sub: id, aal, exp, role: "authenticated" };
+    const unsigned = `${encode({ alg: "HS256", typ: "JWT" })}.${encode(claims)}`;
+    const token = `${unsigned}.${createHmac("sha256", "local test provider only").update(unsigned).digest("base64url")}`;
+    const user = {
+      id,
+      email: `${role}@example.invalid`,
+      email_confirmed_at: "2026-01-01T00:00:00Z",
+      factors:
+        role === "customer"
+          ? []
+          : [
+              {
+                id: id === owner ? factor : targetFactor,
+                status: "verified",
+                factor_type: "totp",
+              },
+            ],
+    };
+    const cookie = `base64-${encode({ access_token: token, refresh_token: "fixture-refresh", token_type: "bearer", expires_at: exp, user })}`;
+    return { role, claims, token, user, cookie };
+  },
+);
 
 const identifier = ["p_id", "p_revision", "p_name", "p_description", "p_price_minor"];
 const visibility = ["p_id", "p_revision", "p_hidden"];
@@ -76,6 +78,7 @@ const rpc = new Map([
 ]);
 let queue: Promise<unknown> = Promise.resolve();
 let publicAvailable = true;
+let editorAvailable = true;
 createServer(async (req, res) => {
   const send = (status: number, body: unknown) => {
     res.writeHead(status, { "content-type": "application/json" });
@@ -98,6 +101,7 @@ createServer(async (req, res) => {
     try {
       await reset;
       publicAvailable = true;
+      editorAvailable = true;
       return send(200, true);
     } catch {
       return send(500, { message: "TEST: catalog reset failed" });
@@ -106,6 +110,10 @@ createServer(async (req, res) => {
   if (req.method === "POST" && ["/test/public/off", "/test/public/on"].includes(path)) {
     publicAvailable = path.endsWith("/on");
     return send(200, publicAvailable);
+  }
+  if (req.method === "POST" && path === "/test/editor/off") {
+    editorAvailable = false;
+    return send(200, true);
   }
   if (path.startsWith("/test/session/")) {
     res.end(sessions.find(({ role }) => path === `/test/session/${role}`)?.cookie);
@@ -119,6 +127,8 @@ createServer(async (req, res) => {
   if (!path.startsWith("/rest/v1/rpc/") || !sql)
     return send(404, { message: "TEST: unknown endpoint" });
   const isSnapshot = name === "shopthie_catalog_snapshot_v2";
+  if (name === "shopthie_catalog_editor_v3" && !editorAvailable)
+    return send(503, { message: "TEST: private provider detail must not render" });
   if (isSnapshot) {
     if (
       req.method !== "GET" ||

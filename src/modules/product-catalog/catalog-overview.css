@@ -1,0 +1,36 @@
+.catalog-overview {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.catalog-overview h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.catalog-overview .catalog-overview-counts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding-block: 12px;
+}
+
+.catalog-overview ul {
+  padding-inline-start: 1.25em;
+  list-style: disc;
+}
+
+.catalog-overview .catalog-overview-links {
+  margin-top: 0;
+}
+
+#catalog-editor {
+  scroll-margin-top: 8rem;
+}

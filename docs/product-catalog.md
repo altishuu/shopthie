@@ -16,6 +16,10 @@ The `/shop` and collection listings share `brand`, `minPrice`, and `maxPrice` qu
 
 There is no headphone specification filter: the two models list noise control, while chip and battery listings are too sparse and are not comparable facets. An unlisted specification is not evidence of a missing feature.
 
+## Catalog overview
+
+In managed mode, **Products** starts with a read-only overview for the same verified Owner who can open the editor. It counts visible and hidden products, names the hidden products, and identifies verified headphone specifications that are set to “Not listed” on visible products. It does not treat unsourced values as omissions or recommend restoring a product. Use **Go to product editor** and select the matching name and ID to review those settings. The overview uses the same saved snapshot as the editor and updates after a successful save. An unavailable or invalid read shows the editor’s unavailable message, not zero counts or fixture data.
+
 ## Catalog change history
 
 In managed mode, **Products → Catalog change history** shows up to 20 recorded revisions at a time, newest first. Only the product ID, resulting revision, changed field labels (including hide/restore), and recorded UTC time are shown. Actor identifiers, account details, and before/after values are not returned. The history is read-only and separate from the operational audit viewer.

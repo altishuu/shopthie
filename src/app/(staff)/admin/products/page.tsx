@@ -6,6 +6,7 @@ import { IdentityShell } from "@/modules/identity/components/identity-shell";
 import { getStaffPageState } from "@/modules/staff/server";
 import { readCatalogEditor } from "@/modules/product-catalog/server";
 import { CatalogEditor } from "@/modules/product-catalog/catalog-editor";
+import { CatalogOverview } from "@/modules/product-catalog/catalog-overview";
 
 export const metadata: Metadata = { title: "Products", robots: { index: false, follow: false } };
 
@@ -20,12 +21,13 @@ async function ProductEditorContent() {
   const products = await readCatalogEditor(staff);
   return products ? (
     <>
+      <CatalogOverview products={products} />
+      <h2 id="catalog-editor" tabIndex={-1}>
+        Product editor
+      </h2>
       <p className="identity-description">
         Edit an existing product’s name, description and USD display price, or hide and restore it.
       </p>
-      <Link className="identity-text-link" href="/admin/products/history" prefetch={false}>
-        Catalog change history
-      </Link>
       <CatalogEditor products={products} />
     </>
   ) : (
