@@ -28,6 +28,45 @@ test("managed snapshot must cover all and only immutable fixture IDs with public
   assert.equal(readCatalogRows([{ ...rows[0], price_minor: 1.5 }, ...rows.slice(1)], false), null);
 });
 
+test("the managed snapshot maps newly published products without inventing photos or specs", () => {
+  const published = {
+    id: "fixture-speaker",
+    name: "Fixture Speaker",
+    description: "Local demo.",
+    price_minor: 1234,
+    currency: "USD",
+    omitted_specs: [],
+    category: "speakers",
+    brand: "Fixture",
+    demo_stock: 2,
+  };
+  assert.equal(readCatalogRows([...rows, published], false), null);
+  const decoded = readCatalogRows([...rows, published], false, true);
+  assert.ok(decoded);
+  const product = applyCatalog(decoded).at(-1)!;
+  assert.equal(product.slug, published.id);
+  assert.equal(product.images[0].alt, "No product photograph available");
+  assert.deepEqual(product.variants, [
+    { id: "standard", label: "Standard", demoStock: 2, imageIndex: 0 },
+  ]);
+  assert.deepEqual(product.specificationSources, []);
+  for (const extra of [
+    { category: "unknown" },
+    { demo_stock: 6 },
+    { brand: "" },
+    { hidden: true },
+    { omitted_specs: ["chip"] },
+    { id: "fixture-speaker\n" },
+    { private_note: "draft" },
+  ])
+    assert.equal(readCatalogRows([...rows, { ...published, ...extra }], false, true), null);
+  assert.equal(readCatalogRows([published, ...rows.slice(1)], false, true), null);
+  assert.deepEqual(
+    applyCatalog(readCatalogRows([...rows, { id: published.id, hidden: true }], false, true)!),
+    products,
+  );
+});
+
 test("managed omissions mask only sourced headphone fields and preserve commerce data", () => {
   const effective = applyCatalog(
     readCatalogRows([{ ...rows[0], omitted_specs: ["chip"] }, ...rows.slice(1)], false)!,

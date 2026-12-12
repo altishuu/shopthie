@@ -11,6 +11,7 @@ const fieldLabels = new Map([
   ["price_minor", "Display price"],
   ["hidden", "Product hidden"],
   ["restored", "Product restored"],
+  ["published", "Product published"],
   ["specification.chip", "Chip specification"],
   ["specification.noise_control", "Noise control specification"],
   ["specification.battery", "Battery specification"],

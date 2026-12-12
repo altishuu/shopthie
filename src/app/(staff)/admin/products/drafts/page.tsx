@@ -1,0 +1,158 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { getCollection } from "@/lib/catalog";
+import { standardVariantLabel, validProductSlug } from "@/lib/catalog-product-identity";
+import { formatMoney } from "@/lib/money";
+import { IdentityShell } from "@/modules/identity/components/identity-shell";
+import { DraftFieldsForm, PublishDraftForm } from "@/modules/product-catalog/draft-forms";
+import {
+  draftPath,
+  draftsPath,
+  missingDraftFields,
+  type ProductDraft,
+} from "@/modules/product-catalog/drafts";
+import { readProductDrafts } from "@/modules/product-catalog/drafts.server";
+import { productImagePlaceholder } from "@/modules/product-catalog/service";
+import { getStaffPageState } from "@/modules/staff/server";
+import "./drafts.css";
+
+export const metadata: Metadata = {
+  title: "Product drafts",
+  robots: { index: false, follow: false },
+};
+
+type Search = Record<string, string | string[] | undefined>;
+
+function DraftPreview({ draft }: { draft: ProductDraft }) {
+  const missing = missingDraftFields(draft);
+  const { src, alt, width, height } = productImagePlaceholder;
+  return (
+    <section className="catalog-draft-preview" aria-labelledby="draft-preview-heading">
+      <p className="eyebrow">Private preview · Not published</p>
+      <h2 id="draft-preview-heading">{draft.name ?? "Unnamed product"}</h2>
+      <Image src={src} alt={alt} width={width} height={height} />
+      <dl>
+        <dt>Public URL after publishing</dt>
+        <dd>/products/{draft.id}</dd>
+        <dt>Brand</dt>
+        <dd>{draft.brand ?? "Not set"}</dd>
+        <dt>Category</dt>
+        <dd>{getCollection(draft.category ?? "")?.label ?? "Not set"}</dd>
+        <dt>Display price (USD)</dt>
+        <dd>{draft.priceMinor === null ? "Not set" : formatMoney(draft.priceMinor)}</dd>
+        <dt>Demo option</dt>
+        <dd>{standardVariantLabel}</dd>
+        <dt>Demo quantity limit</dt>
+        <dd>{draft.demoStock ?? "Not set"}</dd>
+      </dl>
+      <p className="catalog-draft-description">{draft.description ?? "No description saved."}</p>
+      {missing.length > 0 ? (
+        <>
+          <p>Complete these fields before publishing:</p>
+          <ul>
+            {missing.map((field) => (
+              <li key={field}>{field}</li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <PublishDraftForm key={draft.revision} id={draft.id} revision={draft.revision} />
+      )}
+      <nav className="identity-links" aria-label="Draft navigation">
+        <Link href={draftPath(draft.id)} prefetch={false}>
+          Edit draft
+        </Link>
+        <Link href={draftsPath} prefetch={false}>
+          All drafts
+        </Link>
+      </nav>
+    </section>
+  );
+}
+
+async function DraftContent({ search }: { search: Promise<Search> }) {
+  const staff = await getStaffPageState();
+  if (staff.status === "guest") redirect("/login");
+  if (staff.status === "mfa_required") redirect("/account/security");
+  if (staff.status === "unavailable")
+    return <p role="alert">Product drafts are temporarily unavailable.</p>;
+  if (staff.status !== "ready" || staff.entry.role !== "owner")
+    return <p role="alert">Catalog editing is not available to this account.</p>;
+  const drafts = await readProductDrafts(staff);
+  if (!drafts) return <p role="alert">Product drafts are unavailable.</p>;
+  const { draft: id, view } = await search;
+  if (id !== undefined || view !== undefined) {
+    const draft = validProductSlug(id) && drafts.find((item) => item.id === id);
+    if (!draft || (view !== undefined && view !== "preview"))
+      return (
+        <>
+          <p role="alert">This draft is not available. It may already have been published.</p>
+          <nav className="identity-links" aria-label="Draft navigation">
+            <Link href={draftsPath} prefetch={false}>
+              All drafts
+            </Link>
+          </nav>
+        </>
+      );
+    if (view === "preview") return <DraftPreview draft={draft} />;
+    return (
+      <>
+        <h2>Edit draft</h2>
+        <DraftFieldsForm key={`${draft.id}:${draft.revision}`} draft={draft} />
+        <nav className="identity-links" aria-label="Draft navigation">
+          <Link href={draftsPath} prefetch={false}>
+            All drafts
+          </Link>
+        </nav>
+      </>
+    );
+  }
+  return (
+    <>
+      <h2>Saved drafts</h2>
+      {drafts.length ? (
+        <ul className="catalog-draft-list">
+          {drafts.map((draft) => (
+            <li key={draft.id}>
+              <Link
+                className="identity-text-link"
+                href={draftPath(draft.id, true)}
+                prefetch={false}
+              >
+                {draft.name ?? "Unnamed product"}
+              </Link>
+              <span>{draft.id}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>No saved drafts.</p>
+      )}
+      <h2>Create a draft</h2>
+      <p className="identity-description">
+        Start with a URL slug. You can leave other fields blank until you are ready to publish.
+      </p>
+      <DraftFieldsForm />
+    </>
+  );
+}
+
+export default function ProductDraftsPage({ searchParams }: { searchParams: Promise<Search> }) {
+  return (
+    <IdentityShell>
+      <p className="eyebrow">Owner tools</p>
+      <h1 id="identity-heading">Product drafts</h1>
+      <Suspense fallback={<p role="status">Checking catalog access…</p>}>
+        <DraftContent search={searchParams} />
+      </Suspense>
+      <nav className="identity-links" aria-label="Catalog navigation">
+        <Link href="/admin/products" prefetch={false}>
+          Back to products
+        </Link>
+      </nav>
+    </IdentityShell>
+  );
+}

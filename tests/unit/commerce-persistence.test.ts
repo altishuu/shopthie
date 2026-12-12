@@ -5,6 +5,7 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as cart from "../../src/lib/cart.ts";
+import { createCommercePersistence } from "../../src/lib/commerce-persistence.ts";
 import { products } from "../../src/data/products.ts";
 import type { CommerceAction, CommerceState } from "../../src/lib/cart.ts";
 
@@ -12,6 +13,33 @@ const require = createRequire(import.meta.url);
 const key = "shopthie-commerce-v1";
 const first = products[0];
 const second = products[1];
+
+test("a stale managed tab preserves published bag IDs without accepting unknown new intents", async () => {
+  const line = { productId: "new-speaker", variantId: "standard", quantity: 2 };
+  let raw = cart.serializeCommerce({ cart: [line], wishlist: [line.productId] });
+  let visible: readonly cart.CommerceProduct[] = products;
+  const controller = createCommercePersistence({
+    products: () => visible,
+    preserveAuthored: true,
+    storage: {
+      read: () => raw,
+      write: (value) => {
+        raw = value;
+      },
+    },
+    onState: () => {},
+    onStorageError: () => assert.fail(),
+  });
+  await controller.send({ type: "wishlist", productId: first.id });
+  assert.deepEqual(JSON.parse(raw).cart, [line]);
+  assert.deepEqual(JSON.parse(raw).wishlist, [line.productId, first.id]);
+  const before = raw;
+  await controller.send({ type: "add", ...line, quantity: 1 });
+  assert.equal(raw, before);
+  visible = [...products, { id: line.productId, variants: [{ id: "standard", demoStock: 3 }] }];
+  await controller.send({ type: "add", ...line, quantity: 4 });
+  assert.deepEqual(JSON.parse(raw).cart, [{ ...line, quantity: 3 }]);
+});
 type Value = {
   state: CommerceState;
   ready: boolean;

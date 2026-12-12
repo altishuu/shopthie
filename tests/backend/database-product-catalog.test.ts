@@ -51,6 +51,7 @@ before(async () => {
   await db.exec(
     await readFile(new URL("20261109174000_featured_collections.sql", directory), "utf8"),
   );
+  await db.exec(await readFile(new URL("20261109176000_product_drafts.sql", directory), "utf8"));
 });
 after(async () => {
   await db?.close();
@@ -149,6 +150,129 @@ const specificationSnapshot = async () =>
       "select public.shopthie_catalog_snapshot_v2() result",
     )
   ).rows[0].result;
+
+const draftId = "fixture-new-speaker";
+const draftFields = [
+  "Fixture Speaker",
+  "A local synthetic speaker.",
+  1299,
+  "Fixture",
+  "speakers",
+  2,
+];
+const saveDraft = (id: string, revision: number | null, fields: unknown[]) =>
+  db.query<{ result: string }>(
+    "select public.shopthie_catalog_draft_save($1,$2,$3,$4,$5,$6,$7,$8) result",
+    [id, revision, ...fields],
+  );
+const drafts = () => db.query("select * from public.shopthie_catalog_drafts()");
+const publishDraft = (id: string, revision: number) =>
+  db.query<{ result: string }>("select public.shopthie_catalog_draft_publish($1,$2) result", [
+    id,
+    revision,
+  ]);
+const publicationSnapshot = async () =>
+  (
+    await db.query<{ result: Record<string, unknown>[] }>(
+      "select public.shopthie_catalog_snapshot_v3() result",
+    )
+  ).rows[0].result;
+
+test("a saved incomplete draft stays private and cannot be published", () =>
+  isolated(async () => {
+    await asOwner();
+    assert.equal((await saveDraft(id, null, draftFields)).rows[0].result, "taken");
+    assert.equal(
+      (await saveDraft(draftId, null, ["Private name", null, null, null, null, null])).rows[0]
+        .result,
+      "saved",
+    );
+    assert.equal((await drafts()).rows.length, 1);
+    assert.equal((await publishDraft(draftId, 0)).rows[0].result, "incomplete");
+    await asActor(db, "anon");
+    await denied(drafts);
+    assert.equal(
+      (await publicationSnapshot()).some((row) => row.id === draftId),
+      false,
+    );
+    assert.equal(
+      (await specificationSnapshot()).some((row) => row.id === draftId),
+      false,
+    );
+    assert.equal((await publicRows()).rows.length, products.length);
+  }));
+
+test("publish moves only the current complete revision to the public catalog and existing editor", () =>
+  isolated(async () => {
+    await asOwner();
+    assert.equal((await saveDraft(draftId, null, draftFields)).rows[0].result, "saved");
+    assert.equal((await saveDraft(draftId, null, draftFields)).rows[0].result, "taken");
+    assert.equal(
+      (await saveDraft(draftId, 0, [...draftFields.slice(0, 5), 0])).rows[0].result,
+      "saved",
+    );
+    assert.equal((await publishDraft(draftId, 0)).rows[0].result, "stale");
+    assert.equal((await publishDraft(draftId, 1)).rows[0].result, "saved");
+    assert.equal((await publishDraft(draftId, 1)).rows[0].result, "stale");
+    assert.equal((await drafts()).rows.length, 0);
+    assert.equal((await editorRows()).rows.length, products.length + 1);
+    assert.equal((await saveDraft(draftId, null, draftFields)).rows[0].result, "taken");
+    await denied(() => db.query("select * from shopthie_private.catalog_product_entries"));
+    await asActor(db, "anon");
+    assert.deepEqual(
+      (await publicationSnapshot()).find((row) => row.id === draftId),
+      {
+        id: draftId,
+        name: draftFields[0],
+        description: draftFields[1],
+        price_minor: 1299,
+        currency: "USD",
+        omitted_specs: [],
+        brand: "Fixture",
+        category: "speakers",
+        demo_stock: 0,
+      },
+    );
+    await asOwner();
+    assert.equal((await visibility(1, true, draftId)).rows[0].result, "saved");
+    await asActor(db, "anon");
+    assert.deepEqual(
+      (await publicationSnapshot()).find((row) => row.id === draftId),
+      { id: draftId, hidden: true },
+    );
+  }));
+
+test("draft RPCs refuse invalid fields and require a current Owner with MFA and catalog capability", () =>
+  isolated(async () => {
+    await asOwner();
+    for (const fields of [
+      ["Bad\u009f", ...draftFields.slice(1)],
+      [...draftFields.slice(0, 2), 10_000_000, ...draftFields.slice(3)],
+      [...draftFields.slice(0, 4), "unknown-category", 1],
+      [...draftFields.slice(0, 5), 6],
+    ])
+      assert.equal((await saveDraft(draftId, null, fields)).rows[0].result, "invalid");
+    assert.equal((await saveDraft(`${draftId}\n`, null, draftFields)).rows[0].result, "invalid");
+    assert.deepEqual((await drafts()).rows, []);
+    assert.equal((await saveDraft(draftId, null, draftFields)).rows[0].result, "saved");
+    assert.equal((await saveDraft(draftId, 0, draftFields)).rows[0].result, "unchanged");
+    for (const [sub, aal] of [
+      [owner, "aal1"],
+      [target, "aal2"],
+      [customer, "aal2"],
+    ]) {
+      await asActor(db, "authenticated", { sub, aal });
+      await denied(drafts);
+      await denied(() => saveDraft(draftId, 0, draftFields));
+      await denied(() => publishDraft(draftId, 0));
+    }
+    await db.exec(
+      "reset role; update shopthie_private.app_modules set enabled=false where id='product_catalog'",
+    );
+    await asOwner();
+    await denied(drafts);
+    await denied(() => publishDraft(draftId, 0));
+  }));
 
 test("Owner controls publication of sourced headphone fields using the shared catalog revision", () =>
   isolated(async () => {
@@ -420,6 +544,7 @@ test("a rejected or suppressed audit insert rolls back catalog values and revisi
       create trigger test_catalog_audit before insert on shopthie_private.catalog_audit for each row execute function shopthie_private.test_catalog_audit();
     `);
       await asOwner();
+      assert.equal((await saveDraft(draftId, null, draftFields)).rows[0].result, "saved");
       await db.exec("savepoint attempted_edit");
       await assert.rejects(() => edit(), { code: "P0001" });
       await db.exec("rollback to attempted_edit");
@@ -427,6 +552,13 @@ test("a rejected or suppressed audit insert rolls back catalog values and revisi
       await db.exec("rollback to attempted_edit");
       await assert.rejects(() => specifications(0, ["chip"]), { code: "P0001" });
       await db.exec("rollback to attempted_edit");
+      await assert.rejects(() => publishDraft(draftId, 0), { code: "P0001" });
+      await db.exec("rollback to attempted_edit");
+      assert.equal((await drafts()).rows.length, 1);
+      assert.equal(
+        (await publicationSnapshot()).some(({ id }) => id === draftId),
+        false,
+      );
       assert.deepEqual(
         (await specificationSnapshot()).find((row) => row.id === id)?.omitted_specs,
         [],

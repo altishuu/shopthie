@@ -1,0 +1,32 @@
+.catalog-draft-preview,
+.catalog-draft-list {
+  overflow-wrap: anywhere;
+}
+
+.catalog-draft-preview img {
+  width: min(100%, 20rem);
+  height: auto;
+}
+
+.catalog-draft-preview dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 1rem;
+}
+
+.catalog-draft-preview dd {
+  margin: 0;
+}
+
+.catalog-draft-description {
+  white-space: pre-line;
+}
+
+.catalog-draft-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.catalog-draft-list li span {
+  display: block;
+}

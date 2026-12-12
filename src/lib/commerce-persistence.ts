@@ -20,7 +20,8 @@ export type CommerceLocks = {
 };
 
 type Options = {
-  products: readonly CommerceProduct[];
+  products: readonly CommerceProduct[] | (() => readonly CommerceProduct[]);
+  preserveAuthored?: boolean;
   storage: { read: () => string | null; write: (value: string) => void };
   locks?: CommerceLocks;
   lockWaitMs?: number;
@@ -46,10 +47,13 @@ export function createCommercePersistence(options: Options) {
     options.onStorageError();
   }
 
-  function read() {
+  const registry = () =>
+    typeof options.products === "function" ? options.products() : options.products;
+
+  function read(products = registry()) {
     if (available) {
       try {
-        state = parseCommerce(options.storage.read(), options.products);
+        state = parseCommerce(options.storage.read(), products, options.preserveAuthored);
       } catch {
         storageError();
       }
@@ -65,8 +69,9 @@ export function createCommercePersistence(options: Options) {
   }
 
   function commit(action: CommerceAction): Change {
-    const before = read();
-    state = commerceReducer(before, action, options.products);
+    const products = registry();
+    const before = read(products);
+    state = commerceReducer(before, action, products);
     if (available && serializeCommerce(before) !== serializeCommerce(state)) {
       try {
         options.storage.write(serializeCommerce(state));

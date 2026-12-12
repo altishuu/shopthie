@@ -85,8 +85,9 @@ export function ProductOptions({ product }: { product: Product }) {
         ))}
       </select>
       <p className="option-note">
-        Options are limited to verified configurations. Photographs show the documented finish;
-        storage does not change the exterior image.
+        {product.specificationSources.length > 0
+          ? "Options are limited to verified configurations. Photographs show the documented finish; storage does not change the exterior image."
+          : "Standard is the single simulated option for this product."}
       </p>
       <div className="purchase-row">
         <QuantityControl

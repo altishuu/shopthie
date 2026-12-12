@@ -109,10 +109,12 @@ const unavailableProducts: Product[] = [];
 export function CommerceProvider({
   catalog: initialCatalog,
   commerceProducts: initialCommerceProducts,
+  managed = false,
   children,
 }: {
   catalog: Product[] | null;
   commerceProducts: CommerceProduct[];
+  managed?: boolean;
   children: React.ReactNode;
 }) {
   const [catalog, setCatalog] = useState(initialCatalog);
@@ -154,6 +156,12 @@ export function CommerceProvider({
   const closeOverlay = useCallback(() => replaceOverlay(null), [replaceOverlay]);
 
   const persistence = useRef<ReturnType<typeof createCommercePersistence> | null>(null);
+  const currentCatalog = useRef(initialCatalog);
+  const updateCatalog = useCallback((snapshot: Product[] | null) => {
+    currentCatalog.current = snapshot;
+    setCatalog(snapshot);
+    persistence.current?.sync();
+  }, []);
   useEffect(() => {
     if (!pendingUI.current) return;
     // The effect observes the committed React tree; one owned frame lets DOM
@@ -187,9 +195,12 @@ export function CommerceProvider({
       // Sandboxed/older browsers still support best-effort local persistence.
     }
     const controller = createCommercePersistence({
-      // Only immutable IDs/variant bounds are needed to reconcile saved state,
-      // even while the display catalog is offline. Never persist display fields.
-      products: commerceProducts,
+      // The original IDs are always known. Newly published products can
+      // become available during navigation without replacing the controller.
+      products: managed
+        ? () => [...commerceProducts, ...(currentCatalog.current ?? [])]
+        : commerceProducts,
+      preserveAuthored: managed,
       storage: {
         read: () => localStorage.getItem(COMMERCE_STORAGE_KEY),
         write: (value) => localStorage.setItem(COMMERCE_STORAGE_KEY, value),
@@ -216,7 +227,7 @@ export function CommerceProvider({
       window.removeEventListener("storage", sync);
       window.removeEventListener("popstate", closeOverlay);
     };
-  }, [closeOverlay, cancelUI, commerceProducts]);
+  }, [closeOverlay, cancelUI, commerceProducts, managed]);
 
   const send = (action: CommerceAction, onCommit?: (change: Change) => void) => {
     const controller = persistence.current;
@@ -305,7 +316,7 @@ export function CommerceProvider({
         closeOverlay,
       }}
     >
-      <CatalogUpdateContext value={setCatalog}>{children}</CatalogUpdateContext>
+      <CatalogUpdateContext value={updateCatalog}>{children}</CatalogUpdateContext>
       {/* This null-rendering browser observer must not abort an SSR boundary
           for request-only search params. Its first client render still tracks
           the route before hydrated shopping controls can be used. */}

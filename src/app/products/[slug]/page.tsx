@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { products } from "@/data/products";
-import { getCollection, getProduct } from "@/lib/catalog";
+import { getCollection } from "@/lib/catalog";
+import { validProductSlug } from "@/lib/catalog-product-identity";
 import { CatalogBreadcrumbs } from "@/components/catalog/catalog-breadcrumbs";
 import { ProductDetails } from "@/components/product/product-details";
 import { readStorefrontCatalog } from "@/modules/product-catalog/server";
@@ -16,7 +17,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  if (!getProduct(slug)) return { title: "Product not found" };
+  if (!validProductSlug(slug)) return { title: "Product not found" };
   const catalog = await readStorefrontCatalog();
   if (!catalog) return { title: "Catalog temporarily unavailable" };
   const product = catalog.find((item) => item.slug === slug);
@@ -29,7 +30,7 @@ export async function generateMetadata({
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  if (!getProduct(slug)) notFound();
+  if (!validProductSlug(slug)) notFound();
   const catalog = await readStorefrontCatalog();
   const product = catalog?.find((item) => item.slug === slug);
   if (catalog && !product) notFound();

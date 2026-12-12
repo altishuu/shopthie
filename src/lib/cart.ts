@@ -1,5 +1,7 @@
 import type { Product } from "../types/product.ts";
 
+import { maxDemoStock, standardVariantId, validProductSlug } from "./catalog-product-identity.ts";
+
 export type CartLine = { productId: string; variantId: string; quantity: number };
 export type CommerceState = { cart: CartLine[]; wishlist: string[] };
 export type CommerceProduct = {
@@ -34,7 +36,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function sanitizeCommerce(value: unknown, products: readonly CommerceProduct[]): CommerceState {
+function sanitizeCommerce(
+  value: unknown,
+  products: readonly CommerceProduct[],
+  preserveAuthored = false,
+): CommerceState {
   if (!isRecord(value) || !Array.isArray(value.cart) || !Array.isArray(value.wishlist)) {
     return { cart: [], wishlist: [] };
   }
@@ -47,6 +53,15 @@ function sanitizeCommerce(value: unknown, products: readonly CommerceProduct[]):
       typeof entry.quantity !== "number"
     )
       continue;
+    // Retain opaque identifiers through an outage, hide, or edit in an older
+    // tab. The fallback is for storage decoding only, never for new intents.
+    const registry =
+      preserveAuthored &&
+      entry.variantId === standardVariantId &&
+      validProductSlug(entry.productId) &&
+      !products.some(({ id }) => id === entry.productId)
+        ? [{ id: entry.productId, variants: [{ id: standardVariantId, demoStock: maxDemoStock }] }]
+        : products;
     state = commerceReducer(
       state,
       {
@@ -55,14 +70,16 @@ function sanitizeCommerce(value: unknown, products: readonly CommerceProduct[]):
         variantId: entry.variantId,
         quantity: entry.quantity,
       },
-      products,
+      registry,
     );
   }
   const wishlist = [
     ...new Set(
       value.wishlist.filter(
         (id): id is string =>
-          typeof id === "string" && products.some((product) => product.id === id),
+          typeof id === "string" &&
+          (products.some((product) => product.id === id) ||
+            (preserveAuthored && validProductSlug(id))),
       ),
     ),
   ];
@@ -72,6 +89,7 @@ function sanitizeCommerce(value: unknown, products: readonly CommerceProduct[]):
 export function parseCommerce(
   raw: string | null,
   products: readonly CommerceProduct[],
+  preserveAuthored = false,
 ): CommerceState {
   try {
     const parsed: unknown = JSON.parse(raw ?? "null");
@@ -83,7 +101,7 @@ export function parseCommerce(
     ) {
       return { cart: [], wishlist: [] };
     }
-    return sanitizeCommerce(parsed, products);
+    return sanitizeCommerce(parsed, products, preserveAuthored);
   } catch {
     return { cart: [], wishlist: [] };
   }

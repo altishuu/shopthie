@@ -22,7 +22,10 @@ async function ProductEditorContent() {
   return products ? (
     <>
       <CatalogOverview products={products} />
-      <nav className="identity-links" aria-label="Collection tools">
+      <nav className="identity-links" aria-label="Additional catalog tools">
+        <Link href="/admin/products/drafts" prefetch={false}>
+          Product drafts
+        </Link>
         <Link href="/admin/products/featured-collections" prefetch={false}>
           Featured collections
         </Link>

@@ -7,7 +7,7 @@ export type ProductAsset = {
   width: number;
   height: number;
   alt: string;
-  creditId: string;
+  creditId: string | null;
 };
 
 export type ProductVariant = {

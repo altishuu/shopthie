@@ -49,7 +49,11 @@ function StoreShell({
   children: React.ReactNode;
 }) {
   return (
-    <CommerceProvider catalog={catalog} commerceProducts={commerceProducts}>
+    <CommerceProvider
+      catalog={catalog}
+      commerceProducts={commerceProducts}
+      managed={catalogMode() === "managed"}
+    >
       {catalogUpdate}
       {catalogMode() === "managed" && <ManagedCatalogHistory />}
       <MotionExperience>

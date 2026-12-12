@@ -105,9 +105,15 @@ export function ProductGallery({
           sizes="(max-width: 900px) 90vw, 53vw"
           preload
         />
-        <a className="gallery-credit" href={`#credit-${image.creditId}`} onClick={onCreditNavigate}>
-          Photograph credits
-        </a>
+        {image.creditId && (
+          <a
+            className="gallery-credit"
+            href={`#credit-${image.creditId}`}
+            onClick={onCreditNavigate}
+          >
+            Photograph credits
+          </a>
+        )}
         {multiple && (
           <div className="gallery-arrows">
             <button
@@ -128,7 +134,9 @@ export function ProductGallery({
         )}
       </div>
       <p className="gallery-caption" role="status">
-        Photograph {index + 1} of {product.images.length} · {product.brand} {product.name}
+        {image.creditId
+          ? `Photograph ${index + 1} of ${product.images.length} · ${product.brand} ${product.name}`
+          : image.alt}
       </p>
       {multiple && (
         <div className="gallery-thumbnails" aria-label="Product photographs">

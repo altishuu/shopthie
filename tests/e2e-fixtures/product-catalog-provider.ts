@@ -41,6 +41,7 @@ if (wishlistFixture) {
   await db.exec(await readFile(new URL("20261109175000_account_wishlist.sql", directory), "utf8"));
   await db.exec("update shopthie_private.app_modules set enabled=true where id='account_wishlist'");
 }
+await db.exec(await readFile(new URL("20261109176000_product_drafts.sql", directory), "utf8"));
 await db.exec(
   "create temporary table catalog_seed as select * from shopthie_private.catalog_products",
 );
@@ -102,7 +103,13 @@ const rpc = new Map([
   ["shopthie_staff_entry", "select * from public.shopthie_staff_entry()"],
   ["shopthie_wishlist_read", "select public.shopthie_wishlist_read() result"],
   ["shopthie_wishlist_change", "select public.shopthie_wishlist_change($1,$2,$3,$4) result"],
-  ["shopthie_catalog_snapshot_v2", "select public.shopthie_catalog_snapshot_v2() result"],
+  ["shopthie_catalog_snapshot_v3", "select public.shopthie_catalog_snapshot_v3() result"],
+  ["shopthie_catalog_drafts", "select * from public.shopthie_catalog_drafts()"],
+  [
+    "shopthie_catalog_draft_save",
+    "select public.shopthie_catalog_draft_save($1,$2,$3,$4,$5,$6,$7,$8) result",
+  ],
+  ["shopthie_catalog_draft_publish", "select public.shopthie_catalog_draft_publish($1,$2) result"],
   ["shopthie_catalog_history", "select public.shopthie_catalog_history($1,$2) result"],
   ["shopthie_featured_collections", "select public.shopthie_featured_collections() result"],
   [
@@ -137,6 +144,8 @@ createServer(async (req, res) => {
       db.transaction(async (tx) => {
         await tx.exec(`
         truncate shopthie_private.catalog_audit, shopthie_private.catalog_hidden_products, shopthie_private.catalog_spec_omissions;
+        truncate shopthie_private.catalog_product_entries;
+        delete from shopthie_private.catalog_products p where not exists (select 1 from pg_temp.catalog_seed s where s.id = p.id);
         ${wishlistFixture ? "truncate shopthie_private.account_wishlists;" : ""}
         update shopthie_private.featured_collections set slugs = default, revision = default;
         update shopthie_private.catalog_products p
@@ -199,7 +208,7 @@ createServer(async (req, res) => {
   const sql = rpc.get(name);
   if (!path.startsWith("/rest/v1/rpc/") || !sql)
     return send(404, { message: "TEST: unknown endpoint" });
-  const isSnapshot = name === "shopthie_catalog_snapshot_v2";
+  const isSnapshot = name === "shopthie_catalog_snapshot_v3";
   const isFeaturedOrder = name === "shopthie_featured_collections";
   if (name.startsWith("shopthie_featured_collections") && !featuredAvailable)
     return send(503, { message: "TEST: featured provider detail must not render" });
@@ -235,7 +244,11 @@ createServer(async (req, res) => {
                   ? ["p_revision", "p_slugs"]
                   : name === "shopthie_wishlist_change"
                     ? ["p_session", "p_revision", "p_op", "p_ids"]
-                    : [];
+                    : name === "shopthie_catalog_draft_save"
+                      ? [...identifier, "p_brand", "p_category", "p_demo_stock"]
+                      : name === "shopthie_catalog_draft_publish"
+                        ? ["p_id", "p_revision"]
+                        : [];
       const { rows } = await db.query<{ result: unknown }>(
         sql,
         keys.map((key) => body[key]),

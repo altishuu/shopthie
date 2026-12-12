@@ -2,7 +2,11 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: ["product-catalog-managed.spec.ts", "account-wishlist.spec.ts"],
+  testMatch: [
+    "product-catalog-managed.spec.ts",
+    "product-drafts.spec.ts",
+    "account-wishlist.spec.ts",
+  ],
   outputDir: "playwright/.cache/catalog-managed",
   workers: 1,
   timeout: 60_000,

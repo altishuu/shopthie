@@ -35,13 +35,13 @@ export const readStorefrontCatalog = cache(async () => {
   if (config.status !== "configured") return null;
   try {
     // No cookie, bearer session, staff call, or service credential is used for guest reads.
-    const response = await fetch(new URL("/rest/v1/rpc/shopthie_catalog_snapshot_v2", config.url), {
+    const response = await fetch(new URL("/rest/v1/rpc/shopthie_catalog_snapshot_v3", config.url), {
       headers: { apikey: config.publishableKey, accept: "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(4000),
     });
     if (!response.ok) return null;
-    const rows = readCatalogRows(await response.json(), false);
+    const rows = readCatalogRows(await response.json(), false, true);
     return rows ? applyCatalog(rows) : null;
   } catch {
     return null;
@@ -54,7 +54,7 @@ export async function readCatalogEditor(staff: StaffPageState): Promise<CatalogE
   try {
     const client = await createIdentityClient();
     const { data, error } = await client.rpc("shopthie_catalog_editor_v3");
-    return error ? null : readCatalogRows(data, true);
+    return error ? null : readCatalogRows(data, true, true);
   } catch {
     return null;
   }
@@ -70,9 +70,9 @@ export async function updateCatalogProduct(
   if (staff.status !== "ready" || staff.entry.role !== "owner") return "denied";
   const edit =
     operation === "display"
-      ? parseEdit(form)
+      ? parseEdit(form, true)
       : operation === "visibility"
-        ? parseVisibility(form)
+        ? parseVisibility(form, true)
         : parseSpecificationEdit(form);
   if (!edit) return "invalid";
   try {

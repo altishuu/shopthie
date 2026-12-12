@@ -42,28 +42,32 @@ export function ProductDetails({ slug }: { slug: string }) {
           <h1 className="product-title">{product.name}</h1>
           <p className="product-description">{product.description}</p>
           <ProductOptions product={product} />
-          <details id="product-details" className="specifications">
-            <summary>Details &amp; specification sources</summary>
-            <dl>
-              {productSpecificationRows(product).map(({ label, value }) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value ?? unlistedSpecification}</dd>
-                </div>
-              ))}
-            </dl>
-            <p>
-              Technical details are source-checked. Prices and stock are simulated. The photographed
-              finish does not imply every configuration is pictured.
-            </p>
-            <ul>
-              {product.specificationSources.map((source, index) => (
-                <li key={source}>
-                  <a href={source}>Product reference {index + 1}</a>
-                </li>
-              ))}
-            </ul>
-          </details>
+          {product.specificationSources.length > 0 ? (
+            <details id="product-details" className="specifications">
+              <summary>Details &amp; specification sources</summary>
+              <dl>
+                {productSpecificationRows(product).map(({ label, value }) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value ?? unlistedSpecification}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p>
+                Technical details are source-checked. Prices and stock are simulated. The
+                photographed finish does not imply every configuration is pictured.
+              </p>
+              <ul>
+                {product.specificationSources.map((source, index) => (
+                  <li key={source}>
+                    <a href={source}>Product reference {index + 1}</a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : (
+            <p>No verified specifications are listed.</p>
+          )}
           {product.category === "headphones" && (
             <Link
               className="text-link"
@@ -75,7 +79,7 @@ export function ProductDetails({ slug }: { slug: string }) {
           )}
         </div>
       </div>
-      <ProductStory product={product} />
+      {product.specificationSources.length > 0 && <ProductStory product={product} />}
       {buyingGuide && (
         <section className="buying-guide" aria-labelledby="buying-guide-title">
           <div className="section-heading">

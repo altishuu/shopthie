@@ -25,6 +25,7 @@ before(async () => {
   for (const file of [
     "20261109170000_product_catalog.sql",
     "20261109171000_product_visibility.sql",
+    "20261109172000_headphone_specifications.sql",
   ])
     await db.exec(await readFile(new URL(file, directory), "utf8"));
   await provision(db, user);
@@ -40,6 +41,7 @@ before(async () => {
   ])
     await db.query("insert into auth.sessions(id,user_id,aal) values ($1,$2,'aal1')", [id, actor]);
   await db.exec(await readFile(new URL("20261109175000_account_wishlist.sql", directory), "utf8"));
+  await db.exec(await readFile(new URL("20261109176000_product_drafts.sql", directory), "utf8"));
 });
 after(async () => db?.close());
 
@@ -120,6 +122,44 @@ test("explicit import filters hidden and unknown IDs, merges duplicates, and nev
     ]);
     await signedIn();
     assert.deepEqual(await read(), { session, revision: 3, ids: [first, second].sort() });
+  }));
+
+test("account wishlist admits authored products only after publication and respects hiding", () =>
+  scenario(async () => {
+    const id = "new-wishlist-speaker";
+    await db.exec(
+      "update shopthie_private.app_modules set enabled=true where id='product_catalog'",
+    );
+    const asOwner = () =>
+      asActor(db, "authenticated", { sub: owner, session_id: ownerSession, aal: "aal2" });
+    await asOwner();
+    assert.deepEqual(
+      (
+        await db.query(
+          "select public.shopthie_catalog_draft_save($1,null,'Demo speaker','Demo description',1250,'Demo','speakers',1) result",
+          [id],
+        )
+      ).rows,
+      [{ result: "saved" }],
+    );
+    await signedIn();
+    assert.equal(await change("add", [id], 0), "unchanged");
+    await asOwner();
+    assert.deepEqual(
+      (await db.query("select public.shopthie_catalog_draft_publish($1,0) result", [id])).rows,
+      [{ result: "saved" }],
+    );
+    await signedIn();
+    assert.equal(await change("add", [id], 0), "saved");
+    assert.deepEqual(await read(), { session, revision: 1, ids: [id] });
+    await asOwner();
+    assert.deepEqual(
+      (await db.query("select public.shopthie_catalog_set_visibility($1,1,true) result", [id]))
+        .rows,
+      [{ result: "saved" }],
+    );
+    await signedIn();
+    assert.deepEqual(await read(), { session, revision: 1, ids: [] });
   }));
 
 test("invalid payloads and non-live or restricted actors cannot modify the list", () =>
