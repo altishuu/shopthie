@@ -11,12 +11,11 @@ import {
   useState,
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { products as immutableProducts } from "@/data/products";
 import type { Product } from "@/types/product";
 import {
-  commerceReducer,
   initialCommerceState,
   type CommerceAction,
+  type CommerceProduct,
   type CommerceState,
 } from "@/lib/cart";
 import {
@@ -41,11 +40,7 @@ function reducer(store: Store, action: Action): Store {
       return {
         ...store,
         ready: true,
-        state: commerceReducer(
-          store.state,
-          { type: "hydrate", state: action.state },
-          immutableProducts,
-        ),
+        state: action.state,
       };
     case "storage-error":
       return { ...store, storageAvailable: false };
@@ -57,6 +52,8 @@ function reducer(store: Store, action: Action): Store {
 type CommerceContextValue = Store & {
   products: Product[];
   catalogAvailable: boolean;
+  retainedBag: boolean;
+  retainedWishlist: boolean;
   // Mutations always commit; this optional UI continuation belongs only to the
   // latest local interaction and runs after its committed render (even no-ops).
   send: (action: CommerceAction, onCommit?: (change: Change) => void) => void;
@@ -88,12 +85,15 @@ const unavailableProducts: Product[] = [];
 
 export function CommerceProvider({
   catalog,
+  commerceProducts: initialCommerceProducts,
   children,
 }: {
   catalog: Product[] | null;
+  commerceProducts: CommerceProduct[];
   children: React.ReactNode;
 }) {
   const products = catalog ?? unavailableProducts;
+  const [commerceProducts] = useState(initialCommerceProducts);
   const [store, dispatch] = useReducer(reducer, {
     state: initialCommerceState,
     ready: false,
@@ -165,7 +165,7 @@ export function CommerceProvider({
     const controller = createCommercePersistence({
       // Only immutable IDs/variant bounds are needed to reconcile saved state,
       // even while the display catalog is offline. Never persist display fields.
-      products: immutableProducts,
+      products: commerceProducts,
       storage: {
         read: () => localStorage.getItem(COMMERCE_STORAGE_KEY),
         write: (value) => localStorage.setItem(COMMERCE_STORAGE_KEY, value),
@@ -192,7 +192,7 @@ export function CommerceProvider({
       window.removeEventListener("storage", sync);
       window.removeEventListener("popstate", closeOverlay);
     };
-  }, [closeOverlay, cancelUI]);
+  }, [closeOverlay, cancelUI, commerceProducts]);
 
   const send = (action: CommerceAction, onCommit?: (change: Change) => void) => {
     const controller = persistence.current;
@@ -258,12 +258,19 @@ export function CommerceProvider({
     });
   };
 
+  // Project display state only. The persistence controller always keeps the full saved IDs.
+  const visibleIds = new Set(products.map(({ id }) => id));
+  const cart = store.state.cart.filter(({ productId }) => visibleIds.has(productId));
+  const wishlist = store.state.wishlist.filter((id) => visibleIds.has(id));
   return (
     <CommerceContext
       value={{
         ...store,
+        state: { cart, wishlist },
         products,
         catalogAvailable: catalog !== null,
+        retainedBag: catalog !== null && cart.length !== store.state.cart.length,
+        retainedWishlist: catalog !== null && wishlist.length !== store.state.wishlist.length,
         overlay,
         send,
         notify,

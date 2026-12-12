@@ -7,7 +7,7 @@ import { ProductCard } from "@/components/catalog/product-card";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export function WishlistContents() {
-  const { state, ready, products, catalogAvailable } = useCommerce();
+  const { state, ready, products, catalogAvailable, retainedWishlist } = useCommerce();
   const heading = useRef<HTMLHeadingElement>(null);
   const saved = products.filter((product) => state.wishlist.includes(product.id));
   return (
@@ -30,6 +30,9 @@ export function WishlistContents() {
           <p className="wishlist-count" role="status">
             {saved.length} saved {saved.length === 1 ? "product" : "products"}
           </p>
+          {retainedWishlist && (
+            <p className="demo-notice">Hidden items remain saved but are not shown.</p>
+          )}
           <div className="product-grid">
             {saved.map((product) => (
               <ProductCard
@@ -55,7 +58,11 @@ export function WishlistContents() {
       ) : (
         <EmptyState
           title="Keep something in mind."
-          description="Tap the heart on a product to save it here. Your wishlist stays in this browser."
+          description={
+            retainedWishlist
+              ? "Hidden items are still saved in this browser and will reappear if restored."
+              : "Tap the heart on a product to save it here. Your wishlist stays in this browser."
+          }
         />
       )}
     </>

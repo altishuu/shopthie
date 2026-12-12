@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { products } from "../../src/data/products";
 
 // The dedicated config starts an isolated loopback provider; normal browser runs never use it.
 test.skip(process.env.SHOPTHIE_CATALOG_BROWSER_TEST !== "1", "managed catalog fixture config only");
@@ -133,9 +134,11 @@ test("over-precision USD is rejected without changing the saved price", async ({
   baseURL,
 }) => {
   const response = await request.get("http://127.0.0.1:3132/test/session/owner");
-  await page.context().addCookies([
-    { name: "shopthie-auth", value: await response.text(), url: baseURL!, httpOnly: true },
-  ]);
+  await page
+    .context()
+    .addCookies([
+      { name: "shopthie-auth", value: await response.text(), url: baseURL!, httpOnly: true },
+    ]);
   await page.goto("/admin/products");
   const price = page.getByLabel("Display price (USD)");
   const status = page.getByRole("region", { name: "Products" }).getByRole("status");
@@ -215,6 +218,111 @@ test("an unavailable managed snapshot hides prices and keeps saved identifiers i
   await expect(page.locator("[data-cart-subtotal]")).toBeVisible();
 });
 
+test("hiding preserves saved IDs, excludes them from commerce, and restores the original URL", async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+  await page
+    .context()
+    .addCookies([
+      { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+    ]);
+  const [hidden, visible] = products;
+  const url = `/products/${hidden.slug}`;
+  const card = `[data-product-card="${hidden.slug}"]`;
+  const saved = {
+    ...state,
+    cart: [
+      ...state.cart,
+      { productId: visible.id, variantId: visible.variants[0].id, quantity: 1 },
+    ],
+    wishlist: [...state.wishlist, visible.id],
+  };
+  const guest = await browser.newContext({ baseURL });
+  const store = await guest.newPage();
+  const stale = await page.context().newPage();
+  const noScript = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    await store.goto("/shop");
+    await expect(store.locator(card)).toBeVisible();
+    await store.evaluate(
+      ([key, data]) => localStorage.setItem(key, data),
+      [storageKey, JSON.stringify(saved)],
+    );
+    await page.goto("/admin/products");
+    await stale.goto("/admin/products");
+    await page.bringToFront();
+    const hide = page.getByRole("button", { name: "Hide product", exact: true });
+    await expect(hide).toBeEnabled();
+    await hide.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Product hidden.", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Hidden from the storefront/)).toBeVisible();
+    await stale.getByRole("button", { name: "Hide product" }).click();
+    await expect(stale.getByText(/this product has changed/i)).toBeVisible();
+    await stale.getByRole("button", { name: "Reload saved values" }).click();
+    await expect(stale.getByRole("button", { name: "Restore product" })).toBeEnabled();
+
+    const guestNoJS = await noScript.newPage();
+    const notFound = await guestNoJS.goto(url);
+    expect(notFound?.status()).toBe(404);
+    await expect(guestNoJS.locator(".product-title")).toHaveCount(0);
+    expect((await store.goto(url))?.status()).toBe(404);
+    await expect(store.getByRole("heading", { name: /Nothing here/ })).toBeVisible();
+    await guestNoJS.goto("/");
+    await expect(guestNoJS.locator(`main a[href="${url}"]`)).toHaveCount(0);
+    await expect(guestNoJS.locator("main")).not.toContainText(hidden.name);
+    await guestNoJS.goto("/collections/headphones");
+    await expect(guestNoJS.locator(card)).toHaveCount(0);
+    await expect(guestNoJS.locator(`[data-product-card="${visible.slug}"]`)).toBeVisible();
+
+    await store.goto("/shop");
+    await expect(store.locator(card)).toHaveCount(0);
+    await expect(store.locator("#bag-count")).toHaveText("1 item in your demo bag");
+    await store.getByRole("button", { name: "Open bag" }).click();
+    const bag = store.getByRole("dialog");
+    await expect(bag.locator("[data-cart-line]")).toHaveCount(1);
+    await expect(bag.locator(`[data-cart-subtotal="${visible.priceMinor}"]`)).toBeVisible();
+    await store.goto("/checkout");
+    await expect(store.locator(".checkout-item")).toHaveCount(1);
+    await expect(store.locator(".checkout-summary")).not.toContainText(hidden.name);
+    await store.goto("/wishlist");
+    await expect(store.locator(card)).toHaveCount(0);
+    await expect(store.getByText("1 saved product", { exact: true })).toBeVisible();
+    expect(await store.evaluate((key) => localStorage.getItem(key), storageKey)).toBe(
+      JSON.stringify(saved),
+    );
+
+    await request.post("http://127.0.0.1:3132/test/public/off");
+    expect((await guestNoJS.goto(url))?.status()).toBe(200);
+    await expect(guestNoJS.getByText(/product catalog is temporarily unavailable/i)).toBeVisible();
+    await request.post("http://127.0.0.1:3132/test/public/on");
+
+    await store.goto("/cart");
+    await store.getByRole("button", { name: new RegExp(`Remove ${visible.name}`) }).click();
+    await expect(store.getByText(/Hidden items are still saved/i)).toBeVisible();
+    await expect(store.locator("[data-cart-subtotal]")).toHaveCount(0);
+    expect(
+      await store.evaluate((key) => JSON.parse(localStorage.getItem(key)!).cart, storageKey),
+    ).toEqual(state.cart);
+
+    await page.getByRole("button", { name: "Restore product" }).click();
+    await expect(page.getByText("Product restored.", { exact: true })).toBeVisible();
+    expect((await guestNoJS.goto(url))?.status()).toBe(200);
+    await expect(guestNoJS.getByRole("heading", { name: hidden.name, exact: true })).toBeVisible();
+    await store.reload();
+    await expect(store.locator(`[data-cart-subtotal="${hidden.priceMinor}"]`)).toBeVisible();
+    await store.goto("/wishlist");
+    await expect(store.locator(card)).toBeVisible();
+  } finally {
+    await request.post("http://127.0.0.1:3132/test/public/on");
+    await Promise.all([guest.close(), stale.close(), noScript.close()]);
+  }
+});
+
 test("Admin and Customer cannot open the editor, and guests are sent to login", async ({
   page,
   baseURL,
@@ -235,5 +343,8 @@ test("Admin and Customer cannot open the editor, and guests are sent to login", 
     await expect(alert).toBeVisible();
     await expect(alert).toHaveText("Catalog editing is not available to this account.");
     await expect(products.getByRole("button", { name: "Save product" })).toHaveCount(0);
+    await expect(
+      products.getByRole("button", { name: /hide product|restore product/i }),
+    ).toHaveCount(0);
   }
 });

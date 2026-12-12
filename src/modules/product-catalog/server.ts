@@ -1,5 +1,7 @@
 import "server-only";
+import { cache } from "react";
 import { connection } from "next/server";
+import { products } from "@/data/products";
 import { readBackendConfig } from "@/platform/config/backend";
 import { createIdentityClient } from "@/platform/supabase/server";
 import { getStaffPageState } from "@/modules/staff/server";
@@ -7,6 +9,7 @@ import type { StaffPageState } from "@/modules/staff/types";
 import {
   applyCatalog,
   parseEdit,
+  parseVisibility,
   readCatalogRows,
   type CatalogEditorRow,
   type CatalogSaveResult,
@@ -21,14 +24,17 @@ export function catalogMode() {
       : "invalid";
 }
 
-export async function readPublicCatalog() {
-  if (catalogMode() !== "managed") return null;
+// One snapshot per server render for the layout and route visibility checks.
+export const readStorefrontCatalog = cache(async () => {
+  const mode = catalogMode();
+  if (mode === "fixture") return products;
+  if (mode !== "managed") return null;
   await connection();
   const config = readBackendConfig(process.env);
   if (config.status !== "configured") return null;
   try {
     // No cookie, bearer session, staff call, or service credential is used for guest reads.
-    const response = await fetch(new URL("/rest/v1/rpc/shopthie_catalog_public", config.url), {
+    const response = await fetch(new URL("/rest/v1/rpc/shopthie_catalog_snapshot", config.url), {
       headers: { apikey: config.publishableKey, accept: "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(4000),
@@ -39,36 +45,45 @@ export async function readPublicCatalog() {
   } catch {
     return null;
   }
-}
+});
 
 export async function readCatalogEditor(staff: StaffPageState): Promise<CatalogEditorRow[] | null> {
   if (staff.status !== "ready" || staff.entry.role !== "owner" || catalogMode() !== "managed")
     return null;
   try {
     const client = await createIdentityClient();
-    const { data, error } = await client.rpc("shopthie_catalog_editor");
+    const { data, error } = await client.rpc("shopthie_catalog_editor_v2");
     return error ? null : readCatalogRows(data, true);
   } catch {
     return null;
   }
 }
 
-export async function updateCatalogProduct(form: FormData): Promise<CatalogSaveResult> {
+export async function updateCatalogProduct(
+  form: FormData,
+  operation: "display" | "visibility",
+): Promise<CatalogSaveResult> {
   if (catalogMode() !== "managed") return "unavailable";
   const staff = await getStaffPageState();
   if (staff.status === "unavailable") return "unavailable";
   if (staff.status !== "ready" || staff.entry.role !== "owner") return "denied";
-  const edit = parseEdit(form);
+  const edit = operation === "display" ? parseEdit(form) : parseVisibility(form);
   if (!edit) return "invalid";
   try {
     const client = await createIdentityClient(true);
-    const { data, error } = await client.rpc("shopthie_catalog_update", {
-      p_id: edit.id,
-      p_revision: edit.revision,
-      p_name: edit.name,
-      p_description: edit.description,
-      p_price_minor: edit.priceMinor,
-    });
+    const identity = { p_id: edit.id, p_revision: edit.revision };
+    const { data, error } =
+      "hidden" in edit
+        ? await client.rpc("shopthie_catalog_set_visibility", {
+            ...identity,
+            p_hidden: edit.hidden,
+          })
+        : await client.rpc("shopthie_catalog_update", {
+            ...identity,
+            p_name: edit.name,
+            p_description: edit.description,
+            p_price_minor: edit.priceMinor,
+          });
     if (error) return error.code === "42501" ? "denied" : "unavailable";
     if (data === "saved" || data === "unchanged" || data === "invalid" || data === "stale")
       return data;

@@ -21,7 +21,7 @@ async function ProductEditorContent() {
   return products ? (
     <>
       <p className="identity-description">
-        Edit the name, description and USD display price of an existing product.
+        Edit an existing product’s name, description and USD display price, or hide and restore it.
       </p>
       <CatalogEditor products={products} />
     </>

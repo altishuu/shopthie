@@ -157,6 +157,7 @@ function providerWorld(locks?: import("../../src/lib/commerce-persistence.ts").C
             dirty = false;
             const tree = providerModule.exports.CommerceProvider({
               catalog: products,
+              commerceProducts: products,
               children: null,
             });
             value = tree.props.value;
@@ -190,7 +191,11 @@ function providerWorld(locks?: import("../../src/lib/commerce-persistence.ts").C
     }).outputText;
     const providerModule = {
       exports: {} as {
-        CommerceProvider: (props: { catalog: typeof products; children: null }) => {
+        CommerceProvider: (props: {
+          catalog: typeof products;
+          commerceProducts: typeof products;
+          children: null;
+        }) => {
           props: { value: Value };
         };
       },
@@ -209,7 +214,7 @@ function providerWorld(locks?: import("../../src/lib/commerce-persistence.ts").C
             jsx: (type: unknown, props: unknown) => ({ type, props }),
             jsxs: (type: unknown, props: unknown) => ({ type, props }),
           };
-        if (name === "@/data/products") return { products };
+
         if (name === "@/lib/cart") return cart;
         if (name === "@/lib/commerce-persistence")
           return require("../../src/lib/commerce-persistence.ts");

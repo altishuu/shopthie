@@ -2,6 +2,7 @@ import Image from "next/image";
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
+import { readStorefrontCatalog } from "@/modules/product-catalog/server";
 import {
   ConsideredEdit,
   ListeningInterlude,
@@ -13,6 +14,7 @@ const categories = [
   {
     title: "Headphones",
     slug: "headphones",
+    product: "apple-airpods-max",
     model: "Apple AirPods Max",
     src: "/images/products/apple-airpods-max-detail.jpg",
     alt: "A close photograph of Apple AirPods Max on a dark surface",
@@ -23,6 +25,7 @@ const categories = [
   {
     title: "Earbuds",
     slug: "earbuds",
+    product: "apple-airpods-pro-2nd-gen",
     model: "Apple AirPods Pro · 2nd generation",
     src: "/images/products/apple-airpods-pro-2nd-gen.jpg",
     alt: "Apple AirPods Pro second-generation earbuds beside their charging case",
@@ -33,6 +36,7 @@ const categories = [
   {
     title: "Smartphones",
     slug: "smartphones",
+    product: "google-pixel-8",
     model: "Google Pixel 8 · Rose",
     src: "/images/products/google-pixel-8-rose.jpg",
     alt: "The Rose Google Pixel 8 photographed from the rear at an angle",
@@ -43,6 +47,7 @@ const categories = [
   {
     title: "Speakers",
     slug: "speakers",
+    product: "jbl-flip-3",
     model: "JBL Flip 3",
     src: "/images/products/jbl-flip-3.jpg",
     alt: "A teal JBL Flip 3 speaker with a carrying cord, resting on wood",
@@ -52,7 +57,10 @@ const categories = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const catalog = await readStorefrontCatalog();
+  const hasProduct = (slug: string) => catalog?.some((product) => product.slug === slug);
+  const showFlagship = hasProduct("apple-airpods-max");
   return (
     <main id="main" tabIndex={-1}>
       <section
@@ -81,31 +89,35 @@ export default function Home() {
             <a className="pill-link" href="#collection">
               Explore the edit <ArrowRight size={17} aria-hidden="true" />
             </a>
-            <Link className="hero-secondary" href="/products/apple-airpods-max">
-              Shop AirPods Max <ArrowUpRight size={14} aria-hidden="true" />
-            </Link>
-          </div>
-          <div className="hero-visual">
-            <span className="photo-label">IN FOCUS / APPLE AIRPODS MAX</span>
-            <div className="hero-product">
-              <Image
-                src="/images/products/hero-apple-airpods-max.jpg"
-                alt="Apple AirPods Max headphones with metallic earcups reflected on a black surface"
-                fill
-                sizes="(max-width: 760px) 90vw, 48vw"
-                preload
-              />
-            </div>
-            <div className="product-note">
-              <Link href="/products/apple-airpods-max">
-                <strong>Lose yourself in the listening.</strong>
-                <span>Explore Apple AirPods Max ↗</span>
+            {showFlagship && (
+              <Link className="hero-secondary" href="/products/apple-airpods-max">
+                Shop AirPods Max <ArrowUpRight size={14} aria-hidden="true" />
               </Link>
-            </div>
-            <a className="photo-credit-link" href="#credits">
-              Photography credits <ArrowUpRight size={11} aria-hidden="true" />
-            </a>
+            )}
           </div>
+          {showFlagship && (
+            <div className="hero-visual">
+              <span className="photo-label">IN FOCUS / APPLE AIRPODS MAX</span>
+              <div className="hero-product">
+                <Image
+                  src="/images/products/hero-apple-airpods-max.jpg"
+                  alt="Apple AirPods Max headphones with metallic earcups reflected on a black surface"
+                  fill
+                  sizes="(max-width: 760px) 90vw, 48vw"
+                  preload
+                />
+              </div>
+              <div className="product-note">
+                <Link href="/products/apple-airpods-max">
+                  <strong>Lose yourself in the listening.</strong>
+                  <span>Explore Apple AirPods Max ↗</span>
+                </Link>
+              </div>
+              <a className="photo-credit-link" href="#credits">
+                Photography credits <ArrowUpRight size={11} aria-hidden="true" />
+              </a>
+            </div>
+          )}
         </div>
         <div className="hero-bottom">
           <a className="hero-scroll" href="#introduction">
@@ -131,35 +143,37 @@ export default function Home() {
             <span>Objects that earn their place in your everyday.</span>
           </h2>
         </header>
-        <div id="sound" className="story-grid featured-ritual">
-          <figure className="story-image featured-photo">
-            <Image
-              src="/images/products/apple-airpods-pro-2nd-gen.jpg"
-              alt="Second-generation AirPods Pro earbuds and their charging case, photographed together"
-              fill
-              sizes="(max-width: 760px) 90vw, 48vw"
-            />
-          </figure>
-          <div className="story-copy">
-            <p className="eyebrow">Apple / AirPods Pro · 2nd generation</p>
-            <h3>
-              Small things.
-              <br />
-              Familiar rituals.
-            </h3>
-            <p>
-              A favourite track. A pause between places. A little room for yourself. Begin with the
-              objects that already belong in your day.
-            </p>
-            <Link className="pill-link" href="/products/apple-airpods-pro-2nd-gen">
-              Explore AirPods Pro <ArrowUpRight size={17} aria-hidden="true" />
-            </Link>
-            <p className="feature-note">
-              The photographed second-generation model. No charging-connector version is inferred.{" "}
-              <a href="#credit-airpods-pro">Photography credits</a>
-            </p>
+        {hasProduct("apple-airpods-pro-2nd-gen") && (
+          <div id="sound" className="story-grid featured-ritual">
+            <figure className="story-image featured-photo">
+              <Image
+                src="/images/products/apple-airpods-pro-2nd-gen.jpg"
+                alt="Second-generation AirPods Pro earbuds and their charging case, photographed together"
+                fill
+                sizes="(max-width: 760px) 90vw, 48vw"
+              />
+            </figure>
+            <div className="story-copy">
+              <p className="eyebrow">Apple / AirPods Pro · 2nd generation</p>
+              <h3>
+                Small things.
+                <br />
+                Familiar rituals.
+              </h3>
+              <p>
+                A favourite track. A pause between places. A little room for yourself. Begin with
+                the objects that already belong in your day.
+              </p>
+              <Link className="pill-link" href="/products/apple-airpods-pro-2nd-gen">
+                Explore AirPods Pro <ArrowUpRight size={17} aria-hidden="true" />
+              </Link>
+              <p className="feature-note">
+                The photographed second-generation model. No charging-connector version is inferred.{" "}
+                <a href="#credit-airpods-pro">Photography credits</a>
+              </p>
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
       <ConsideredEdit />
@@ -196,44 +210,46 @@ export default function Home() {
         </div>
       </section>
 
-      <section
-        id="weekend-edit"
-        data-home-chapter
-        className="editorial-feature container"
-        aria-labelledby="weekend-title"
-      >
-        <div className="editorial-feature-copy">
-          <p className="eyebrow">06 / Notes from the edit</p>
-          <h2 id="weekend-title">A change of scene.</h2>
-          <p>
-            Same favourite record. A different corner of the day. Take a look beyond the headphones,
-            starting with the photographed JBL Flip 3.
-          </p>
-          <Link className="pill-link" href="/products/jbl-flip-3">
-            Explore JBL Flip 3 <ArrowUpRight size={17} aria-hidden="true" />
-          </Link>
-          <Link className="text-link" href="/collections/speakers">
-            The speaker edit <ArrowRight size={16} aria-hidden="true" />
-          </Link>
-          <span className="demo-label">An earlier-model editorial selection. No live offer.</span>
-        </div>
-        <figure className="editorial-feature-figure">
-          <div className="editorial-feature-photo">
-            <Image
-              src="/images/products/jbl-flip-3.jpg"
-              alt="Teal JBL Flip 3 and carrying cord on a warm wooden surface"
-              fill
-              sizes="(max-width: 760px) 90vw, 55vw"
-            />
+      {hasProduct("jbl-flip-3") && (
+        <section
+          id="weekend-edit"
+          data-home-chapter
+          className="editorial-feature container"
+          aria-labelledby="weekend-title"
+        >
+          <div className="editorial-feature-copy">
+            <p className="eyebrow">06 / Notes from the edit</p>
+            <h2 id="weekend-title">A change of scene.</h2>
+            <p>
+              Same favourite record. A different corner of the day. Take a look beyond the
+              headphones, starting with the photographed JBL Flip 3.
+            </p>
+            <Link className="pill-link" href="/products/jbl-flip-3">
+              Explore JBL Flip 3 <ArrowUpRight size={17} aria-hidden="true" />
+            </Link>
+            <Link className="text-link" href="/collections/speakers">
+              The speaker edit <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+            <span className="demo-label">An earlier-model editorial selection. No live offer.</span>
           </div>
-          <figcaption>
-            <span>JBL Flip 3 / A photographic study</span>
-            <a href="#credit-jbl-flip-3">
-              Image credits <ArrowUpRight size={12} aria-hidden="true" />
-            </a>
-          </figcaption>
-        </figure>
-      </section>
+          <figure className="editorial-feature-figure">
+            <div className="editorial-feature-photo">
+              <Image
+                src="/images/products/jbl-flip-3.jpg"
+                alt="Teal JBL Flip 3 and carrying cord on a warm wooden surface"
+                fill
+                sizes="(max-width: 760px) 90vw, 55vw"
+              />
+            </div>
+            <figcaption>
+              <span>JBL Flip 3 / A photographic study</span>
+              <a href="#credit-jbl-flip-3">
+                Image credits <ArrowUpRight size={12} aria-hidden="true" />
+              </a>
+            </figcaption>
+          </figure>
+        </section>
+      )}
 
       <section
         id="collection"
@@ -251,19 +267,21 @@ export default function Home() {
         <div className="collection-grid">
           {categories.map((category, index) => (
             <article className={`collection-card ${category.className}`} key={category.title}>
-              <Link
-                className="collection-image category-image-link"
-                href={`/collections/${category.slug}`}
-                aria-label={`Explore ${category.title.toLowerCase()}`}
-              >
-                <span className="card-index">0{index + 1} / THE EDIT</span>
-                <Image
-                  src={category.src}
-                  alt={category.alt}
-                  fill
-                  sizes="(max-width: 390px) 90vw, (max-width: 760px) 44vw, 46vw"
-                />
-              </Link>
+              {hasProduct(category.product) && (
+                <Link
+                  className="collection-image category-image-link"
+                  href={`/collections/${category.slug}`}
+                  aria-label={`Explore ${category.title.toLowerCase()}`}
+                >
+                  <span className="card-index">0{index + 1} / THE EDIT</span>
+                  <Image
+                    src={category.src}
+                    alt={category.alt}
+                    fill
+                    sizes="(max-width: 390px) 90vw, (max-width: 760px) 44vw, 46vw"
+                  />
+                </Link>
+              )}
               <div className="card-category">
                 <h3>
                   <Link href={`/collections/${category.slug}`}>
@@ -273,12 +291,16 @@ export default function Home() {
                 </h3>
                 <span>The {category.title === "Smartphones" ? "connected" : "listening"} edit</span>
               </div>
-              <p className="card-model">{category.model}</p>
-              <details>
-                <summary>About this selection</summary>
-                <p>{category.note}</p>
-                <a href={`#credit-${category.credit}`}>Photograph source and license</a>
-              </details>
+              {hasProduct(category.product) && (
+                <>
+                  <p className="card-model">{category.model}</p>
+                  <details>
+                    <summary>About this selection</summary>
+                    <p>{category.note}</p>
+                    <a href={`#credit-${category.credit}`}>Photograph source and license</a>
+                  </details>
+                </>
+              )}
             </article>
           ))}
         </div>

@@ -26,6 +26,12 @@ const update = (parameters: unknown[]) =>
     parameters,
   );
 const edit = (revision = 0) => update([id, revision, "Fixture name", "Fixture description", 12345]);
+const visibility = (revision: number, hidden: boolean, productId = id) =>
+  db.query<{ result: string }>("select public.shopthie_catalog_set_visibility($1,$2,$3) result", [
+    productId,
+    revision,
+    hidden,
+  ]);
 
 before(async () => {
   db = await fixture();
@@ -34,6 +40,9 @@ before(async () => {
   await db.exec("reset role");
   await provision(db, customer);
   await db.exec(await readFile(new URL(migration, directory), "utf8"));
+  await db.exec(
+    await readFile(new URL("20261109171000_product_visibility.sql", directory), "utf8"),
+  );
 });
 after(async () => {
   await db?.close();
@@ -54,6 +63,69 @@ async function denied(run: () => Promise<unknown>) {
   await db.exec("rollback to denied; release savepoint denied");
 }
 const asOwner = () => asActor(db, "authenticated", { sub: owner, aal: "aal2" });
+
+test("hide and restore share the edit revision and audit without leaking hidden display fields", () =>
+  isolated(async () => {
+    await asOwner();
+    assert.equal((await visibility(0, true)).rows[0].result, "saved");
+    assert.equal((await visibility(0, false)).rows[0].result, "stale");
+    assert.equal((await visibility(1, true)).rows[0].result, "unchanged");
+    assert.equal((await visibility(0, true, "missing")).rows[0].result, "invalid");
+    assert.equal((await edit()).rows[0].result, "stale");
+    const ownerRow = () =>
+      db.query("select id, hidden, revision from public.shopthie_catalog_editor_v2() where id=$1", [
+        id,
+      ]);
+    assert.deepEqual((await ownerRow()).rows, [{ id, hidden: true, revision: 1 }]);
+    await asActor(db, "anon");
+    assert.equal((await publicRows()).rows.length, products.length - 1);
+    const snapshot = async () =>
+      (
+        await db.query<{ result: { id: string }[] }>(
+          "select public.shopthie_catalog_snapshot() result",
+        )
+      ).rows[0].result;
+    const hidden = await snapshot();
+    assert.equal(hidden.length, products.length);
+    assert.deepEqual(
+      hidden.find((row) => row.id === id),
+      { id, hidden: true },
+    );
+    await asOwner();
+    assert.equal((await edit(1)).rows[0].result, "saved");
+    assert.deepEqual((await ownerRow()).rows, [{ id, hidden: true, revision: 2 }]);
+    assert.equal((await visibility(1, false)).rows[0].result, "stale");
+    assert.equal((await visibility(2, false)).rows[0].result, "saved");
+    await asActor(db, "anon");
+    assert.deepEqual(
+      (await snapshot()).find((row) => row.id === id),
+      {
+        id,
+        name: "Fixture name",
+        description: "Fixture description",
+        price_minor: 12345,
+        currency: "USD",
+      },
+    );
+    await db.exec("reset role");
+    assert.deepEqual(
+      (
+        await db.query(
+          "select product_id, actor_id, revision, changed_fields from shopthie_private.catalog_audit order by revision",
+        )
+      ).rows,
+      [
+        { product_id: id, actor_id: owner, revision: 1, changed_fields: ["hidden"] },
+        {
+          product_id: id,
+          actor_id: owner,
+          revision: 2,
+          changed_fields: ["name", "description", "price_minor"],
+        },
+        { product_id: id, actor_id: owner, revision: 3, changed_fields: ["restored"] },
+      ],
+    );
+  }));
 
 test("catalog migration seeds exactly the fixture and guests read only public fields", () =>
   isolated(async () => {
@@ -76,6 +148,7 @@ test("edits start disabled; an enabled actual edit is revisioned and audited whi
   isolated(async () => {
     await asOwner();
     await denied(() => edit());
+    await denied(() => visibility(0, true));
     await db.exec(`reset role; ${enable}`);
     await asOwner();
     assert.equal((await edit()).rows[0].result, "saved");
@@ -117,12 +190,15 @@ test("Guest, Customer, Admin, and an insufficiently verified Owner cannot read r
     ]) {
       await asActor(db, actor ? "authenticated" : "anon", actor ?? {});
       await denied(editorRows);
+      await denied(() => db.query("select * from public.shopthie_catalog_editor_v2()"));
       await denied(() => edit());
+      await denied(() => visibility(0, true));
     }
     await asOwner();
     assert.equal((await editorRows()).rows.length, products.length);
     await denied(() => db.query("select * from shopthie_private.catalog_audit"));
     await denied(() => db.exec("update shopthie_private.catalog_products set price_minor=1"));
+    await denied(() => db.exec("delete from shopthie_private.catalog_hidden_products"));
     for (const revoke of [
       `delete from auth.mfa_factors where id='${factor}'`,
       "delete from shopthie_private.app_role_permissions where permission_id='catalog.edit'",
@@ -131,6 +207,7 @@ test("Guest, Customer, Admin, and an insufficiently verified Owner cannot read r
       await db.exec(revoke);
       await asOwner();
       await denied(() => edit());
+      await denied(() => visibility(0, true));
       await db.exec("rollback to revoked; release savepoint revoked");
     }
   }));
@@ -176,6 +253,9 @@ test("a rejected or suppressed audit insert rolls back catalog values and revisi
       await db.exec("savepoint attempted_edit");
       await assert.rejects(() => edit(), { code: "P0001" });
       await db.exec("rollback to attempted_edit");
+      await assert.rejects(() => visibility(0, true), { code: "P0001" });
+      await db.exec("rollback to attempted_edit");
+      assert.equal((await publicRows()).rows.length, products.length);
       assert.deepEqual(
         (
           await db.query(

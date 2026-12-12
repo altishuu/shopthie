@@ -292,6 +292,8 @@ export function NewPerspective() {
   const { products } = useCommerce();
   const perspectivesRef = useRef<HTMLElement>(null);
   useEditorialReveals(perspectivesRef);
+  const selections = matchSelections(perspectives, products);
+  const names = selections.map(({ product }) => product.name).join(" and ");
   return (
     <section
       ref={perspectivesRef}
@@ -312,8 +314,10 @@ export function NewPerspective() {
         </div>
         <div className="hs-header-aside">
           <p>
-            A softer colour. A different angle. Pixel 8 and iPhone 15, revisited—not the latest
-            models, just another way to see the everyday.
+            A softer colour. A different angle.{" "}
+            {names
+              ? `${names}, revisited—another way to see the everyday.`
+              : "Another way to see the everyday."}
           </p>
           <Link className="hs-text-link" href="/collections/smartphones">
             Explore the phone edit <ArrowUpRight size={16} aria-hidden="true" />
@@ -322,7 +326,7 @@ export function NewPerspective() {
       </header>
 
       <div className="hs-perspective-diptych">
-        {matchSelections(perspectives, products).map(({ product, caption, treatment }, index) => {
+        {selections.map(({ product, caption, treatment }, index) => {
           const image = product.images[0];
           return (
             <article className={`hs-perspective hs-perspective--${treatment}`} key={product.id}>

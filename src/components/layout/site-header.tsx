@@ -19,9 +19,10 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const mobileNav = useRef<HTMLElement>(null);
-  const { state, ready: storeReady, openCart } = useCommerce();
+  const { state, ready: storeReady, openCart, catalogAvailable } = useCommerce();
   const motionReady = useMotionReady();
   const ready = storeReady && motionReady;
+  const bagCount = cartCount(state.cart);
 
   useGSAP(
     () => {
@@ -103,7 +104,9 @@ export function SiteHeader() {
           </Link>
           <Link className="icon-button header-wishlist" href="/wishlist" aria-label="Wishlist">
             <Heart size={18} aria-hidden="true" />
-            <span className="visually-hidden">{state.wishlist.length} saved products</span>
+            {catalogAvailable && (
+              <span className="visually-hidden">{state.wishlist.length} saved products</span>
+            )}
           </Link>
           <button
             className="bag-button"
@@ -117,10 +120,12 @@ export function SiteHeader() {
           >
             <ShoppingBag size={17} aria-hidden="true" />
             <span className="bag-label">Bag</span>
-            <span aria-hidden="true">{cartCount(state.cart)}</span>
+            {catalogAvailable && <span aria-hidden="true">{bagCount}</span>}
           </button>
           <span id="bag-count" className="visually-hidden">
-            {cartCount(state.cart)} items in your demo bag
+            {catalogAvailable
+              ? `${bagCount} ${bagCount === 1 ? "item" : "items"} in your demo bag`
+              : "Bag count unavailable"}
           </span>
           <button
             ref={toggle}

@@ -4,7 +4,13 @@ import { refresh } from "next/cache";
 import { updateCatalogProduct } from "./server";
 
 export async function saveCatalogProduct(form: FormData) {
-  const result = await updateCatalogProduct(form);
+  const result = await updateCatalogProduct(form, "display");
+  if (result === "saved") refresh();
+  return result;
+}
+
+export async function setCatalogVisibility(form: FormData) {
+  const result = await updateCatalogProduct(form, "visibility");
   if (result === "saved") refresh();
   return result;
 }

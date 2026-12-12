@@ -21,8 +21,11 @@ const customer = "00000000-0000-4000-8000-000000000099";
 await provision(db, customer);
 const migration = new URL("20261109170000_product_catalog.sql", directory);
 await db.exec(await readFile(migration, "utf8"));
+await db.exec(await readFile(new URL("20261109171000_product_visibility.sql", directory), "utf8"));
 await db.exec("update shopthie_private.app_modules set enabled=true where id='product_catalog'");
-await db.exec("create temporary table catalog_seed as select * from shopthie_private.catalog_products");
+await db.exec(
+  "create temporary table catalog_seed as select * from shopthie_private.catalog_products",
+);
 
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const sessions = Object.entries({ owner, admin: target, customer }).map(([role, id]) => {
@@ -51,12 +54,17 @@ const sessions = Object.entries({ owner, admin: target, customer }).map(([role, 
 });
 
 const identifier = ["p_id", "p_revision", "p_name", "p_description", "p_price_minor"];
+const visibility = ["p_id", "p_revision", "p_hidden"];
 const rpc = new Map([
   ["shopthie_actor_context", "select * from public.shopthie_actor_context()"],
   ["shopthie_staff_entry", "select * from public.shopthie_staff_entry()"],
-  ["shopthie_catalog_public", "select * from public.shopthie_catalog_public()"],
-  ["shopthie_catalog_editor", "select * from public.shopthie_catalog_editor()"],
+  ["shopthie_catalog_snapshot", "select public.shopthie_catalog_snapshot() result"],
+  ["shopthie_catalog_editor_v2", "select * from public.shopthie_catalog_editor_v2()"],
   ["shopthie_catalog_update", "select public.shopthie_catalog_update($1,$2,$3,$4,$5) result"],
+  [
+    "shopthie_catalog_set_visibility",
+    "select public.shopthie_catalog_set_visibility($1,$2,$3) result",
+  ],
 ]);
 let queue: Promise<unknown> = Promise.resolve();
 let publicAvailable = true;
@@ -68,14 +76,16 @@ createServer(async (req, res) => {
   const path = req.url?.split("?")[0] ?? "";
   if (path === "/test/ready") return send(200, true);
   if (req.method === "POST" && path === "/test/reset-catalog") {
-    const reset = queue.then(() => db.transaction(async (tx) => {
-      await tx.exec(`
-        truncate shopthie_private.catalog_audit;
+    const reset = queue.then(() =>
+      db.transaction(async (tx) => {
+        await tx.exec(`
+        truncate shopthie_private.catalog_audit, shopthie_private.catalog_hidden_products;
         update shopthie_private.catalog_products p
           set name = s.name, description = s.description, price_minor = s.price_minor, revision = s.revision
           from pg_temp.catalog_seed s where p.id = s.id;
       `);
-    }));
+      }),
+    );
     queue = reset.catch(() => undefined);
     try {
       await reset;
@@ -100,7 +110,7 @@ createServer(async (req, res) => {
   const sql = rpc.get(name);
   if (!path.startsWith("/rest/v1/rpc/") || !sql)
     return send(404, { message: "TEST: unknown endpoint" });
-  if (name === "shopthie_catalog_public") {
+  if (name === "shopthie_catalog_snapshot") {
     if (
       req.method !== "GET" ||
       req.headers.authorization ||
@@ -117,12 +127,18 @@ createServer(async (req, res) => {
     try {
       await asActor(db, session ? "authenticated" : "anon", session?.claims);
       const body = raw ? JSON.parse(raw) : {};
-      const { rows } = await db.query<{ result: string }>(
+      const keys =
+        name === "shopthie_catalog_update"
+          ? identifier
+          : name === "shopthie_catalog_set_visibility"
+            ? visibility
+            : [];
+      const { rows } = await db.query<{ result: unknown }>(
         sql,
-        name === "shopthie_catalog_update" ? identifier.map((key) => body[key]) : [],
+        keys.map((key) => body[key]),
       );
       await db.exec("commit");
-      send(200, name === "shopthie_catalog_update" ? rows[0].result : rows);
+      send(200, keys.length || name === "shopthie_catalog_snapshot" ? rows[0].result : rows);
     } catch (error) {
       await db.exec("rollback");
       const code = (error as { code?: string }).code;

@@ -7,7 +7,7 @@ import { CommerceOverlays } from "@/components/cart/commerce-overlays";
 import { MotionExperience } from "@/providers/motion-experience";
 import { bootVeilCss, noScriptBootFallback } from "@/lib/boot-veil";
 import { products } from "@/data/products";
-import { catalogMode, readPublicCatalog } from "@/modules/product-catalog/server";
+import { readStorefrontCatalog } from "@/modules/product-catalog/server";
 import type { Product } from "@/types/product";
 import "lenis/dist/lenis.css";
 import "./globals.css";
@@ -34,6 +34,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+const commerceProducts = products.map(({ id, variants }) => ({
+  id,
+  variants: variants.map(({ id, demoStock }) => ({ id, demoStock })),
+}));
+
 function StoreShell({
   catalog,
   children,
@@ -42,7 +47,7 @@ function StoreShell({
   children: React.ReactNode;
 }) {
   return (
-    <CommerceProvider catalog={catalog}>
+    <CommerceProvider catalog={catalog} commerceProducts={commerceProducts}>
       <MotionExperience>
         <SiteHeader />
         {children}
@@ -54,8 +59,7 @@ function StoreShell({
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const mode = catalogMode();
-  const catalog = mode === "fixture" ? products : await readPublicCatalog();
+  const catalog = await readStorefrontCatalog();
   return (
     <html lang="en" className={`${display.variable} ${body.variable}`}>
       <head>

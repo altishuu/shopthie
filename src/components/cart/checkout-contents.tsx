@@ -11,7 +11,7 @@ import { useCommerce } from "@/providers/commerce-provider";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export function CheckoutContents() {
-  const { state, ready, products, catalogAvailable } = useCommerce();
+  const { state, ready, products, catalogAvailable, retainedBag } = useCommerce();
   const [complete, setComplete] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -52,7 +52,11 @@ export function CheckoutContents() {
       ) : !state.cart.length ? (
         <EmptyState
           title="Nothing to preview yet."
-          description="Choose a product for your bag to explore the checkout demonstration. No purchase will be made."
+          description={
+            retainedBag
+              ? "Hidden items remain saved but cannot be included in this preview."
+              : "Choose a product for your bag to explore the checkout demonstration. No purchase will be made."
+          }
         />
       ) : (
         <div className="checkout-layout">
@@ -80,6 +84,9 @@ export function CheckoutContents() {
           </section>
           <section className="checkout-summary" aria-labelledby="checkout-summary-title">
             <h2 id="checkout-summary-title">Your demo collection</h2>
+            {retainedBag && (
+              <p className="demo-notice">Hidden items remain saved but are not counted.</p>
+            )}
             {state.cart.map((line) => {
               const product = products.find((item) => item.id === line.productId)!;
               const variant = product.variants.find((item) => item.id === line.variantId)!;

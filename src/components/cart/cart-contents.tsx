@@ -91,7 +91,7 @@ function CartLineRow({ line }: { line: CartLine }) {
 }
 
 export function CartContents({ drawer = false }: { drawer?: boolean }) {
-  const { state, ready, closeOverlay, products, catalogAvailable } = useCommerce();
+  const { state, ready, closeOverlay, products, catalogAvailable, retainedBag } = useCommerce();
   if (!catalogAvailable) return <CatalogUnavailable />;
   if (!ready)
     return (
@@ -103,7 +103,11 @@ export function CartContents({ drawer = false }: { drawer?: boolean }) {
     return (
       <EmptyState
         title="A little room for something good."
-        description="Your bag is empty. Take your time and find what fits your everyday."
+        description={
+          retainedBag
+            ? "Hidden items are still saved in this browser and will reappear if restored."
+            : "Your bag is empty. Take your time and find what fits your everyday."
+        }
         onNavigate={closeOverlay}
       />
     );
@@ -114,6 +118,9 @@ export function CartContents({ drawer = false }: { drawer?: boolean }) {
         <p className="cart-item-count" role="status">
           {cartCount(state.cart)} {cartCount(state.cart) === 1 ? "item" : "items"} in your demo bag
         </p>
+        {retainedBag && (
+          <p className="demo-notice">Hidden items remain saved but are not counted.</p>
+        )}
         {state.cart.map((line) => (
           <CartLineRow key={`${line.productId}:${line.variantId}`} line={line} />
         ))}

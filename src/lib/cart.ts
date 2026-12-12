@@ -2,6 +2,10 @@ import type { Product } from "../types/product.ts";
 
 export type CartLine = { productId: string; variantId: string; quantity: number };
 export type CommerceState = { cart: CartLine[]; wishlist: string[] };
+export type CommerceProduct = {
+  id: string;
+  variants: Pick<Product["variants"][number], "id" | "demoStock">[];
+};
 export type CommerceAction =
   | ({ type: "add" } & CartLine)
   | ({ type: "quantity" } & CartLine)
@@ -30,7 +34,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function sanitizeCommerce(value: unknown, products: Product[]): CommerceState {
+function sanitizeCommerce(value: unknown, products: readonly CommerceProduct[]): CommerceState {
   if (!isRecord(value) || !Array.isArray(value.cart) || !Array.isArray(value.wishlist)) {
     return { cart: [], wishlist: [] };
   }
@@ -65,7 +69,10 @@ function sanitizeCommerce(value: unknown, products: Product[]): CommerceState {
   return { cart: state.cart, wishlist };
 }
 
-export function parseCommerce(raw: string | null, products: Product[]): CommerceState {
+export function parseCommerce(
+  raw: string | null,
+  products: readonly CommerceProduct[],
+): CommerceState {
   try {
     const parsed: unknown = JSON.parse(raw ?? "null");
     if (
@@ -119,7 +126,7 @@ export function cartCount(cart: CartLine[]): number {
 export function commerceReducer(
   state: CommerceState,
   action: CommerceAction,
-  products: Product[],
+  products: readonly CommerceProduct[],
 ): CommerceState {
   if (action.type === "hydrate") return sanitizeCommerce(action.state, products);
   if (action.type === "clear-cart") return { ...state, cart: [] };

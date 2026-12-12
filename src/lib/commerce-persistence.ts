@@ -4,9 +4,9 @@ import {
   parseCommerce,
   serializeCommerce,
   type CommerceAction,
+  type CommerceProduct,
   type CommerceState,
 } from "./cart.ts";
-import type { Product } from "../types/product.ts";
 
 export const COMMERCE_STORAGE_KEY = "shopthie-commerce-v1";
 
@@ -20,7 +20,7 @@ export type CommerceLocks = {
 };
 
 type Options = {
-  products: Product[];
+  products: readonly CommerceProduct[];
   storage: { read: () => string | null; write: (value: string) => void };
   locks?: CommerceLocks;
   lockWaitMs?: number;
