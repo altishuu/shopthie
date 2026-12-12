@@ -90,6 +90,52 @@ test("text search is a trimmed case-insensitive substring across brand, name and
   );
 });
 
+test("price bounds use inclusive displayed cents and compose with search, brand and sort", () => {
+  assert.deepEqual(
+    slugs(
+      catalog.filterProducts(products, {
+        query: "airpods",
+        brand: "Apple",
+        minPriceMinor: 19_900,
+        maxPriceMinor: 44_900,
+        sort: "price-desc",
+      }),
+    ),
+    ["apple-airpods-max", "apple-airpods-pro-2nd-gen"],
+  );
+  assert.deepEqual(
+    slugs(catalog.filterProducts(products, { minPriceMinor: 19_901, maxPriceMinor: 44_900 })),
+    ["apple-airpods-max"],
+  );
+  assert.deepEqual(catalog.filterProducts(products, { maxPriceMinor: 0 }), []);
+  assert.equal(catalog.filterProducts(products, { minPriceMinor: 64_900 }).length, 1);
+});
+
+test("price range accepts optional and zero bounds, and parses decimal dollars exactly", () => {
+  assert.deepEqual(catalog.readPriceRange(" 0 ", ""), {
+    minPriceMinor: 0,
+    maxPriceMinor: undefined,
+  });
+  assert.deepEqual(catalog.readPriceRange("", ".29"), {
+    minPriceMinor: undefined,
+    maxPriceMinor: 29,
+  });
+  assert.deepEqual(catalog.readPriceRange("123.45", "123.45"), {
+    minPriceMinor: 12345,
+    maxPriceMinor: 12345,
+  });
+});
+
+test("malformed or reversed ranges do not silently apply either bound", () => {
+  for (const value of ["-1", "NaN", "1e2", "1.001", "$100", "100,00", "90071992547409.92"]) {
+    const range = catalog.readPriceRange(value, "100");
+    assert.ok(range.error, value);
+    assert.equal(range.minPriceMinor, undefined, value);
+    assert.equal(range.maxPriceMinor, undefined, value);
+  }
+  assert.match(catalog.readPriceRange("123.46", "123.45").error ?? "", /must not exceed/);
+});
+
 test("featured is the stable default and unknown-sort fallback without input mutation", () => {
   const input = Object.freeze(
     [

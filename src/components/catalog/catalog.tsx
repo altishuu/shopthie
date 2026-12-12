@@ -16,15 +16,22 @@ import { categoryDefinitions } from "@/data/products";
 import { useCommerce } from "@/providers/commerce-provider";
 import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
 import type { Product } from "@/types/product";
-import { filterProducts } from "@/lib/catalog";
+import { filterProducts, readPriceRange } from "@/lib/catalog";
 import { gsap, Flip, useGSAP, motion } from "@/lib/gsap";
 import { ProductCard } from "@/components/catalog/product-card";
+import { PriceFilter } from "@/components/catalog/price-filter";
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 
 type CatalogURL = { pathname: string; query: string };
 const subscribeToHydration = () => () => {};
 const clientReady = () => true;
 const serverReady = () => false;
+const sortOptions = [
+  ["featured", "Featured"],
+  ["price-asc", "Price: low to high"],
+  ["price-desc", "Price: high to low"],
+  ["name", "Name: A–Z"],
+] as const;
 
 // Request-only route reads must never abort the boundary owning native links.
 // Mount this null observer only after the matching server/first-client render.
@@ -103,11 +110,24 @@ function CatalogListing({
   const searchParams = new URLSearchParams(queryKey);
   const query = searchParams.get("q") || "";
   const category = searchParams.get("category") || initialCategory;
-  const brand = searchParams.get("brand") || "all";
-  const sort = searchParams.get("sort") || "featured";
-  const result = filterProducts(products, { query, category, brand, sort });
   const brands = [...new Set(products.map((product) => product.brand))].sort();
-  const active = query || category !== "all" || brand !== "all" || sort !== "featured";
+  const brandParam = searchParams.get("brand")?.trim().toLowerCase() || "all";
+  const brand = brands.find((name) => name.toLowerCase() === brandParam) ?? brandParam;
+  const unavailableBrand = brand !== "all" && !brands.includes(brand);
+  const sort = sortOptions.find(([value]) => value === searchParams.get("sort"))?.[0] ?? "featured";
+  const minPrice = searchParams.get("minPrice")?.trim() ?? "";
+  const maxPrice = searchParams.get("maxPrice")?.trim() ?? "";
+  const { error: priceError, minPriceMinor, maxPriceMinor } = readPriceRange(minPrice, maxPrice);
+  const result = filterProducts(products, {
+    query,
+    category,
+    brand,
+    sort,
+    minPriceMinor,
+    maxPriceMinor,
+  });
+  const active =
+    query || category !== "all" || brand !== "all" || sort !== "featured" || minPrice || maxPrice;
 
   useGSAP(
     () => {
@@ -212,6 +232,7 @@ function CatalogListing({
       if (value) params.set(key, value);
       else params.delete(key);
     }
+    if (params.toString() === queryKey) return;
     captureLayout(params.toString());
     startTransition(() =>
       router.push(`${pathname}${params.size ? `?${params}` : ""}`, { scroll: false }),
@@ -263,35 +284,52 @@ function CatalogListing({
         <div className="catalog-controls">
           <SlidersHorizontal size={15} aria-hidden="true" />
           <label>
-            <span className="visually-hidden">Filter by brand</span>
+            <span>Brand</span>
             <select
               aria-label="Filter by brand"
               disabled={!ready}
               value={brand}
-              onChange={(event) => update({ brand: event.currentTarget.value })}
+              onChange={(event) =>
+                update({
+                  brand: event.currentTarget.value === "all" ? "" : event.currentTarget.value,
+                })
+              }
             >
               <option value="all">All brands</option>
+              {unavailableBrand && (
+                <option value={brand} disabled>
+                  Unavailable brand
+                </option>
+              )}
               {brands.map((name) => (
                 <option key={name}>{name}</option>
               ))}
             </select>
           </label>
           <label>
-            <span className="visually-hidden">Sort products</span>
+            <span>Sort products</span>
             <select
               aria-label="Sort products"
               disabled={!ready}
               value={sort}
               onChange={(event) => update({ sort: event.currentTarget.value })}
             >
-              <option value="featured">Featured</option>
-              <option value="price-asc">Price: low to high</option>
-              <option value="price-desc">Price: high to low</option>
-              <option value="name">Name: A–Z</option>
+              {sortOptions.map(([value, label]) => (
+                <option value={value} key={value}>
+                  {label}
+                </option>
+              ))}
             </select>
           </label>
         </div>
       </div>
+      <PriceFilter
+        values={priceError ? { minPrice: "", maxPrice: "" } : { minPrice, maxPrice }}
+        urlKey={`${pathname}?${queryKey}`}
+        urlError={priceError}
+        ready={ready}
+        onApply={update}
+      />
       {active && result.length > 0 && (
         <button className="clear-filters" disabled={!ready} onClick={clear}>
           <X size={14} aria-hidden="true" />

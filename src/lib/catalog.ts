@@ -25,7 +25,30 @@ type ProductFilters = {
   category?: string;
   brand?: string;
   sort?: string;
+  minPriceMinor?: number;
+  maxPriceMinor?: number;
 };
+
+function readUSDMinor(value: string) {
+  if (!value) return undefined;
+  if (!/^(?:\d{1,14}(?:\.\d{1,2})?|\.\d{1,2})$/.test(value)) return NaN;
+  const [dollars, cents = ""] = value.split(".");
+  // Parse cents as an integer, without multiplying a floating-point dollar amount.
+  const minor = Number(dollars + cents.padEnd(2, "0"));
+  return Number.isSafeInteger(minor) ? minor : NaN;
+}
+
+export function readPriceRange(min: string, max: string) {
+  const minPriceMinor = readUSDMinor(min.trim());
+  const maxPriceMinor = readUSDMinor(max.trim());
+  if (Number.isNaN(minPriceMinor) || Number.isNaN(maxPriceMinor)) {
+    return { error: "Enter USD amounts like 100 or 99.95, or leave a bound blank." };
+  }
+  if (minPriceMinor !== undefined && maxPriceMinor !== undefined && minPriceMinor > maxPriceMinor) {
+    return { error: "Minimum price must not exceed maximum price." };
+  }
+  return { minPriceMinor, maxPriceMinor };
+}
 
 /** Filter into a new array before stable sorting; source records are never edited. */
 export function filterProducts(items: readonly Product[], filters: ProductFilters = {}): Product[] {
@@ -38,6 +61,8 @@ export function filterProducts(items: readonly Product[], filters: ProductFilter
           filters.category === "all" ||
           product.category === filters.category) &&
         (!brand || brand === "all" || product.brand.toLowerCase() === brand) &&
+        (filters.minPriceMinor === undefined || product.priceMinor >= filters.minPriceMinor) &&
+        (filters.maxPriceMinor === undefined || product.priceMinor <= filters.maxPriceMinor) &&
         (!query ||
           `${product.brand} ${product.name} ${product.description}`.toLowerCase().includes(query)),
     )

@@ -86,7 +86,9 @@ test("Owner edits with the keyboard; existing saved items use fresh prices for g
     page.viewportSize()!.width,
   );
 
-  await store.reload();
+  await store.goto("/shop?brand=apple&minPrice=123.45&maxPrice=123.45&sort=price-desc");
+  await expect(store.getByLabel("Filter by brand")).toHaveValue("Apple");
+  await expect(store.locator("[data-product-card]")).toHaveCount(1);
   const card = store.locator('[data-product-card="apple-airpods-max"]');
   await expect(
     card.getByRole("link", { name: "Fixture listening edit", exact: true }),

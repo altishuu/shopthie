@@ -221,13 +221,54 @@ select:focus-visible {
   gap: 15px;
   align-items: center;
 }
+.catalog-controls label {
+  display: grid;
+  min-width: 0;
+  font-size: 12px;
+}
 .catalog-controls select {
-  max-width: 190px;
+  max-width: min(100%, 190px);
   background: transparent;
   border: 0;
   font-size: 12px;
   min-height: 44px;
   padding: 10px 25px 10px 5px;
+}
+.catalog-price-filter {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 10rem)) auto;
+  gap: 10px;
+  align-items: end;
+  justify-content: start;
+  margin-bottom: 18px;
+}
+.catalog-price-filter label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+.catalog-price-filter input,
+.catalog-price-filter button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding-inline: 12px;
+}
+.catalog-price-filter input {
+  width: 100%;
+  min-width: 0;
+  background: #ffffff75;
+  border-color: var(--muted);
+  font-size: 16px;
+}
+.catalog-price-filter button {
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 12px;
+}
+.catalog-price-filter p {
+  grid-column: 1 / -1;
+  font-size: 13px;
 }
 .clear-filters {
   display: inline-flex;
@@ -1150,11 +1191,18 @@ select:focus-visible {
   }
   .catalog-controls select {
     font-size: 11px;
-    max-width: 165px;
+    max-width: min(100%, 165px);
     padding-right: 17px;
   }
   .catalog-controls > svg {
     display: none;
+  }
+  .catalog-price-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .catalog-price-filter button {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
   .result-count {
     font-size: 11px;

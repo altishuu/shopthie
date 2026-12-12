@@ -10,6 +10,12 @@ AirPods Max and QuietComfort 25 share the keys `chip`, `noise_control`, and `bat
 
 The Owner may list or unlist each already-verified value, including on a hidden product. There is no free-text specification editor or general variant management. The database stores only the omitted keys; an omitted value is an editorial choice, not a privacy control. Audit entries use `specification.<key>` for the fields that changed.
 
+## Storefront filters
+
+The `/shop` and collection listings share `brand`, `minPrice`, and `maxPrice` query parameters with the existing `q`, `category`, and `sort` controls. Price bounds are optional, inclusive USD amounts with up to two decimal places. They compare the current displayed catalog price in cents. Changes add a browser history entry. Invalid price ranges apply neither bound; the other filters still work. A brand that is no longer available stays visible as an unavailable selection until changed or cleared. These interactive filters require JavaScript, as before.
+
+There is no headphone specification filter: the two models list noise control, while chip and battery listings are too sparse and are not comparable facets. An unlisted specification is not evidence of a missing feature.
+
 ## Transition (not a deployment approval)
 
 1. Existing installs and offline previews use `SHOPTHIE_CATALOG_MODE=fixture` (also the unset default). They keep the read-only fixture storefront and cannot save catalog edits through the app.

@@ -1,0 +1,103 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test.use({ reducedMotion: "reduce" });
+
+const maxCard = '[data-product-card="apple-airpods-max"]';
+const proCard = '[data-product-card="apple-airpods-pro-2nd-gen"]';
+
+test("price, brand, search and sort survive reload and browser history", async ({ page }) => {
+  await page.goto("/shop?q=airpods&sort=price-desc&brand=aPpLe&source=fixture");
+  const brand = page.getByLabel("Filter by brand");
+  const max = page.getByLabel("Maximum price (USD)");
+  const apply = page.getByRole("button", { name: "Apply price filter" });
+  const cards = page.locator("[data-product-card]");
+  await expect(brand).toHaveValue("Apple");
+  await expect(cards.first()).toHaveAttribute("data-product-card", "apple-airpods-max");
+  await max.fill("199.00");
+  await expect(cards).toHaveCount(2);
+  await apply.click();
+  await expect(page).toHaveURL(/maxPrice=199.00/);
+  await expect(page.locator(proCard)).toBeVisible();
+  await expect(page.locator(maxCard)).toHaveCount(0);
+  await expect(apply).toBeFocused();
+  await expect(page.getByLabel("Sort products")).toHaveValue("price-desc");
+  await expect(page.getByRole("searchbox")).toHaveValue("airpods");
+  expect(new URL(page.url()).searchParams.get("source")).toBe("fixture");
+  await page.reload();
+  await expect(max).toHaveValue("199.00");
+  await expect(cards).toHaveCount(1);
+
+  await brand.selectOption("Bose");
+  await expect(page.getByRole("heading", { name: "Nothing here. Yet." })).toBeVisible();
+  await page.goBack();
+  await expect(brand).toHaveValue("Apple");
+  await expect(page.locator(proCard)).toBeVisible();
+  await page.goBack();
+  await expect(max).toHaveValue("");
+  await expect(cards).toHaveCount(2);
+  await page.goForward();
+  await expect(max).toHaveValue("199.00");
+  await expect(cards).toHaveCount(1);
+});
+
+test("invalid price input does not navigate; shared invalid bounds can be cleared on a narrow screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 830 });
+  await page.goto("/collections/headphones?brand=Bose&sort=name&minPrice=1e2&maxPrice=100");
+  const min = page.getByLabel("Minimum price (USD)");
+  const max = page.getByLabel("Maximum price (USD)");
+  const apply = page.getByRole("button", { name: "Apply price filter" });
+  const cards = page.locator("[data-product-card]");
+  const priceError = page.getByRole("form", { name: "Filter by price" }).getByRole("alert");
+  await expect(priceError).toContainText("Price filter not applied");
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toHaveAttribute("data-product-card", "bose-quietcomfort-25");
+
+  for (const control of [
+    min,
+    max,
+    apply,
+    page.getByLabel("Filter by brand"),
+    page.getByLabel("Sort products"),
+  ]) {
+    const box = (await control.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  const invalidURL = page.url();
+  await min.fill("200");
+  await max.fill("140");
+  await max.press("Enter");
+  await expect(priceError).toContainText("Minimum price must not exceed maximum price");
+  await expect(page).toHaveURL(invalidURL);
+  await expect(cards).toHaveCount(1);
+
+  await min.fill("");
+  await apply.click();
+  await expect(page).toHaveURL(/maxPrice=140/);
+  await expect(page.getByText("0 products in the edit")).toBeVisible();
+  const clear = page.getByRole("button", { name: "Clear filters" });
+  await clear.press("Enter");
+  await expect(page).toHaveURL(/\/collections\/headphones\?category=all$/);
+  await expect(page.getByRole("button", { name: "All products" })).toBeFocused();
+  await expect(cards).toHaveCount(7);
+  expect((await new AxeBuilder({ page }).include(".catalog").analyze()).violations).toEqual([]);
+});
+
+test("an unavailable brand can be reset without dropping price or sort", async ({ page }) => {
+  await page.goto("/shop?brand=unknown&sort=price-asc&minPrice=149&maxPrice=159");
+  const brand = page.getByRole("combobox", { name: "Filter by brand" });
+  await expect(brand.locator("option:checked")).toHaveText("Unavailable brand");
+  await expect(page.locator("[data-product-card]")).toHaveCount(0);
+  await brand.selectOption("all");
+  const cards = page.locator("[data-product-card]");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toHaveAttribute("data-product-card", "sonos-play-1");
+  await expect(cards.last()).toHaveAttribute("data-product-card", "bose-quietcomfort-25");
+  expect(new URL(page.url()).searchParams.has("brand")).toBe(false);
+});
