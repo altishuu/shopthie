@@ -17,6 +17,7 @@ import {
 import { readProductDrafts } from "@/modules/product-catalog/drafts.server";
 import { productImagePlaceholder } from "@/modules/product-catalog/service";
 import { getStaffPageState } from "@/modules/staff/server";
+import { DraftScreenHeading } from "./draft-focus";
 import "./drafts.css";
 
 export const metadata: Metadata = {
@@ -32,7 +33,9 @@ function DraftPreview({ draft }: { draft: ProductDraft }) {
   return (
     <section className="catalog-draft-preview" aria-labelledby="draft-preview-heading">
       <p className="eyebrow">Private preview · Not published</p>
-      <h2 id="draft-preview-heading">{draft.name ?? "Unnamed product"}</h2>
+      <DraftScreenHeading screen={`preview:${draft.id}`} id="draft-preview-heading">
+        {draft.name ?? "Unnamed product"}
+      </DraftScreenHeading>
       <Image src={src} alt={alt} width={width} height={height} />
       <dl>
         <dt>Public URL after publishing</dt>
@@ -89,6 +92,7 @@ async function DraftContent({ search }: { search: Promise<Search> }) {
     if (!draft || (view !== undefined && view !== "preview"))
       return (
         <>
+          <DraftScreenHeading screen="unavailable">Draft unavailable</DraftScreenHeading>
           <p role="alert">This draft is not available. It may already have been published.</p>
           <nav className="identity-links" aria-label="Draft navigation">
             <Link href={draftsPath} prefetch={false}>
@@ -100,7 +104,7 @@ async function DraftContent({ search }: { search: Promise<Search> }) {
     if (view === "preview") return <DraftPreview draft={draft} />;
     return (
       <>
-        <h2>Edit draft</h2>
+        <DraftScreenHeading screen={`edit:${draft.id}`}>Edit draft</DraftScreenHeading>
         <DraftFieldsForm key={`${draft.id}:${draft.revision}`} draft={draft} />
         <nav className="identity-links" aria-label="Draft navigation">
           <Link href={draftsPath} prefetch={false}>
@@ -112,7 +116,7 @@ async function DraftContent({ search }: { search: Promise<Search> }) {
   }
   return (
     <>
-      <h2>Saved drafts</h2>
+      <DraftScreenHeading screen="list">Saved drafts</DraftScreenHeading>
       {drafts.length ? (
         <ul className="catalog-draft-list">
           {drafts.map((draft) => (

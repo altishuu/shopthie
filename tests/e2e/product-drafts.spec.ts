@@ -124,6 +124,107 @@ test("Owner saves, resumes and previews a private draft before publishing a usab
   await guest.close();
 });
 
+for (const brand of ["All", "all"]) {
+  test(`a published brand spelled ${brand} is distinct from the brand reset`, async ({
+    page,
+    baseURL,
+    request,
+  }) => {
+    const cookie = await (await request.get(`${provider}/test/session/owner`)).text();
+    await page
+      .context()
+      .addCookies([{ name: "shopthie-auth", value: cookie, url: baseURL!, httpOnly: true }]);
+    await page.goto(admin);
+    await page.getByLabel("Product URL slug").fill(slug);
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByLabel("Brand").fill(brand);
+    await page.getByLabel("Category").selectOption("speakers");
+    await page.getByLabel("Description").fill("A synthetic speaker for brand filter verification.");
+    await page.getByLabel("Display price (USD)").fill("13.99");
+    await page.getByLabel("Demo quantity limit").fill("2");
+    await page.getByRole("button", { name: "Save and preview draft" }).click();
+    await page.getByRole("button", { name: "Publish product" }).click();
+    await expect(page).toHaveURL(productUrl);
+
+    const filter = page.getByRole("combobox", { name: "Filter by brand" });
+    const selectedBrand = filter.locator("option:checked");
+    const cards = page.locator("[data-product-card]");
+    await page.goto("/shop");
+    await expect(filter).toBeEnabled();
+    await expect(selectedBrand).toHaveText("All brands");
+    await expect(cards).toHaveCount(8);
+    await filter.selectOption({ label: "Bose" });
+    await expect(page).toHaveURL(/\?brand=Bose$/);
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toHaveAttribute("data-product-card", "bose-quietcomfort-25");
+    await filter.selectOption({ label: brand });
+    await expect(page).toHaveURL(`/shop?brand=${brand}`);
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toHaveAttribute("data-product-card", slug);
+
+    await page.goto("/shop?brand=ALL");
+    await expect(selectedBrand).toHaveText(brand);
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toHaveAttribute("data-product-card", slug);
+    await filter.selectOption({ label: "All brands" });
+    await expect(page).toHaveURL("/shop");
+    await expect(selectedBrand).toHaveText("All brands");
+    await expect(cards).toHaveCount(8);
+  });
+}
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`same-path draft screens preserve keyboard focus at 320px (${reducedMotion})`, async ({
+    page,
+    baseURL,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.emulateMedia({ reducedMotion });
+    const cookie = await (await request.get(`${provider}/test/session/owner`)).text();
+    await page
+      .context()
+      .addCookies([{ name: "shopthie-auth", value: cookie, url: baseURL!, httpOnly: true }]);
+    await page.goto("/admin/products");
+    await page.getByRole("link", { name: "Product drafts" }).press("Enter");
+    const main = page.getByRole("main");
+    await expect(main).toBeFocused();
+    await expect(main.getByRole("heading", { name: "Saved drafts" })).toBeVisible();
+    const documentBefore = await page.evaluateHandle(() => document);
+    const slugField = main.getByLabel("Product URL slug");
+    const preview = main.getByRole("heading", { name, exact: true });
+    const edit = main.getByRole("link", { name: "Edit draft" });
+    const savedDraft = main.getByRole("link", { name, exact: true });
+
+    await slugField.fill(slug);
+    await main.getByLabel("Name", { exact: true }).fill(name);
+    await main.getByRole("button", { name: "Save and preview draft" }).press("Enter");
+    await expect(preview).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(edit).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(main.getByRole("heading", { name: "Edit draft" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(slugField).toBeFocused();
+
+    await main.getByRole("link", { name: "All drafts" }).press("Enter");
+    await expect(main.getByRole("heading", { name: "Saved drafts" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(savedDraft).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(preview).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(edit).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(main.getByRole("link", { name: "All drafts" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(main.getByRole("heading", { name: "Saved drafts" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(savedDraft).toBeFocused();
+    expect(await page.evaluate((initial) => initial === document, documentBefore)).toBe(true);
+  });
+}
+
 test("non-Owners cannot open the private draft tool", async ({ page, baseURL, request }) => {
   const cookie = await (await request.get(`${provider}/test/session/admin`)).text();
   await page

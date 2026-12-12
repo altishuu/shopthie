@@ -64,20 +64,29 @@ test("category filtering honors all and blank defaults but rejects unknown categ
     assert.deepEqual(catalog.filterProducts(products, { category }), []);
 });
 
-test("brand filtering is case-insensitive with all and blank defaults and no unknown-brand matches", () => {
+test("brand filtering is case-insensitive with blank defaults and no unknown-brand matches", () => {
   assert.deepEqual(slugs(catalog.filterProducts(products, { brand: " aPpLe " })), [
     "apple-airpods-max",
     "apple-airpods-pro-2nd-gen",
     "apple-iphone-15",
   ]);
-  for (const brand of [undefined, "", "all", " ALL "])
+  for (const brand of [undefined, "", " "])
     assert.equal(catalog.filterProducts(products, { brand }).length, products.length);
-  for (const brand of ["unknown", "toString", "App"])
+  for (const brand of ["unknown", "toString", "App", "all"])
     assert.deepEqual(catalog.filterProducts(products, { brand }), []);
   assert.deepEqual(
     slugs(catalog.filterProducts(products, { category: "speakers", brand: "JBL" })),
     ["jbl-flip-3"],
   );
+});
+
+test("a brand spelled All matches only that brand, not the unfiltered catalog", () => {
+  for (const brand of ["All", "all"]) {
+    const authored = { ...products[0], brand };
+    const items = [authored, ...products.slice(1)];
+    assert.deepEqual(slugs(catalog.filterProducts(items, { brand: " ALL " })), [authored.slug]);
+    assert.equal(catalog.filterProducts(items, { brand: "" }).length, items.length);
+  }
 });
 
 test("text search is a trimmed case-insensitive substring across brand, name and description", () => {

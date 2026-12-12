@@ -255,7 +255,7 @@ test("an unavailable brand can be reset without dropping price or sort", async (
   const brand = page.getByRole("combobox", { name: "Filter by brand" });
   await expect(brand.locator("option:checked")).toHaveText("Unavailable brand");
   await expect(page.locator("[data-product-card]")).toHaveCount(0);
-  await brand.selectOption("all");
+  await brand.selectOption({ label: "All brands" });
   const cards = page.locator("[data-product-card]");
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toHaveAttribute("data-product-card", "sonos-play-1");

@@ -85,7 +85,7 @@ export function filterProducts(items: readonly Product[], filters: ProductFilter
         (!filters.category ||
           filters.category === "all" ||
           product.category === filters.category) &&
-        (!brand || brand === "all" || product.brand.toLowerCase() === brand) &&
+        (!brand || product.brand.toLowerCase() === brand) &&
         (filters.minPriceMinor === undefined || product.priceMinor >= filters.minPriceMinor) &&
         (filters.maxPriceMinor === undefined || product.priceMinor <= filters.maxPriceMinor) &&
         (!query ||

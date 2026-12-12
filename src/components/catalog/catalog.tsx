@@ -118,9 +118,10 @@ function CatalogListing({
   const query = searchParams.get("q") || "";
   const category = searchParams.get("category") || initialCategory;
   const brands = [...new Set(products.map((product) => product.brand))].sort();
-  const brandParam = searchParams.get("brand")?.trim().toLowerCase() || "all";
+  // Only an absent or blank brand resets the filter; "All" is an authorable name.
+  const brandParam = searchParams.get("brand")?.trim().toLowerCase() ?? "";
   const brand = brands.find((name) => name.toLowerCase() === brandParam) ?? brandParam;
-  const unavailableBrand = brand !== "all" && !brands.includes(brand);
+  const unavailableBrand = Boolean(brand) && !brands.includes(brand);
   const sort = sortOptions.find(([value]) => value === searchParams.get("sort"))?.[0] ?? "featured";
   const minPrice = searchParams.get("minPrice")?.trim() ?? "";
   const maxPrice = searchParams.get("maxPrice")?.trim() ?? "";
@@ -134,7 +135,7 @@ function CatalogListing({
     maxPriceMinor,
   });
   const active =
-    query || category !== "all" || brand !== "all" || sort !== "featured" || minPrice || maxPrice;
+    query || category !== "all" || brand || sort !== "featured" || minPrice || maxPrice;
 
   useLayoutEffect(() => {
     // Back/Forward restores the URL's price even if the bounds did not change.
@@ -311,13 +312,9 @@ function CatalogListing({
               disabled={!ready}
               aria-disabled={pending || undefined}
               value={brand}
-              onChange={(event) =>
-                update({
-                  brand: event.currentTarget.value === "all" ? "" : event.currentTarget.value,
-                })
-              }
+              onChange={(event) => update({ brand: event.currentTarget.value })}
             >
-              <option value="all">All brands</option>
+              <option value="">All brands</option>
               {unavailableBrand && (
                 <option value={brand} disabled>
                   Unavailable brand
