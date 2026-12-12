@@ -147,15 +147,17 @@ test("hidden IDs are neither imported nor returned; stored hidden items reappear
   page,
   baseURL,
 }) => {
+  await page.addInitScript(([key, state]) => localStorage.setItem(key, state), [key, state]);
   await signIn(page, "customer", baseURL!);
   await page.goto(path);
-  await page.evaluate(([key, state]) => localStorage.setItem(key, state), [key, state]);
-  await page.reload();
+  await expect(merge(page)).toBeEnabled();
   expect((await page.request.post(`${provider}/test/wishlist/visibility/hide`)).ok()).toBe(true);
   await merge(page).click();
   await expect(page.getByText("Nothing new to import.")).toBeVisible();
+  await expect(merge(page)).toBeDisabled();
   expect(await page.evaluate((key) => localStorage.getItem(key), key)).toEqual(state);
   expect((await page.request.post(`${provider}/test/wishlist/visibility/restore`)).ok()).toBe(true);
+  await refresh(page).click();
   await merge(page).click();
   await expect(saved(page).getByText("AirPods Max", { exact: true })).toBeVisible();
   const documentRoot = await page.locator("html").elementHandle();
@@ -175,8 +177,35 @@ test("hidden IDs are neither imported nor returned; stored hidden items reappear
   await expect(page.getByRole("option", { name: "AirPods Max", exact: true })).toHaveCount(0);
 });
 
-test.describe("desktop keyboard", () => {
+test.describe("desktop account wishlist", () => {
   test.use({ isMobile: false, hasTouch: false, viewport: { width: 1280, height: 900 } });
+
+  test("Refresh makes a restored browser-only save importable without a reload", async ({
+    page,
+    baseURL,
+  }) => {
+    await page.addInitScript(([key, state]) => localStorage.setItem(key, state), [key, state]);
+    await signIn(page, "customer", baseURL!);
+    expect((await page.request.post(`${provider}/test/wishlist/visibility/hide`)).ok()).toBe(true);
+    await page.goto(path);
+    await expect(page.getByText("Nothing saved to this account yet.")).toBeVisible();
+    const option = page.getByRole("option", { name: "AirPods Max", exact: true });
+    await expect(option).toHaveCount(0);
+    await expect(merge(page)).toBeDisabled();
+    const documentRoot = await page.locator("html").elementHandle();
+
+    expect((await page.request.post(`${provider}/test/wishlist/visibility/restore`)).ok()).toBe(
+      true,
+    );
+    await refresh(page).click();
+    await expect(option).toHaveCount(1);
+    await expect(merge(page)).toBeEnabled();
+    await expect(saved(page)).toHaveCount(0);
+    await merge(page).click();
+    await expect(saved(page).getByText("AirPods Max", { exact: true })).toBeVisible();
+    expect(await documentRoot?.evaluate((root) => root === document.documentElement)).toBe(true);
+    expect(await page.evaluate((key) => localStorage.getItem(key), key)).toEqual(state);
+  });
 
   test("Refresh retains keyboard focus while clearing the prior account", async ({
     page,

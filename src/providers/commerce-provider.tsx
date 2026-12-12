@@ -55,6 +55,8 @@ type CommerceContextValue = Store & {
   catalogAvailable: boolean;
   retainedBag: boolean;
   retainedWishlist: boolean;
+  // Local wishlist IDs before display filtering, for imports using a fresher catalog.
+  browserWishlistIds: readonly string[];
   // Mutations always commit; this optional UI continuation belongs only to the
   // latest local interaction and runs after its committed render (even no-ops).
   send: (action: CommerceAction, onCommit?: (change: Change) => void) => void;
@@ -293,6 +295,7 @@ export function CommerceProvider({
         catalogAvailable: catalog !== null,
         retainedBag: catalog !== null && cart.length !== store.state.cart.length,
         retainedWishlist: catalog !== null && wishlist.length !== store.state.wishlist.length,
+        browserWishlistIds: store.state.wishlist,
         overlay,
         send,
         notify,

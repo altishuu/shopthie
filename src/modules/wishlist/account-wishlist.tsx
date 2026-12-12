@@ -41,7 +41,7 @@ function resultMessage(result: WishlistResult, op: WishlistOperation) {
 }
 
 export function AccountWishlist() {
-  const { state, ready } = useCommerce();
+  const { browserWishlistIds, ready } = useCommerce();
   const [view, setView] = useState<View>({ status: "loading" });
   const [notice, setNotice] = useState("");
   const [selection, setSelection] = useState("");
@@ -129,7 +129,8 @@ export function AccountWishlist() {
   const ids = snapshot?.ids ?? [];
   const saved = catalog?.filter((product) => ids.includes(product.id)) ?? [];
   const choices = catalog?.filter((product) => !ids.includes(product.id)) ?? [];
-  const browserIds = state.wishlist.filter((id) => !ids.includes(id));
+  const importableIds = new Set(choices.map(({ id }) => id));
+  const importIds = browserWishlistIds.filter((id) => importableIds.has(id)).slice(0, importLimit);
 
   async function mutate(op: WishlistOperation, ids: string[], trigger?: HTMLElement) {
     if (!snapshot || !catalogAvailable || saving.current || !ids.length) return;
@@ -274,9 +275,9 @@ export function AccountWishlist() {
                 <button
                   className="identity-button"
                   type="button"
-                  disabled={!ready || !browserIds.length}
+                  disabled={!ready || !importIds.length}
                   aria-disabled={pending}
-                  onClick={() => void mutate("import", browserIds.slice(0, importLimit))}
+                  onClick={() => void mutate("import", importIds)}
                 >
                   Import browser wishlist
                 </button>
