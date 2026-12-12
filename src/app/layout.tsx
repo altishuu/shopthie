@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
-import { CommerceProvider } from "@/providers/commerce-provider";
+import { CommerceProvider, ManagedCatalogHistory } from "@/providers/commerce-provider";
 import { CommerceOverlays } from "@/components/cart/commerce-overlays";
 import { MotionExperience } from "@/providers/motion-experience";
 import { bootVeilCss, noScriptBootFallback } from "@/lib/boot-veil";
 import { products } from "@/data/products";
-import { readStorefrontCatalog } from "@/modules/product-catalog/server";
+import { catalogMode, readStorefrontCatalog } from "@/modules/product-catalog/server";
 import type { Product } from "@/types/product";
 import "lenis/dist/lenis.css";
 import "./globals.css";
@@ -41,13 +41,17 @@ const commerceProducts = products.map(({ id, variants }) => ({
 
 function StoreShell({
   catalog,
+  catalogUpdate,
   children,
 }: {
   catalog: Product[] | null;
+  catalogUpdate: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <CommerceProvider catalog={catalog} commerceProducts={commerceProducts}>
+      {catalogUpdate}
+      {catalogMode() === "managed" && <ManagedCatalogHistory />}
       <MotionExperience>
         <SiteHeader />
         {children}
@@ -58,7 +62,7 @@ function StoreShell({
   );
 }
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children, catalogUpdate }: LayoutProps<"/">) {
   const catalog = await readStorefrontCatalog();
   return (
     <html lang="en" className={`${display.variable} ${body.variable}`}>
@@ -70,7 +74,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        <StoreShell catalog={catalog}>{children}</StoreShell>
+        <StoreShell catalog={catalog} catalogUpdate={catalogUpdate}>
+          {children}
+        </StoreShell>
       </body>
     </html>
   );

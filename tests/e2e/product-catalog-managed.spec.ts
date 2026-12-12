@@ -218,7 +218,7 @@ test("an unavailable managed snapshot hides prices and keeps saved identifiers i
   await expect(page.locator("[data-cart-subtotal]")).toBeVisible();
 });
 
-test("hiding preserves saved IDs, excludes them from commerce, and restores the original URL", async ({
+test("hide and restore update an open guest through storefront links and preserve saved IDs", async ({
   page,
   browser,
   baseURL,
@@ -246,12 +246,18 @@ test("hiding preserves saved IDs, excludes them from commerce, and restores the 
   const stale = await page.context().newPage();
   const noScript = await browser.newContext({ baseURL, javaScriptEnabled: false });
   try {
-    await store.goto("/shop");
-    await expect(store.locator(card)).toBeVisible();
-    await store.evaluate(
+    await store.addInitScript(
       ([key, data]) => localStorage.setItem(key, data),
       [storageKey, JSON.stringify(saved)],
     );
+    await store.goto("/shop");
+    await expect(store.locator(card)).toBeVisible();
+    await expect(store.locator("#bag-count")).toHaveText("2 items in your demo bag");
+    const originalDocument = await store.evaluateHandle(() => document);
+    const expectSameDocument = async () =>
+      expect(await store.evaluate((original) => original === document, originalDocument)).toBe(
+        true,
+      );
     await page.goto("/admin/products");
     await stale.goto("/admin/products");
     await page.bringToFront();
@@ -267,11 +273,14 @@ test("hiding preserves saved IDs, excludes them from commerce, and restores the 
     await expect(stale.getByRole("button", { name: "Restore product" })).toBeEnabled();
 
     const guestNoJS = await noScript.newPage();
+    expect((await guestNoJS.goto("/not-a-storefront-route"))?.status()).toBe(404);
     const notFound = await guestNoJS.goto(url);
     expect(notFound?.status()).toBe(404);
     await expect(guestNoJS.locator(".product-title")).toHaveCount(0);
-    expect((await store.goto(url))?.status()).toBe(404);
-    await expect(store.getByRole("heading", { name: /Nothing here/ })).toBeVisible();
+    const freshGuest = await guest.newPage();
+    expect((await freshGuest.goto(url))?.status()).toBe(404);
+    await expect(freshGuest.getByRole("heading", { name: /Nothing here/ })).toBeVisible();
+    await freshGuest.close();
     await guestNoJS.goto("/");
     await expect(guestNoJS.locator(`main a[href="${url}"]`)).toHaveCount(0);
     await expect(guestNoJS.locator("main")).not.toContainText(hidden.name);
@@ -279,19 +288,30 @@ test("hiding preserves saved IDs, excludes them from commerce, and restores the 
     await expect(guestNoJS.locator(card)).toHaveCount(0);
     await expect(guestNoJS.locator(`[data-product-card="${visible.slug}"]`)).toBeVisible();
 
-    await store.goto("/shop");
+    await store.locator(".site-header").getByRole("link", { name: "Wishlist" }).click();
+    await expect(store).toHaveURL(/\/wishlist$/);
+    await expect(store.getByText("1 saved product", { exact: true })).toBeVisible();
+    await expect(store.locator(card)).toHaveCount(0);
+    await expect(store.locator("#bag-count")).toHaveText("1 item in your demo bag");
+    await store.goBack();
+    await expect(store).toHaveURL(/\/shop$/);
+    await expect(store.locator(card)).toHaveCount(0);
+    await store.goForward();
+    await expect(store).toHaveURL(/\/wishlist$/);
+    await store.locator("footer").getByRole("link", { name: "Shop", exact: true }).click();
+    await expect(store).toHaveURL(/\/shop$/);
+    await expect(store.locator(`[data-product-card="${visible.slug}"]`)).toBeVisible();
     await expect(store.locator(card)).toHaveCount(0);
     await expect(store.locator("#bag-count")).toHaveText("1 item in your demo bag");
     await store.getByRole("button", { name: "Open bag" }).click();
     const bag = store.getByRole("dialog");
     await expect(bag.locator("[data-cart-line]")).toHaveCount(1);
     await expect(bag.locator(`[data-cart-subtotal="${visible.priceMinor}"]`)).toBeVisible();
-    await store.goto("/checkout");
+    await bag.getByRole("link", { name: "Continue to demo checkout" }).click();
+    await expect(store).toHaveURL(/\/checkout$/);
     await expect(store.locator(".checkout-item")).toHaveCount(1);
     await expect(store.locator(".checkout-summary")).not.toContainText(hidden.name);
-    await store.goto("/wishlist");
-    await expect(store.locator(card)).toHaveCount(0);
-    await expect(store.getByText("1 saved product", { exact: true })).toBeVisible();
+    await expectSameDocument();
     expect(await store.evaluate((key) => localStorage.getItem(key), storageKey)).toBe(
       JSON.stringify(saved),
     );
@@ -299,9 +319,20 @@ test("hiding preserves saved IDs, excludes them from commerce, and restores the 
     await request.post("http://127.0.0.1:3132/test/public/off");
     expect((await guestNoJS.goto(url))?.status()).toBe(200);
     await expect(guestNoJS.getByText(/product catalog is temporarily unavailable/i)).toBeVisible();
+    await store.locator(".site-header").getByRole("link", { name: "Wishlist" }).click();
+    await expect(store).toHaveURL(/\/wishlist$/);
+    await expect(store.getByText(/product catalog is temporarily unavailable/i)).toBeVisible();
+    await expect(store.locator("#bag-count")).toHaveText("Bag count unavailable");
+    expect(await store.evaluate((key) => localStorage.getItem(key), storageKey)).toBe(
+      JSON.stringify(saved),
+    );
     await request.post("http://127.0.0.1:3132/test/public/on");
 
-    await store.goto("/cart");
+    await store.locator("footer").getByRole("link", { name: "Shop", exact: true }).click();
+    await expect(store.locator(`[data-product-card="${visible.slug}"]`)).toBeVisible();
+    await store.getByRole("button", { name: "Open bag" }).click();
+    await bag.getByRole("link", { name: "View your bag" }).click();
+    await expect(store).toHaveURL(/\/cart$/);
     await store.getByRole("button", { name: new RegExp(`Remove ${visible.name}`) }).click();
     await expect(store.getByText(/Hidden items are still saved/i)).toBeVisible();
     await expect(store.locator("[data-cart-subtotal]")).toHaveCount(0);
@@ -313,10 +344,20 @@ test("hiding preserves saved IDs, excludes them from commerce, and restores the 
     await expect(page.getByText("Product restored.", { exact: true })).toBeVisible();
     expect((await guestNoJS.goto(url))?.status()).toBe(200);
     await expect(guestNoJS.getByRole("heading", { name: hidden.name, exact: true })).toBeVisible();
-    await store.reload();
-    await expect(store.locator(`[data-cart-subtotal="${hidden.priceMinor}"]`)).toBeVisible();
-    await store.goto("/wishlist");
+    await store.locator(".site-header").getByRole("link", { name: "Wishlist" }).click();
+    await expect(store).toHaveURL(/\/wishlist$/);
     await expect(store.locator(card)).toBeVisible();
+    await expect(store.locator("#bag-count")).toHaveText("1 item in your demo bag");
+    await store.getByRole("button", { name: "Open bag" }).click();
+    await expect(bag.locator(`[data-cart-subtotal="${hidden.priceMinor}"]`)).toBeVisible();
+    await bag.getByRole("link", { name: "Continue to demo checkout" }).click();
+    await expect(store.locator(".checkout-summary")).toContainText(hidden.name);
+    await store.locator("footer").getByRole("link", { name: "Shop", exact: true }).click();
+    await expect(store.locator(card)).toBeVisible();
+    await store.locator(card).getByRole("link", { name: hidden.name, exact: true }).click();
+    await expect(store).toHaveURL(new RegExp(`${url}$`));
+    await expect(store.getByRole("heading", { name: hidden.name, exact: true })).toBeVisible();
+    await expectSameDocument();
   } finally {
     await request.post("http://127.0.0.1:3132/test/public/on");
     await Promise.all([guest.close(), stale.close(), noScript.close()]);

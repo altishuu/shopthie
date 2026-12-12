@@ -24,7 +24,7 @@ export function catalogMode() {
       : "invalid";
 }
 
-// One snapshot per server render for the layout and route visibility checks.
+// Share one snapshot per request across the layout, update slot, and page checks.
 export const readStorefrontCatalog = cache(async () => {
   const mode = catalogMode();
   if (mode === "fixture") return products;

@@ -6,11 +6,12 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useReducer,
   useRef,
   useState,
 } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Product } from "@/types/product";
 import {
   initialCommerceState,
@@ -65,6 +66,26 @@ type CommerceContextValue = Store & {
   closeOverlay: () => void;
 };
 const CommerceContext = createContext<CommerceContextValue | null>(null);
+const CatalogUpdateContext = createContext<((catalog: Product[] | null) => void) | null>(null);
+
+export function CommerceCatalogUpdate({ catalog }: { catalog: Product[] | null }) {
+  const update = useContext(CatalogUpdateContext);
+  // Commit the destination snapshot before paint without remounting the saved store.
+  useLayoutEffect(() => update?.(catalog), [catalog, update]);
+  return null;
+}
+
+export function ManagedCatalogHistory() {
+  const router = useRouter();
+  useEffect(() => {
+    // Back/Forward can restore a cached page even when normal links fetch a
+    // fresh one. Revalidate after Next handles the history traversal.
+    const refresh = () => queueMicrotask(() => router.refresh());
+    window.addEventListener("popstate", refresh);
+    return () => window.removeEventListener("popstate", refresh);
+  }, [router]);
+  return null;
+}
 
 // Only this null-rendering observer may suspend on route data. The root store
 // and its page children must remain outside that dynamic Suspense boundary.
@@ -84,7 +105,7 @@ function CommerceRouteObserver({ onNavigate }: { onNavigate: () => void }) {
 const unavailableProducts: Product[] = [];
 
 export function CommerceProvider({
-  catalog,
+  catalog: initialCatalog,
   commerceProducts: initialCommerceProducts,
   children,
 }: {
@@ -92,6 +113,7 @@ export function CommerceProvider({
   commerceProducts: CommerceProduct[];
   children: React.ReactNode;
 }) {
+  const [catalog, setCatalog] = useState(initialCatalog);
   const products = catalog ?? unavailableProducts;
   const [commerceProducts] = useState(initialCommerceProducts);
   const [store, dispatch] = useReducer(reducer, {
@@ -280,7 +302,7 @@ export function CommerceProvider({
         closeOverlay,
       }}
     >
-      {children}
+      <CatalogUpdateContext value={setCatalog}>{children}</CatalogUpdateContext>
       {/* This null-rendering browser observer must not abort an SSR boundary
           for request-only search params. Its first client render still tracks
           the route before hydrated shopping controls can be used. */}
