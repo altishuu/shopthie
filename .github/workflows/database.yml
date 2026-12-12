@@ -1,0 +1,37 @@
+name: Supabase migrations
+on:
+  push:
+    branches: [development, main]
+permissions:
+  contents: read
+concurrency:
+  group: shopthie-database-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  migrate:
+    if: github.repository == 'altishuu/shopthie' && !github.event.deleted && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'development' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test branch routing and refusal cases
+        run: node --test .github/scripts/database.test.mjs
+      - name: Install pinned Supabase CLI outside the app
+        run: |
+          npm install --prefix "$RUNNER_TEMP/shopthie-cli" --ignore-scripts --no-audit --no-fund --no-save supabase@3.6.0
+          echo "$RUNNER_TEMP/shopthie-cli/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Check CLI version
+        run: supabase --version
+      - name: Verify Vercel target, preview, apply and check migrations
+        env:
+          DEPLOY_ENV: ${{ github.ref == 'refs/heads/main' && 'production' || 'development' }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node .github/scripts/database.mjs
