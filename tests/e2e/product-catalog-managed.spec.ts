@@ -1005,6 +1005,60 @@ test("arrowing through featured choices publishes only the final swap", async ({
   }
 });
 
+test("repeated nonempty featured collection saves keep the editor and homepage unchanged", async ({
+  page,
+  request,
+  baseURL,
+  browser,
+}) => {
+  const path = "/admin/products/featured-collections";
+  const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+  await page
+    .context()
+    .addCookies([
+      { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+    ]);
+  await page.goto("/admin/products");
+  await page.getByRole("link", { name: "Featured collections" }).click();
+  const panel = page.getByRole("region", { name: "Featured collections" });
+  const save = panel.getByRole("button", { name: "Save featured collections" });
+  const form = panel.locator("form");
+  const expected = ["headphones", "earbuds", "smartphones", "speakers"];
+  const documentMarker = await page.evaluateHandle(() => document);
+  for (let submission = 0; submission < 2; submission++) {
+    const response = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === path && response.request().method() === "POST",
+    );
+    await save.press("Enter");
+    expect((await response).ok()).toBe(true);
+    await expect(panel.getByRole("status")).toHaveText("Featured collections are unchanged.");
+    await expect(save).toBeEnabled();
+    await expect(save).toBeFocused();
+    expect(await page.evaluate((original) => document === original, documentMarker)).toBe(true);
+    await expect
+      .poll(() =>
+        form.evaluate((form) => new FormData(form as HTMLFormElement).getAll("collection")),
+      )
+      .toEqual(expected);
+  }
+  await documentMarker.dispose();
+
+  const guest = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const store = await guest.newPage();
+    await store.goto("/");
+    await expect(store.locator("#collection h3")).toHaveText([
+      "Headphones",
+      "Earbuds",
+      "Smartphones",
+      "Speakers",
+    ]);
+  } finally {
+    await guest.close();
+  }
+});
+
 for (const reducedMotion of ["reduce", "no-preference"] as const) {
   test(`featured collection Save keeps keyboard focus (${reducedMotion})`, async ({
     page,
@@ -1051,6 +1105,11 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     await expect(status).toHaveText("Featured collections saved.");
     await expect(save).toBeFocused();
     await expect(save).toBeEnabled();
+    expect(
+      await panel
+        .locator("form")
+        .evaluate((form) => new FormData(form as HTMLFormElement).getAll("collection")),
+    ).toEqual(["speakers", "earbuds", "smartphones", "headphones"]);
     expect(posts).toBe(1);
     await page.keyboard.press("Tab");
     await expect(panel.getByRole("link", { name: "Back to products" })).toBeFocused();
@@ -1122,10 +1181,15 @@ test("featured collection saves refresh the revision and reject a stale tab", as
   await stale.reload();
   await expect(staleFirst).toHaveValue("speakers");
   await page.bringToFront();
+  const revision = page.locator('.featured-collections-form input[name="revision"]');
+  const beforeEmptySave = await revision.inputValue();
   for (let position = 1; position <= 4; position++) {
     await page.getByLabel(`Position ${position}`).selectOption("");
   }
   await save(page).click();
+  // The previous write already displayed "saved". Wait for this write's refreshed revision.
+  await expect(revision).not.toHaveValue(beforeEmptySave);
+  await expect(save(page)).toBeEnabled();
   await save(page).click();
   await expect(status(page)).toHaveText("Featured collections are unchanged.");
   const home = await request.get("/");

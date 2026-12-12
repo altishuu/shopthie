@@ -46,6 +46,9 @@ export function FeaturedCollectionsForm({ settings }: { settings: FeaturedSettin
     <form
       action={action}
       className="identity-form featured-collections-form"
+      // React resets action forms after submission. These controlled selects must keep
+      // their order on no-ops and take the refreshed settings when the revision changes.
+      onReset={(event) => event.preventDefault()}
       onSubmit={(event) => {
         if (pending || blocked) event.preventDefault();
       }}
