@@ -24,8 +24,8 @@ before(async () => {
   db = await fixture();
   for (const file of [
     "20261109170000_product_catalog.sql",
-    "20261109171000_product_visibility.sql",
-    "20261109172000_headphone_specifications.sql",
+    "20261212123355_product_visibility.sql",
+    "20261212123448_headphone_specifications.sql",
   ])
     await db.exec(await readFile(new URL(file, directory), "utf8"));
   await provision(db, user);
@@ -40,8 +40,8 @@ before(async () => {
     [other, otherSession],
   ])
     await db.query("insert into auth.sessions(id,user_id,aal) values ($1,$2,'aal1')", [id, actor]);
-  await db.exec(await readFile(new URL("20261109175000_account_wishlist.sql", directory), "utf8"));
-  await db.exec(await readFile(new URL("20261109176000_product_drafts.sql", directory), "utf8"));
+  await db.exec(await readFile(new URL("20261212123630_account_wishlist.sql", directory), "utf8"));
+  await db.exec(await readFile(new URL("20261212123732_product_drafts.sql", directory), "utf8"));
 });
 after(async () => db?.close());
 

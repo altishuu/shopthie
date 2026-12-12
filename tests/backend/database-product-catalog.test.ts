@@ -42,16 +42,19 @@ before(async () => {
   await provision(db, customer);
   await db.exec(await readFile(new URL(migration, directory), "utf8"));
   await db.exec(
-    await readFile(new URL("20261109171000_product_visibility.sql", directory), "utf8"),
+    await readFile(new URL("20261212123355_product_visibility.sql", directory), "utf8"),
   );
   await db.exec(
-    await readFile(new URL("20261109172000_headphone_specifications.sql", directory), "utf8"),
+    await readFile(new URL("20261212123448_headphone_specifications.sql", directory), "utf8"),
   );
-  await db.exec(await readFile(new URL("20261109173000_catalog_history.sql", directory), "utf8"));
+  await db.exec(await readFile(new URL("20261212123515_catalog_history.sql", directory), "utf8"));
   await db.exec(
-    await readFile(new URL("20261109174000_featured_collections.sql", directory), "utf8"),
+    await readFile(new URL("20261212123544_featured_collections.sql", directory), "utf8"),
   );
-  await db.exec(await readFile(new URL("20261109176000_product_drafts.sql", directory), "utf8"));
+  await db.exec(await readFile(new URL("20261212123732_product_drafts.sql", directory), "utf8"));
+  await db.exec(
+    await readFile(new URL("20261212124005_catalog_source_parity.sql", directory), "utf8"),
+  );
 });
 after(async () => {
   await db?.close();

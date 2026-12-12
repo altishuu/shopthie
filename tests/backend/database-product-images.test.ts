@@ -19,10 +19,10 @@ before(async () => {
   await db.exec("set role authenticated");
   await change(db);
   await db.exec("reset role");
-  for (const file of ["20261109170000_product_catalog", "20261109171000_product_visibility",
-    "20261109172000_headphone_specifications", "20261109176000_product_drafts"])
+  for (const file of ["20261109170000_product_catalog", "20261212123355_product_visibility",
+    "20261212123448_headphone_specifications", "20261212123732_product_drafts"])
     await db.exec(await readFile(new URL(`${file}.sql`, directory), "utf8"));
-  await db.exec(await readFile(new URL("../../supabase/migrations/20261109177000_product_images.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../../supabase/migrations/20261212124100_product_images.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../../supabase/migrations/20261212180000_product_images_reorder.sql", import.meta.url), "utf8"));
   content = (await sharp({ create: { width: 32, height: 24, channels: 3, background: "red" } }).webp().toBuffer()).toString("base64");
 });

@@ -31,13 +31,13 @@ if (workspaceFixture) {
 }
 const migration = new URL("20261109170000_product_catalog.sql", directory);
 await db.exec(await readFile(migration, "utf8"));
-await db.exec(await readFile(new URL("20261109171000_product_visibility.sql", directory), "utf8"));
+await db.exec(await readFile(new URL("20261212123355_product_visibility.sql", directory), "utf8"));
 await db.exec(
-  await readFile(new URL("20261109172000_headphone_specifications.sql", directory), "utf8"),
+  await readFile(new URL("20261212123448_headphone_specifications.sql", directory), "utf8"),
 );
-await db.exec(await readFile(new URL("20261109173000_catalog_history.sql", directory), "utf8"));
+await db.exec(await readFile(new URL("20261212123515_catalog_history.sql", directory), "utf8"));
 await db.exec(
-  await readFile(new URL("20261109174000_featured_collections.sql", directory), "utf8"),
+  await readFile(new URL("20261212123544_featured_collections.sql", directory), "utf8"),
 );
 await db.exec("update shopthie_private.app_modules set enabled=true where id='product_catalog'");
 if (wishlistFixture) {
@@ -46,11 +46,11 @@ if (wishlistFixture) {
     customer,
     wishlistOther,
   ]);
-  await db.exec(await readFile(new URL("20261109175000_account_wishlist.sql", directory), "utf8"));
+  await db.exec(await readFile(new URL("20261212123630_account_wishlist.sql", directory), "utf8"));
   await db.exec("update shopthie_private.app_modules set enabled=true where id='account_wishlist'");
 }
-await db.exec(await readFile(new URL("20261109176000_product_drafts.sql", directory), "utf8"));
-await db.exec(await readFile(new URL("20261109177000_product_images.sql", directory), "utf8"));
+await db.exec(await readFile(new URL("20261212123732_product_drafts.sql", directory), "utf8"));
+await db.exec(await readFile(new URL("20261212124100_product_images.sql", directory), "utf8"));
 await db.exec(
   "create temporary table catalog_seed as select * from shopthie_private.catalog_products",
 );
