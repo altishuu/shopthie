@@ -25,6 +25,7 @@ await db.exec(await readFile(new URL("20261109171000_product_visibility.sql", di
 await db.exec(
   await readFile(new URL("20261109172000_headphone_specifications.sql", directory), "utf8"),
 );
+await db.exec(await readFile(new URL("20261109173000_catalog_history.sql", directory), "utf8"));
 await db.exec("update shopthie_private.app_modules set enabled=true where id='product_catalog'");
 await db.exec(
   "create temporary table catalog_seed as select * from shopthie_private.catalog_products",
@@ -59,10 +60,12 @@ const sessions = Object.entries({ owner, admin: target, customer }).map(([role, 
 const identifier = ["p_id", "p_revision", "p_name", "p_description", "p_price_minor"];
 const visibility = ["p_id", "p_revision", "p_hidden"];
 const specifications = ["p_id", "p_revision", "p_omitted"];
+const cursor = ["p_before_product", "p_before_revision"];
 const rpc = new Map([
   ["shopthie_actor_context", "select * from public.shopthie_actor_context()"],
   ["shopthie_staff_entry", "select * from public.shopthie_staff_entry()"],
   ["shopthie_catalog_snapshot_v2", "select public.shopthie_catalog_snapshot_v2() result"],
+  ["shopthie_catalog_history", "select public.shopthie_catalog_history($1,$2) result"],
   ["shopthie_catalog_editor_v3", "select * from public.shopthie_catalog_editor_v3()"],
   ["shopthie_catalog_set_specs", "select public.shopthie_catalog_set_specs($1,$2,$3) result"],
   ["shopthie_catalog_update", "select public.shopthie_catalog_update($1,$2,$3,$4,$5) result"],
@@ -140,7 +143,9 @@ createServer(async (req, res) => {
             ? visibility
             : name === "shopthie_catalog_set_specs"
               ? specifications
-              : [];
+              : name === "shopthie_catalog_history"
+                ? cursor
+                : [];
       const { rows } = await db.query<{ result: unknown }>(
         sql,
         keys.map((key) => body[key]),
@@ -150,7 +155,10 @@ createServer(async (req, res) => {
     } catch (error) {
       await db.exec("rollback");
       const code = (error as { code?: string }).code;
-      send(code === "42501" ? 403 : 500, { code, message: "TEST database response" });
+      send(code === "42501" ? 403 : code === "22023" ? 400 : 500, {
+        code,
+        message: "TEST database response",
+      });
     }
   });
   queue = operation.catch(() => undefined);

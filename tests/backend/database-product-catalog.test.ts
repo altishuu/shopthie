@@ -47,6 +47,7 @@ before(async () => {
   await db.exec(
     await readFile(new URL("20261109172000_headphone_specifications.sql", directory), "utf8"),
   );
+  await db.exec(await readFile(new URL("20261109173000_catalog_history.sql", directory), "utf8"));
 });
 after(async () => {
   await db?.close();
@@ -382,5 +383,133 @@ test("a rejected or suppressed audit insert rolls back catalog values and revisi
       await db.exec("reset role");
       assert.deepEqual((await db.query("select * from shopthie_private.catalog_audit")).rows, []);
       await db.exec("rollback to install_hook; release savepoint install_hook");
+    }
+  }));
+
+async function history(product: string | null = null, revision: number | null = null) {
+  return (
+    await db.query<{
+      result: {
+        product_id: string;
+        revision: number;
+        changed_fields: string[];
+        created_at: string;
+      }[];
+    }>("select public.shopthie_catalog_history($1,$2) result", [product, revision])
+  ).rows[0].result;
+}
+
+test("catalog history projects only recorded non-personal fields from successful writes", () =>
+  isolated(async () => {
+    await asOwner();
+    assert.deepEqual(await history(), []);
+    assert.equal((await edit()).rows[0].result, "saved");
+    assert.equal((await edit(1)).rows[0].result, "unchanged");
+    assert.equal((await visibility(1, true)).rows[0].result, "saved");
+    assert.equal((await visibility(2, false)).rows[0].result, "saved");
+    assert.equal((await specifications(3, ["chip"])).rows[0].result, "saved");
+    const records = await history();
+    assert.deepEqual(
+      records.map(({ changed_fields }) => changed_fields),
+      [["specification.chip"], ["restored"], ["hidden"], ["name", "description", "price_minor"]],
+    );
+    await db.exec("reset role");
+    assert.deepEqual(
+      records,
+      (
+        await db.query<{ result: unknown }>(`select jsonb_agg(jsonb_build_object(
+        'product_id', product_id, 'revision', revision, 'changed_fields', changed_fields,
+        'created_at', to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+      ) order by revision desc) result from shopthie_private.catalog_audit`)
+      ).rows[0].result,
+    );
+  }));
+
+test("catalog history uses a fixed keyset page across timestamp ties and newer inserts", () =>
+  isolated(async () => {
+    const second = "bose-quietcomfort-25";
+    await db.query(
+      `insert into shopthie_private.catalog_audit
+      select $1::text, n, $3::uuid, array['name'], '2026-01-01T00:00:00.123456Z'::timestamptz
+      from generate_series(1, 11) n
+      union all select $2, n, $3, array['hidden'], '2026-01-01T00:00:00.123456Z'
+      from generate_series(1, 10) n`,
+      [id, second, owner],
+    );
+    await db.query(
+      `insert into shopthie_private.catalog_audit values
+      ($1, 12, $2, array['name'], '2026-01-01T00:00:00.123455Z')`,
+      [id, owner],
+    );
+    await asOwner();
+    const page = await history();
+    assert.equal(page.length, 21); // 20 visible + one lookahead
+    assert.deepEqual(
+      page.map(({ product_id, revision }) => [product_id, revision]),
+      [
+        ...Array.from({ length: 10 }, (_, i) => [second, 10 - i]),
+        ...Array.from({ length: 11 }, (_, i) => [id, 11 - i]),
+      ],
+    );
+    await db.exec("reset role");
+    await db.query(
+      `insert into shopthie_private.catalog_audit values
+      ($1, 13, $2, array['name'], '2026-01-01T00:00:00.123457Z')`,
+      [id, owner],
+    );
+    await asOwner();
+    const cursor = page[19];
+    const older = await history(cursor.product_id, cursor.revision);
+    assert.deepEqual(
+      older.map(({ product_id, revision }) => [product_id, revision]),
+      [
+        [id, 1],
+        [id, 12],
+      ],
+    );
+    assert.deepEqual(await history(id, 12), []);
+    for (const [product, revision] of [
+      [null, 1],
+      [id, null],
+      [id, 0],
+      ["unknown", 1],
+    ] as const) {
+      await db.exec("savepoint invalid_cursor");
+      await assert.rejects(() => history(product, revision), { code: "22023" });
+      await db.exec("rollback to invalid_cursor; release savepoint invalid_cursor");
+    }
+  }));
+
+test("catalog history requires live Owner access and is not a private-table grant", () =>
+  isolated(async () => {
+    await asOwner();
+    assert.equal((await edit()).rows[0].result, "saved");
+    for (const [role, claims] of [
+      ["anon", {}],
+      ["authenticated", { sub: customer, aal: "aal1" }],
+      ["authenticated", { sub: target, aal: "aal2" }],
+      ["authenticated", { sub: owner, aal: "aal1" }],
+    ] as const) {
+      await asActor(db, role, claims);
+      await denied(() => history());
+      await denied(() => db.query("select shopthie_private.catalog_history(null,null)"));
+    }
+    await asOwner();
+    await db.exec("set local role service_role");
+    await denied(() => history());
+    await denied(() => db.query("select shopthie_private.catalog_history(null,null)"));
+    await asOwner();
+    assert.equal((await history()).length, 1);
+    await denied(() => db.query("select * from shopthie_private.catalog_audit"));
+    for (const disable of [
+      `delete from auth.mfa_factors where id='${factor}'`,
+      "delete from shopthie_private.app_role_permissions where permission_id='catalog.edit'",
+      "update shopthie_private.app_modules set enabled=false where id='product_catalog'",
+    ]) {
+      await db.exec("reset role; savepoint unavailable");
+      await db.exec(disable);
+      await asOwner();
+      await denied(() => history());
+      await db.exec("rollback to unavailable; release savepoint unavailable");
     }
   }));

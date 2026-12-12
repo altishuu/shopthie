@@ -592,3 +592,100 @@ test("Admin and Customer cannot open the editor, and guests are sent to login", 
     ).toHaveCount(0);
   }
 });
+
+test.describe("Owner catalog change history", () => {
+  test.use({ viewport: { width: 320, height: 720 } });
+
+  test("reads a bounded page and follows older changes at 320px", async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+    const cookie = await session.text();
+    await page
+      .context()
+      .addCookies([{ name: "shopthie-auth", value: cookie, url: baseURL!, httpOnly: true }]);
+    await page.goto("/admin/products");
+    const link = page.getByRole("link", { name: "Catalog change history" });
+    await expect(link).toBeVisible();
+    await link.focus();
+    await link.press("Enter");
+    await expect(page).toHaveURL(/\/admin\/products\/history$/);
+    const panel = page.getByRole("region", { name: "Catalog change history" });
+    await expect(page.getByText("No catalog changes recorded yet.")).toBeVisible();
+    const { access_token } = JSON.parse(Buffer.from(cookie.slice(7), "base64url").toString());
+    for (let revision = 0; revision < 21; revision++) {
+      const result = await request.post(
+        "http://127.0.0.1:3132/rest/v1/rpc/shopthie_catalog_update",
+        {
+          headers: { Authorization: `Bearer ${access_token}` },
+          data: {
+            p_id: "apple-airpods-max",
+            p_revision: revision,
+            p_name: "Synthetic private edit",
+            p_description: "Fixture text does not belong in the history",
+            p_price_minor: 12345 + revision,
+          },
+        },
+      );
+      expect(await result.json()).toBe("saved");
+    }
+    const history = await page.reload();
+    expect(history?.headers()["cache-control"]).toContain("no-store");
+    const events = page.getByRole("list", { name: "Catalog changes" }).getByRole("listitem");
+    await expect(events).toHaveCount(20);
+    await expect(events.first()).toContainText("Revision 21");
+    await expect(events.last()).toContainText("Revision 2");
+    await expect(events.first()).toContainText("Display price");
+    await expect(events.first().locator("time")).toHaveAttribute("datetime", /T.*Z$/);
+    await expect(page.getByText(/Synthetic private edit|Fixture text does not belong/)).toHaveCount(
+      0,
+    );
+    expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+    await page.getByRole("link", { name: "Older changes" }).click();
+    await expect(events).toHaveCount(1);
+    await expect(events.first()).toContainText("Revision 1");
+    await expect(events.first()).toContainText("Name, Description, Display price");
+    await expect(page.getByRole("link", { name: "Older changes" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Latest changes" }).click();
+    await expect(events).toHaveCount(20);
+    await page.goto("/admin/products/history?product=apple-airpods-max&revision=999");
+    await expect(panel.getByRole("alert")).toHaveText("This catalog history page is invalid.");
+    await page.goto("/admin/products/history?product=apple-airpods-max&revision=1&revision=2");
+    await expect(panel.getByRole("alert")).toHaveText("This catalog history page is invalid.");
+    await page.context().clearCookies();
+    await page.reload();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(events).toHaveCount(0);
+  });
+});
+
+test("guests, Admin, and Customer cannot read catalog change history", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await page.goto("/admin/products/history?product=apple-airpods-max&revision=1");
+  await expect(page).toHaveURL(/\/login$/);
+  for (const role of ["admin", "customer"]) {
+    const session = await request.get(`http://127.0.0.1:3132/test/session/${role}`);
+    await page
+      .context()
+      .addCookies([
+        { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+      ]);
+    await page.goto("/admin/products");
+    await expect(page.getByRole("region", { name: "Products" }).getByRole("alert")).toHaveText(
+      "Catalog editing is not available to this account.",
+    );
+    await expect(page.getByRole("link", { name: "Catalog change history" })).toHaveCount(0);
+    await page.goto("/admin/products/history?product=apple-airpods-max&revision=1");
+    await expect(
+      page.getByRole("region", { name: "Catalog change history" }).getByRole("alert"),
+    ).toHaveText("Catalog change history is not available to this account.");
+    await expect(page.getByRole("list", { name: "Catalog changes" })).toHaveCount(0);
+  }
+});

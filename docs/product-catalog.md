@@ -16,6 +16,12 @@ The `/shop` and collection listings share `brand`, `minPrice`, and `maxPrice` qu
 
 There is no headphone specification filter: the two models list noise control, while chip and battery listings are too sparse and are not comparable facets. An unlisted specification is not evidence of a missing feature.
 
+## Catalog change history
+
+In managed mode, **Products → Catalog change history** shows up to 20 recorded revisions at a time, newest first. Only the product ID, resulting revision, changed field labels (including hide/restore), and recorded UTC time are shown. Actor identifiers, account details, and before/after values are not returned. The history is read-only and separate from the operational audit viewer.
+
+The forward A7 migration reads the existing private catalog audit table; it does not change its records, enable the catalog, or grant direct table access. Each page requires the same live Owner, MFA, and catalog permission checks as the editor. **Older changes** continues after the last visible revision; **Latest changes** starts again at the newest records.
+
 ## Transition (not a deployment approval)
 
 1. Existing installs and offline previews use `SHOPTHIE_CATALOG_MODE=fixture` (also the unset default). They keep the read-only fixture storefront and cannot save catalog edits through the app.

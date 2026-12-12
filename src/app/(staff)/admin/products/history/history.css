@@ -1,0 +1,21 @@
+.catalog-history-events {
+  margin: 0;
+  padding-inline-start: 1.4rem;
+  overflow-wrap: anywhere;
+}
+
+.catalog-history-events li {
+  border-top: 1px solid var(--line);
+  padding-block: 16px;
+  font-size: 15px;
+}
+
+.catalog-history-events h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.catalog-history-events time {
+  font-variant-numeric: tabular-nums;
+}

@@ -23,6 +23,9 @@ async function ProductEditorContent() {
       <p className="identity-description">
         Edit an existing product’s name, description and USD display price, or hide and restore it.
       </p>
+      <Link className="identity-text-link" href="/admin/products/history" prefetch={false}>
+        Catalog change history
+      </Link>
       <CatalogEditor products={products} />
     </>
   ) : (
