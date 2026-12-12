@@ -9,15 +9,17 @@ import {
 import type { CatalogEditorRow } from "./service";
 
 function exportRows(products: readonly CatalogEditorRow[]): CatalogBulkRow[] {
-  return products.map(({ id, revision, name, description, priceMinor, hidden, omittedSpecs }) => ({
-    id,
-    revision,
-    name,
-    description,
-    priceMinor,
-    hidden,
-    omittedSpecs,
-  }));
+  return products
+    .filter(({ hidden }) => !hidden)
+    .map(({ id, revision, name, description, priceMinor, hidden, omittedSpecs }) => ({
+      id,
+      revision,
+      name,
+      description,
+      priceMinor,
+      hidden,
+      omittedSpecs,
+    }));
 }
 
 export function CatalogBulkManager({ products }: { products: CatalogEditorRow[] }) {
@@ -42,8 +44,9 @@ export function CatalogBulkManager({ products }: { products: CatalogEditorRow[] 
     <section aria-labelledby="bulk-catalog-heading">
       <h2 id="bulk-catalog-heading">Catalog CSV</h2>
       <p className="identity-description">
-        Export existing products or validate a complete CSV before any edits are considered. This
-        tool never creates, hides, deletes, publishes, or applies products.
+        Export visible existing products or validate a complete CSV before any edits are considered.
+        Hidden products are intentionally excluded because this tool never creates, hides, deletes,
+        publishes, or applies products.
       </p>
       <button className="identity-button" type="button" onClick={download}>
         Export catalog CSV
