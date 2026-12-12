@@ -190,7 +190,11 @@ for (const navigation of ["Back", "Forward", "client link"] as const) {
       await waitForPending(locker);
       if (navigation === "Back") await page.goBack();
       else if (navigation === "Forward") await page.goForward();
-      else await page.getByRole("link", { name: "Back to the collection", exact: true }).click();
+      else
+        await page
+          .getByRole("navigation", { name: "Breadcrumb" })
+          .getByRole("link", { name: "Shop", exact: true })
+          .click();
       await expect(page).toHaveURL(
         navigation === "Forward" ? /\/products\/google-pixel-8$/ : /\/shop$/,
       );

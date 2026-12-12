@@ -1,11 +1,10 @@
-import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { products } from "@/data/products";
-import { getProduct } from "@/lib/catalog";
+import { getCollection, getProduct } from "@/lib/catalog";
+import { CatalogBreadcrumbs } from "@/components/catalog/catalog-breadcrumbs";
 import { ProductDetails } from "@/components/product/product-details";
-import { catalogMode, readStorefrontCatalog } from "@/modules/product-catalog/server";
+import { readStorefrontCatalog } from "@/modules/product-catalog/server";
 import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
 
 export function generateStaticParams() {
@@ -17,26 +16,30 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = getProduct(slug);
+  if (!getProduct(slug)) return { title: "Product not found" };
+  const catalog = await readStorefrontCatalog();
+  if (!catalog) return { title: "Catalog temporarily unavailable" };
+  const product = catalog.find((item) => item.slug === slug);
   if (!product) return { title: "Product not found" };
-  // Managed display fields come only from the shared storefront snapshot, not static metadata.
-  return catalogMode() === "fixture"
-    ? { title: `${product.brand} ${product.name}`, description: product.description }
-    : { title: "Product details" };
+  return {
+    title: `${product.brand} ${product.name}`,
+    description: `Demo catalog: ${product.description}`,
+  };
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   if (!getProduct(slug)) notFound();
   const catalog = await readStorefrontCatalog();
-  if (catalog && !catalog.some((product) => product.slug === slug)) notFound();
+  const product = catalog?.find((item) => item.slug === slug);
+  if (catalog && !product) notFound();
+  const category = product && getCollection(product.category);
+  const ancestors = [{ href: "/shop", label: "Shop" }];
+  if (category) ancestors.push({ href: `/collections/${category.slug}`, label: category.label });
   return (
     <main id="main" className="interior-page container" tabIndex={-1}>
-      <Link className="back-link" href="/shop">
-        <ArrowLeft size={15} aria-hidden="true" />
-        Back to the collection
-      </Link>
-      {catalog ? <ProductDetails slug={slug} /> : <CatalogUnavailable />}
+      <CatalogBreadcrumbs ancestors={ancestors} current={product?.name ?? "Catalog unavailable"} />
+      {product ? <ProductDetails slug={slug} /> : <CatalogUnavailable />}
     </main>
   );
 }

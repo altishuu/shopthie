@@ -60,6 +60,14 @@ test("Owner edits with the keyboard; existing saved items use fresh prices for g
   const name = products.getByLabel("Name", { exact: true });
   await expect(name).toBeVisible();
   await expect(name).toBeEditable();
+  const privateResponse = await page.request.get("/admin/products", {
+    headers: { "User-Agent": "Slackbot" },
+  });
+  expect(privateResponse.status()).toBe(200);
+  expect(new URL(privateResponse.url()).pathname).toBe("/admin/products");
+  expect((await privateResponse.text()).split("</head>")[0]).toContain(
+    '<meta name="robots" content="noindex, nofollow"',
+  );
   await name.focus();
   await expect(name).toBeFocused();
   await page.keyboard.press("ControlOrMeta+a");
@@ -100,6 +108,17 @@ test("Owner edits with the keyboard; existing saved items use fresh prices for g
   ).toBeVisible();
   await expect(store.getByText("Updated fixture description.", { exact: true })).toBeVisible();
   await expect(store.locator('[data-unit-price="12345"]')).toBeVisible();
+
+  const document = await request.get("/products/apple-airpods-max", {
+    headers: { "User-Agent": "Slackbot" },
+  });
+  expect(document.status()).toBe(200);
+  const head = (await document.text()).split("</head>")[0];
+  expect(head).toContain("<title>Apple Fixture listening edit · Shopthie</title>");
+  expect(head).toContain(
+    '<meta name="description" content="Demo catalog: Updated fixture description."',
+  );
+  expect(head).not.toContain("A sculptural over-ear silhouette");
   await store.goto("/cart");
   await expect(store.getByText("Fixture listening edit", { exact: true })).toBeVisible();
   await expect(store.locator('[data-cart-subtotal="12345"]')).toBeVisible();
@@ -279,6 +298,13 @@ test("hide and restore update an open guest through storefront links and preserv
     const notFound = await guestNoJS.goto(url);
     expect(notFound?.status()).toBe(404);
     await expect(guestNoJS.locator(".product-title")).toHaveCount(0);
+    await expect(guestNoJS.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
+    const hiddenResponse = await request.get(url, { headers: { "User-Agent": "Slackbot" } });
+    const hiddenHead = (await hiddenResponse.text()).split("</head>")[0];
+    expect(hiddenResponse.status()).toBe(404);
+    expect(hiddenHead).toContain('name="robots" content="noindex');
+    expect(hiddenHead).not.toContain(hidden.name);
+    expect(hiddenHead).not.toContain("A sculptural over-ear silhouette");
     const freshGuest = await guest.newPage();
     expect((await freshGuest.goto(url))?.status()).toBe(404);
     await expect(freshGuest.getByRole("heading", { name: /Nothing here/ })).toBeVisible();
@@ -321,6 +347,14 @@ test("hide and restore update an open guest through storefront links and preserv
     await request.post("http://127.0.0.1:3132/test/public/off");
     expect((await guestNoJS.goto(url))?.status()).toBe(200);
     await expect(guestNoJS.getByText(/product catalog is temporarily unavailable/i)).toBeVisible();
+    await expect(
+      guestNoJS.getByRole("navigation", { name: "Breadcrumb" }).getByRole("listitem"),
+    ).toHaveText(["Home", "Shop", "Catalog unavailable"]);
+    const unavailable = await request.get(url, { headers: { "User-Agent": "Slackbot" } });
+    const unavailableHead = (await unavailable.text()).split("</head>")[0];
+    expect(unavailableHead).toContain("<title>Catalog temporarily unavailable · Shopthie</title>");
+    expect(unavailableHead).not.toContain(hidden.name);
+    expect(unavailableHead).not.toContain("A sculptural over-ear silhouette");
     await store.locator(".site-header").getByRole("link", { name: "Wishlist" }).click();
     await expect(store).toHaveURL(/\/wishlist$/);
     await expect(store.getByText(/product catalog is temporarily unavailable/i)).toBeVisible();

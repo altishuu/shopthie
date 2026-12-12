@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Catalog } from "@/components/catalog/catalog";
+import { CatalogBreadcrumbs } from "@/components/catalog/catalog-breadcrumbs";
 
 export const metadata: Metadata = {
   title: "The collection",
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 export default function ShopPage() {
   return (
     <main id="main" className="interior-page container" tabIndex={-1}>
+      <CatalogBreadcrumbs current="Shop" />
       <header className="page-heading">
         <p className="eyebrow">The Shopthie collection</p>
         <h1>The considered edit.</h1>
