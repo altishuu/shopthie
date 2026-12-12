@@ -29,6 +29,9 @@ async function ProductEditorContent() {
         <Link href="/admin/products/featured-collections" prefetch={false}>
           Featured collections
         </Link>
+        <Link href="/admin/products/bulk" prefetch={false}>
+          Catalog CSV
+        </Link>
       </nav>
       <h2 id="catalog-editor" tabIndex={-1}>
         Product editor
