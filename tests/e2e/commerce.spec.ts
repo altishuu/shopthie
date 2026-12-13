@@ -28,6 +28,23 @@ test("catalog search, category, sort and browser history retain shareable state"
   await expect(page.locator("[data-product-card]")).toHaveCount(1);
 });
 
+test("clear filters and same-query Back restore the committed search draft", async ({ page }) => {
+  await page.goto("/shop?brand=Apple");
+  await page.getByLabel("Search products").fill("Bose");
+  await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await expect(page).toHaveURL("/shop");
+  await expect(page.getByLabel("Search products")).toHaveValue("");
+  await expect(page.locator("[data-product-card]")).toHaveCount(7);
+
+  await page.goto("/shop?q=airpods");
+  await page.getByLabel("Sort products").selectOption("name");
+  await page.getByLabel("Search products").fill("Bose");
+  await page.goBack();
+  await expect(page).toHaveURL("/shop?q=airpods");
+  await expect(page.getByLabel("Search products")).toHaveValue("airpods");
+  await expect(page.locator("[data-product-card]")).toHaveCount(2);
+});
+
 test("product options, bag quantities, wishlist and demo checkout work and persist", async ({
   page,
 }) => {

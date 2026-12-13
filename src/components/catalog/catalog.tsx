@@ -46,18 +46,20 @@ function CatalogURLObserver({ onChange }: { onChange: (url: CatalogURL) => void 
 
 function SearchForm({
   initialValue,
+  syncKey,
   onSearch,
   ready,
   pending,
 }: {
   initialValue: string;
+  syncKey: string;
   onSearch: (query: string) => void;
   ready: boolean;
   pending: boolean;
 }) {
   // Sync the draft on URL changes without remounting a focused form control.
-  const [draft, setDraft] = useState({ query: initialValue, value: initialValue });
-  if (draft.query !== initialValue) setDraft({ query: initialValue, value: initialValue });
+  const [draft, setDraft] = useState({ syncKey, value: initialValue });
+  if (draft.syncKey !== syncKey) setDraft({ syncKey, value: initialValue });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSearch(draft.value.trim());
@@ -72,7 +74,7 @@ function SearchForm({
         value={draft.value}
         disabled={!ready}
         readOnly={pending}
-        onChange={(event) => setDraft({ query: initialValue, value: event.currentTarget.value })}
+        onChange={(event) => setDraft({ syncKey, value: event.currentTarget.value })}
       />
       <button type="submit" disabled={!ready} aria-disabled={pending || undefined}>
         Search
@@ -279,6 +281,7 @@ function CatalogListing({
       </noscript>
       <SearchForm
         initialValue={query}
+        syncKey={queryKey}
         ready={ready}
         pending={pending}
         onSearch={(value) => update({ q: value })}

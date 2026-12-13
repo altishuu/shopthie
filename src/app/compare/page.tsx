@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/money";
 import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
 import { catalogMode, readStorefrontCatalog } from "@/modules/product-catalog/server";
 import type { Product } from "@/types/product";
+import { ComparisonForm } from "./comparison-form";
 import "./comparison.css";
 
 export const metadata: Metadata = { title: "Compare headphones" };
@@ -96,27 +97,7 @@ function ComparisonContent({
       {!enoughHeadphones ? (
         <p>Fewer than two headphones are currently available to compare.</p>
       ) : (
-        <form className="comparison-form" action="/compare" method="get">
-          {(
-            [
-              ["first", "First headphone", left?.slug],
-              ["second", "Second headphone", right?.slug],
-            ] as const
-          ).map(([name, label, slug]) => (
-            <label key={name}>
-              {label}
-              <select name={name} defaultValue={slug ?? ""} required>
-                <option value="">Select a headphone</option>
-                {headphones.map((product) => (
-                  <option key={product.slug} value={product.slug}>
-                    {product.brand} {product.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <button type="submit">Compare</button>
-        </form>
+        <ComparisonForm headphones={headphones} first={left?.slug} second={right?.slug} />
       )}
       {duplicate && (
         <p className="comparison-notice">Choose two different headphones to compare.</p>
