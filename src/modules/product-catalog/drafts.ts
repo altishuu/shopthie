@@ -25,16 +25,8 @@ export function draftPath(id: string, preview = false) {
   return `${draftsPath}?draft=${encodeURIComponent(id)}${preview ? "&view=preview" : ""}`;
 }
 
-const fields = [
-  "id",
-  "revision",
-  "name",
-  "description",
-  "price",
-  "brand",
-  "category",
-  "stock",
-] as const;
+const contentFields = ["id", "revision", "name", "description", "brand", "category"] as const;
+const allFields = [...contentFields, "price", "stock"] as const;
 
 function formValues(form: FormData, keys: readonly string[]) {
   if (!(form instanceof FormData)) return null;
@@ -53,10 +45,20 @@ function formValues(form: FormData, keys: readonly string[]) {
 
 export function parseDraftSave(
   form: FormData,
+  canSetCommerce = true,
 ): (DraftFields & { id: string; revision: number | null }) | null {
-  const values = formValues(form, fields);
+  const values = formValues(form, canSetCommerce ? allFields : contentFields);
   if (!values) return null;
-  const [id, version, rawName, rawDescription, rawPrice, rawBrand, rawCategory, rawStock] = values;
+  const [
+    id,
+    version,
+    rawName,
+    rawDescription,
+    rawBrand,
+    rawCategory,
+    rawPrice = "",
+    rawStock = "",
+  ] = values;
   const revision = readRevision(version);
   const name = rawName.trim() || null;
   const description = rawDescription.replaceAll("\r\n", "\n").trim() || null;
@@ -79,7 +81,7 @@ export function parseDraftSave(
 }
 
 export function parseDraftPublish(form: FormData) {
-  const [id, raw] = formValues(form, fields.slice(0, 2)) ?? [];
+  const [id, raw] = formValues(form, ["id", "revision"]) ?? [];
   if (!validProductSlug(id) || typeof raw !== "string") return null;
   const revision = readRevision(raw);
   return revision === null ? null : { id, revision };

@@ -15,9 +15,9 @@ import {
   missingDraftFields,
   type ProductDraft,
 } from "@/modules/product-catalog/drafts";
-import { readProductDrafts } from "@/modules/product-catalog/drafts.server";
+import { getProductDraftAccess, readProductDrafts } from "@/modules/product-catalog/drafts.server";
 import { productImagePlaceholder } from "@/modules/product-catalog/service";
-import { readWorkspaceStaff } from "@/modules/staff/workspace.server";
+
 import { DraftScreenHeading } from "./draft-focus";
 import "./drafts.css";
 
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 
 type Search = Record<string, string | string[] | undefined>;
 
-function DraftPreview({ draft }: { draft: ProductDraft }) {
+function DraftPreview({ draft, canPublish }: { draft: ProductDraft; canPublish: boolean }) {
   const missing = missingDraftFields(draft);
   const { src, alt, width, height } = productImagePlaceholder;
   return (
@@ -53,7 +53,9 @@ function DraftPreview({ draft }: { draft: ProductDraft }) {
         <dd>{draft.demoStock ?? "Not set"}</dd>
       </dl>
       <p className="catalog-draft-description">{draft.description ?? "No description saved."}</p>
-      {missing.length > 0 ? (
+      {!canPublish ? (
+        <p>Only the Owner can set price or demo quantity and publish this draft.</p>
+      ) : missing.length > 0 ? (
         <>
           <p>Complete these fields before publishing:</p>
           <ul>
@@ -78,14 +80,13 @@ function DraftPreview({ draft }: { draft: ProductDraft }) {
 }
 
 async function DraftContent({ search }: { search: Promise<Search> }) {
-  const staff = await readWorkspaceStaff();
-  if (staff.status === "guest") redirect("/login");
-  if (staff.status === "mfa_required") redirect("/account/security");
-  if (staff.status === "unavailable")
-    return <p role="alert">Product drafts are temporarily unavailable.</p>;
-  if (staff.status !== "ready" || staff.entry.role !== "owner")
+  const access = await getProductDraftAccess();
+  if (access.status === "guest") redirect("/login");
+  if (access.status === "mfa_required") redirect("/account/security");
+  if (access.status !== "ready")
     return <p role="alert">Catalog editing is not available to this account.</p>;
-  const drafts = await readProductDrafts(staff);
+  const { canPublish } = access;
+  const drafts = await readProductDrafts(access);
   if (!drafts) return <p role="alert">Product drafts are unavailable.</p>;
   const { draft: id, view } = await search;
   if (id !== undefined || view !== undefined) {
@@ -102,11 +103,15 @@ async function DraftContent({ search }: { search: Promise<Search> }) {
           </nav>
         </>
       );
-    if (view === "preview") return <DraftPreview draft={draft} />;
+    if (view === "preview") return <DraftPreview draft={draft} canPublish={canPublish} />;
     return (
       <>
         <DraftScreenHeading screen={`edit:${draft.id}`}>Edit draft</DraftScreenHeading>
-        <DraftFieldsForm key={`${draft.id}:${draft.revision}`} draft={draft} />
+        <DraftFieldsForm
+          key={`${draft.id}:${draft.revision}`}
+          draft={draft}
+          canSetCommerce={canPublish}
+        />
         <nav className="identity-links" aria-label="Draft navigation">
           <Link href={draftsPath} prefetch={false}>
             All drafts
@@ -138,9 +143,11 @@ async function DraftContent({ search }: { search: Promise<Search> }) {
       )}
       <h2>Create a draft</h2>
       <p className="identity-description">
-        Start with a URL slug. You can leave other fields blank until you are ready to publish.
+        {canPublish
+          ? "Start with a URL slug. You can leave other fields blank until you are ready to publish."
+          : "Start with a URL slug. The Owner sets price and demo quantity and publishes the product."}
       </p>
-      <DraftFieldsForm />
+      <DraftFieldsForm canSetCommerce={canPublish} />
     </>
   );
 }
@@ -148,7 +155,7 @@ async function DraftContent({ search }: { search: Promise<Search> }) {
 export default function ProductDraftsPage({ searchParams }: { searchParams: Promise<Search> }) {
   return (
     <AdminWorkspace path="/admin/products/drafts">
-      <p className="eyebrow">Owner tools</p>
+      <p className="eyebrow">Catalog workspace</p>
       <h1 id="identity-heading">Product drafts</h1>
       <Suspense fallback={<p role="status">Checking catalog access…</p>}>
         <DraftContent search={searchParams} />
