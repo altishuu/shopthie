@@ -38,6 +38,8 @@ export function ProfileForm({ profile, subject }: { profile: Profile | null; sub
         </p>
       )}
       {state.status === "conflict" && (
+        // A full reload discards the stale editor state and revision.
+        // eslint-disable-next-line @next/next/no-html-link-for-pages
         <a className="identity-text-link" href="/account/profile">
           Reload latest profile
         </a>

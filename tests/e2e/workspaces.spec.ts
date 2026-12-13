@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+import { devices, expect, test, type Page } from "@playwright/test";
 
 test.skip(process.env.SHOPTHIE_WORKSPACE_BROWSER_TEST !== "1", "loopback workspace fixture only");
 test.use({ screenshot: "off", trace: "off", video: "off" });
@@ -6,7 +7,7 @@ test.use({ screenshot: "off", trace: "off", video: "off" });
 const provider = "http://127.0.0.1:3132";
 const fixtureMode = process.env.SHOPTHIE_WORKSPACE_CATALOG_MODE === "fixture";
 const adminRoutes = [
-  ["/admin", "Staff entry.", "Overview"],
+  ["/admin", "Operations dashboard", "Overview"],
   ["/admin/customers", "Customer lookup.", "Customers"],
   ["/admin/audit", "Operational audit history.", "Audit history"],
   ["/admin/staff", "Staff management.", "Staff management"],
@@ -48,6 +49,100 @@ async function noOverflow(page: Page) {
 test.beforeEach(async ({ page, request }) => {
   expect((await request.post(`${provider}/test/reset-catalog`)).ok()).toBe(true);
   await page.addInitScript(() => sessionStorage.setItem("shopthie-intro-v1", "seen"));
+});
+
+test("guest Profile navigation never mounts a private workspace", async ({ page }) => {
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector("[data-workspace-path]"))
+        document.documentElement.dataset.privateWorkspaceSeen = "true";
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const direct = await page.request.get("/account/profile", { maxRedirects: 0 });
+  expect(direct.status()).toBe(307);
+  expect(new URL(direct.headers().location, direct.url()).searchParams.get("next")).toBe("/account/profile");
+  await page.goto("/shop");
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "Account" }).click();
+  await expect(page).toHaveURL(/\/login(?:\?|$)/);
+  await expect(page.locator("html")).not.toHaveAttribute("data-private-workspace-seen");
+});
+
+test("active staff are routed away from every storefront view", async ({ page, baseURL }) => {
+  await signIn(page, baseURL!, "admin");
+  for (const path of ["/", "/shop?sort=price", "/about", "/collections/headphones", "/products/fixture-product", "/compare", "/cart", "/checkout", "/wishlist"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page.locator(".site-header, .site-footer, #shopthie-boot-style")).toHaveCount(0);
+  }
+});
+
+test("customer settings do not load the store shell", async ({ page, baseURL }) => {
+  await signIn(page, baseURL!, "customer");
+  await page.goto("/account/profile");
+  await expect(heading(page, "Your profile.")).toBeVisible();
+  await expect(page.locator(".site-header, .site-footer, #shopthie-boot-style")).toHaveCount(0);
+});
+
+test("the store boots and its controls work after returning from settings", async ({
+  page,
+  baseURL,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await signIn(page, baseURL!, "customer");
+  await page.goto("/shop");
+  await expect(page.locator("html")).toHaveAttribute("data-intro-state", "complete");
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page
+    .getByRole("navigation", { name: "Mobile navigation" })
+    .getByRole("link", { name: "Account" })
+    .click();
+  await expect(heading(page, "Your account.")).toBeVisible();
+  await expect(page.locator("#experience, #shopthie-boot-style")).toHaveCount(0);
+  const store = page.getByRole("link", { name: "Store", exact: true });
+  await expect(store).toHaveCSS("min-height", "44px");
+  await store.press("Enter");
+  await expect(page).toHaveURL(/\/shop$/);
+  await expect(heading(page, "The considered edit.")).toBeVisible();
+  await expect(page.locator("[data-workspace-path]")).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-intro-state", "complete");
+  await expect(page.locator("#experience:not([inert])")).toBeVisible();
+  await expect(page.locator("#shopthie-boot-style")).toHaveCount(1);
+  await page.getByRole("button", { name: "Headphones", exact: true }).click();
+  await expect(page).toHaveURL(/\/shop\?category=headphones$/);
+  await expect(page.getByRole("button", { name: "Headphones", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "Open bag", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("capture authorized workspace screenshots", async ({ browser, baseURL }) => {
+  const directory = process.env.SHOPTHIE_WORKSPACE_SCREENSHOTS;
+  test.skip(!directory, "set the local screenshot directory explicitly");
+  await mkdir(directory!, { recursive: true });
+  for (const [size, device] of [["desktop", devices["Desktop Chrome"]], ["mobile", devices["iPhone 13"]]] as const) {
+    for (const [name, role, routes] of [
+      ["settings", "customer", [["overview", "/account", "Your account."], ["profile", "/account/profile", "Your profile."]]],
+      ["admin", "owner", [["overview", "/admin", "Operations dashboard"], ["customers", "/admin/customers", "Customer lookup."]]],
+    ] as const) {
+      const context = await browser.newContext({ ...device, baseURL, reducedMotion: "reduce" });
+      try {
+        const page = await context.newPage();
+        await signIn(page, baseURL!, role);
+        for (const [screen, route, title] of routes) {
+          await page.goto(route);
+          await expect(heading(page, title)).toBeVisible();
+          await expect((name === "settings" ? sections : tasks)(page)).toBeVisible();
+          await noOverflow(page);
+          await page.screenshot({ path: `${directory}/${name}-${screen}-${size}.png`, fullPage: true });
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  }
 });
 
 test("an Admin never gets Owner task links, including on nested Products deep links", async ({
@@ -92,10 +187,7 @@ test("the Admin utility landmark provides one sign-out and keeps return destinat
       "href",
       "/account/security",
     );
-    await expect(utilities.getByRole("link", { name: "Back to the edit" })).toHaveAttribute(
-      "href",
-      "/shop",
-    );
+
     await expect(page.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(1);
     await expect(utilities.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   }
@@ -144,7 +236,7 @@ test("guest deep links redirect without Account or Admin controls", async ({ pag
     "/account/owner-setup",
   ]) {
     await openPrivate(page, path);
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login(?:\?|$)/);
     await expect(heading(page, "Welcome back.")).toBeVisible();
     await expect(tasks(page)).toHaveCount(0);
     await expect(sections(page)).toHaveCount(0);
@@ -258,9 +350,16 @@ test("Admin exact lookup, own audit and logout survive navigation without stale 
   await signIn(page, baseURL!, "admin");
   await page.bringToFront();
   await openPrivate(page, "/admin/customers");
-  // The server HTML initially has enabled fields. Wait for hydration and the
-  // manager's fresh session check before interacting with them.
   await expect(page.getByRole("main")).toHaveAttribute("data-motion-ready", "true");
+  // Exercise the tab-return lifecycle before entering any lookup data. A dev
+  // Strict Mode session renewal can otherwise overlap the first form edit.
+  await Promise.all([
+    page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/admin/customers" &&
+        response.request().method() === "POST" && response.ok(),
+    ),
+    page.evaluate(() => window.dispatchEvent(new Event("focus"))),
+  ]);
   const username = page.getByLabel("Exact username");
   await expect(username).toBeEditable();
   await page.getByLabel("Lookup reason").selectOption("account_access");
@@ -275,9 +374,10 @@ test("Admin exact lookup, own audit and logout survive navigation without stale 
     page.getByLabel("Customer lookup result").getByText("Fixture_Customer", { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("main")).not.toBeFocused();
-  await tasks(page).getByRole("link", { name: "Audit history" }).click();
+  await tasks(page).getByRole("link", { name: "Audit history" }).press("Enter");
   await expect(page.getByText(/Admin scope: only your own/)).toBeVisible();
   await expect(page.getByRole("main")).toHaveAttribute("data-motion-ready", "true");
+  await expect(page.getByRole("main")).toBeFocused();
   await expect(page.getByRole("list", { name: "Current audit page" })).toHaveCount(0);
   await page.getByRole("button", { name: "Load recent events" }).click();
   await expect(page.getByRole("list", { name: "Current audit page" })).toBeVisible();
@@ -287,7 +387,8 @@ test("Admin exact lookup, own audit and logout survive navigation without stale 
   await expect(page).toHaveURL(/\/login$/);
   expect((await page.context().cookies()).some(({ name }) => name === "shopthie-auth")).toBe(false);
   await page.goBack();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fcustomers$/);
+  await expect(heading(page, "Welcome back.")).toBeVisible();
   await expect(page.getByText("Fixture_Customer", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Current audit page" })).toHaveCount(0);
   await expect(tasks(page)).toHaveCount(0);
@@ -380,7 +481,7 @@ test("a slow keyboard route does not focus outgoing content or steal focus from 
     release.resolve();
   }
   await expect(heading(page, "Your profile.")).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("data-route-state", "idle");
+  await expect(page.getByRole("main")).toHaveAttribute("data-motion-ready", "true");
   await expect(page.getByLabel("Username", { exact: true })).toBeFocused();
   await expect(page.locator("html")).not.toHaveAttribute("data-focused-outgoing-workspace");
 });

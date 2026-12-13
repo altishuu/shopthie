@@ -19,10 +19,10 @@ async function AddressesContent() {
   if (state.status === "guest") redirect("/login");
   return (
     <>
-      <p className="eyebrow">Your account</p>
+      <p className="eyebrow">Settings / Address book</p>
       <h1 id="identity-heading">Your addresses.</h1>
       {state.status === "ready" ? (
-        <>
+        <div className="settings-card">
           <p className="identity-description">
             Your private saved addresses. For this controlled demo, use synthetic test details only.
           </p>
@@ -43,7 +43,7 @@ async function AddressesContent() {
             <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Filtered reference
             data; not address verification.
           </p>
-        </>
+        </div>
       ) : (
         <p className="identity-description" role="alert">
           {state.message}

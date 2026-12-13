@@ -83,8 +83,8 @@ test("Owner saves, resumes and previews a private draft before publishing a usab
       .getByText("Fixture Audio Edit", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Publish product" }).press("Enter");
-  await expect(page).toHaveURL(productUrl);
-  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await expect(page).toHaveURL("/admin/products");
+  await expect(page.getByRole("option", { name: `${name} (${slug})`, exact: true })).toHaveCount(1);
   const guestHtml = await guest.request.get(productUrl);
   expect(guestHtml.status()).toBe(200);
   expect(await guestHtml.text()).toContain(name);
@@ -144,7 +144,10 @@ for (const brand of ["All", "all"]) {
     await page.getByLabel("Demo quantity limit").fill("2");
     await page.getByRole("button", { name: "Save and preview draft" }).click();
     await page.getByRole("button", { name: "Publish product" }).click();
-    await expect(page).toHaveURL(productUrl);
+    await expect(page).toHaveURL("/admin/products");
+    await expect(page.getByRole("option", { name: `${name} (${slug})`, exact: true })).toHaveCount(1);
+    // Browse as a guest; the signed-in Owner stays in the operations workspace.
+    await page.context().clearCookies();
 
     const filter = page.getByRole("combobox", { name: "Filter by brand" });
     const selectedBrand = filter.locator("option:checked");

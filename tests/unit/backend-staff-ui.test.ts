@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
-import { adminTaskLinks, readAdminTasks } from "../../src/modules/staff/workspace-tasks.ts";
+import { adminTaskLinks, delegatedDraftTask, readAdminTasks } from "../../src/modules/staff/workspace-tasks.ts";
 
 const require = createRequire(import.meta.url);
 const root = new URL("../../", import.meta.url);
@@ -25,6 +25,9 @@ function load(relative: string, mocks: Record<string, unknown>) {
 const commonMocks = {
   "@/components/motion/route-motion-ready": { RouteMotionReady: "ready-marker" },
   "@/modules/identity/actions": { logoutAction: logout },
+  "@/modules/identity/server": { getIdentity: async () => ({ status: "guest" }) },
+  "@/modules/identity/policy": { canEnterStaffWorkspace: () => false },
+  "@/modules/wishlist/server": { accountWishlistEnabled: () => false },
   "next/link": { default: "a" },
   "next/navigation": {
     redirect: (url: string) => {
@@ -47,7 +50,10 @@ function pages(staff: unknown) {
       catalogMode: () => "managed",
       readCatalogEditor: async () => [],
     },
-    "./workspace-tasks": { readAdminTasks },
+    "@/modules/product-catalog/drafts.server": {
+      getProductDraftAccess: async () => ({ status: "denied" }),
+    },
+    "./workspace-tasks": { delegatedDraftTask, readAdminTasks },
   });
   const shell = load("src/modules/identity/components/identity-shell.tsx", {
     ...commonMocks,
@@ -97,7 +103,9 @@ test("Account shell exposes four sections, marks the exact current page, and kee
   for (const path of ["/account/addresses", "/account/wishlist"]) {
     const shell = IdentityShell({ workspace: { kind: "account", path }, children: null });
     const [, accountNav] = elements(shell, "aside")[0].props.children as [Tree, Tree];
-    const workspaceLinks = elements(render<Tree>((accountNav.props.children as Tree[])[0]), "a");
+    const nav = render<Tree>(accountNav);
+    assert.equal(nav.props["aria-label"], "Account sections");
+    const workspaceLinks = elements(nav, "a");
     assert.deepEqual(
       workspaceLinks.map(({ props }) => props.href),
       ["/account", "/account/profile", "/account/addresses", "/account/security"],
@@ -110,8 +118,49 @@ test("Account shell exposes four sections, marks the exact current page, and kee
     );
   }
   const standalone = IdentityShell({ children: null });
-  assert.equal(standalone.props["data-route-focus"], "preserve");
+  assert.equal(standalone.props["data-workspace-path"], undefined);
   assert.equal(elements(standalone, "aside")[0].props["aria-label"], "Shopthie accounts");
+});
+
+test("account navigation keeps wishlist out of the shared sidebar while the overview owns the Customer link", async () => {
+  const shellModule = load("src/modules/identity/components/identity-shell.tsx", {
+    ...commonMocks,
+    "@/app/identity.css": {},
+    "@/modules/wishlist/server": { accountWishlistEnabled: () => true },
+  }) as { IdentityShell: (props: Record<string, unknown>) => Tree };
+  const shell = shellModule.IdentityShell({
+    workspace: { kind: "account", path: "/account" },
+    children: null,
+  });
+  const sidebar = elements(shell, "aside")[0];
+  const links = elements(render<Tree>((sidebar.props.children as Tree[])[1]), "a");
+  assert.deepEqual(links.map(({ props }) => props.href), [
+    "/account",
+    "/account/profile",
+    "/account/addresses",
+    "/account/security",
+  ]);
+
+  const account = load("src/app/(account)/account/page.tsx", {
+    ...commonMocks,
+    "@/modules/product-catalog/drafts": { draftsPath: "/admin/products/drafts" },
+    "@/modules/product-catalog/drafts.server": {
+      getProductDraftAccess: async () => ({ status: "denied" }),
+    },
+    "@/modules/wishlist/server": { accountWishlistEnabled: () => true },
+    "@/modules/identity/components/identity-shell": { IdentityShell: "shell" },
+    "@/modules/identity/server": {
+      getIdentity: async () => ({
+        status: "active",
+        email: "customer@example.invalid",
+        actor: { role: "customer", aal: "aal1", hasVerifiedMfa: false },
+      }),
+    },
+  });
+  assert.equal(
+    elements(await body(overviewPage(account)), "a").some(({ props }) => props.href === "/account/wishlist"),
+    true,
+  );
 });
 
 test("ready staff overview shows the own role and honest tools notice, shares task links with the sidebar", async () => {
@@ -121,17 +170,15 @@ test("ready staff overview shows the own role and honest tools notice, shares ta
     const content = await body(page);
     const text = JSON.stringify(content);
     assert.equal(elements(content, "dd")[0].props.children, role);
-    assert.match(text, /Customer application-access controls/);
-    assert.match(text, /customer-supplied, unverified phone.*explicit audited request/);
-    assert.match(text, /Private addresses, email and target MFA tools remain unavailable/);
-    assert.match(text, /Owner-only Admin access management is separately gated/);
+    assert.equal(elements(content, "h1")[0].props.children, "Operations dashboard");
+    assert.equal(elements(content, "dd")[1].props.children, "Authenticator verified");
+    assert.match(text, /Tools appear only when they’re available to your session/);
     assert.doesNotMatch(text, /fixture-self-staff|customer directory|revenue|total orders/i);
     const overviewTasks = await render<Promise<Tree>>(
       elements(content, chrome.AdminOverviewTasks)[0],
     );
     const sidebar = (await navigation(page))!;
-    const sidebarNav = (sidebar.props.children as Tree[])[0];
-    const links = elements(render<Tree>(sidebarNav), "a");
+    const links = elements(render<Tree>(sidebar), "a");
     assert.equal(links[0].props["aria-current"], "page");
     assert.deepEqual(
       links.slice(1).map(({ props }) => props.href),
@@ -158,20 +205,22 @@ test("Admin restricted and ready states share one real logout action and the sam
     const { overview } = pages(state);
     const page = overviewPage(overview);
     const content = await body(page);
-    const sidebar = await navigation(page);
+    const shell = render<Tree>(page);
+    const utilities = render<Tree>((shell.props.workspace as { utilities: Tree }).utilities);
+    assert.equal(utilities.props["aria-label"], "Admin utilities");
     assert.equal(elements(content, "form").length, 0);
     assert.deepEqual(
-      elements(sidebar, "a").map(({ props }) => props.href),
-      ["/account", "/account/security", "/shop"],
+      elements(utilities, "a").map(({ props }) => props.href),
+      ["/account", "/account/security"],
     );
-    assert.ok(elements(sidebar, "a").every(({ props }) => props.prefetch === false));
-    const forms = elements(sidebar, "form");
+    assert.ok(elements(utilities, "a").every(({ props }) => props.prefetch === false));
+    const forms = elements(utilities, "form");
     assert.equal(forms.length, 1);
     assert.equal(forms[0].props.action, logout);
     assert.equal(elements(forms[0], "button")[0].props.children, "Sign out");
     if (state.status !== "ready") {
       assert.equal(elements(content, "dd").length, 0);
-      const nav = (sidebar!.props.children as Tree[])[0];
+      const nav = (await navigation(page))!;
       assert.deepEqual(
         elements(render<Tree>(nav), "a").map(({ props }) => props.href),
         ["/admin"],

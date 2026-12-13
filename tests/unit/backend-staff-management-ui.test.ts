@@ -627,7 +627,7 @@ test("320px and desktop controls remain 44px/16px with long target identifiers a
       await page.setViewportSize({ width, height: 740 });
       for (const control of await page
         .locator(
-          ".staff-management-manager button,.staff-management-manager input,.staff-management-manager select",
+          ".staff-management-manager :is(button,input:not([type=checkbox]),select,label:has(input[type=checkbox]))",
         )
         .all()) {
         const box = (await control.boundingBox())!;
@@ -747,11 +747,18 @@ test("SSR staff route protects guest/MFA/denied paths in the shell and Suspense,
   new Function("exports", "require", compile("src/proxy.ts"))(proxyExports, (id: string) => {
     if (id === "next/server") return { NextResponse: { next: () => ({ headers: new Headers() }) } };
     if (id.endsWith("/backend")) return { readBackendConfig: () => ({ status: "unavailable" }) };
-    if (id.endsWith("/client")) return {};
+    if (id.endsWith("/client")) return { isIdentityCookieName: (name: string) => name === "shopthie-auth" };
+    if (id.endsWith("/client-identity")) return {};
+    if (id.endsWith("/policy")) return { safeLoginReturnPath: () => "/account" };
     throw new Error(`Unexpected proxy import ${id}`);
   });
   const result = await (proxyExports.proxy as (request: object) => Promise<{ headers: Headers }>)(
-    {},
+    {
+      method: "GET",
+      url: "http://localhost/admin/staff",
+      nextUrl: { pathname: "/admin/staff" },
+      cookies: { getAll: () => [{ name: "shopthie-auth", value: "fixture" }] },
+    },
   );
   assert.match(result.headers.get("Cache-Control")!, /private, no-store/);
   assert.ok((proxyExports.config as { matcher: string[] }).matcher.includes("/admin/:path*"));

@@ -7,7 +7,7 @@ export type IdentityState =
   | { status: "unprovisioned" }
   | { status: "unverified" }
   | { status: "suspended" }
-  | { status: "mfa_required" }
+  | { status: "mfa_required"; role?: AuthorizationActor["role"] }
   | { status: "active"; email: string; actor: AuthorizationActor };
 
 export type ProviderUser = {

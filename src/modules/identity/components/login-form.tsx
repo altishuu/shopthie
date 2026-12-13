@@ -6,7 +6,7 @@ import type { LoginState } from "@/modules/identity/types";
 
 const initialState: LoginState = { status: "idle", message: "" };
 
-export function LoginForm() {
+export function LoginForm({ next }: { next: string }) {
   const [state, formAction, pending] = useActionState(loginAction, initialState);
   const hasError = state.status === "error";
 
@@ -47,7 +47,7 @@ export function LoginForm() {
             required
           />
         </div>
-        <input name="next" type="hidden" value="/account" />
+        <input name="next" type="hidden" value={next} />
         <button className="identity-button" type="submit" disabled={pending}>
           {pending ? "Signing in…" : "Sign in"}
         </button>
