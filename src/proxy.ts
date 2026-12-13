@@ -2,11 +2,25 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readBackendConfig } from "@/platform/config/backend";
 import { createRequestClient } from "@/platform/supabase/client";
 
+function isClosedEntry(path: string) {
+  return path === "/signup" || path === "/forgot-password";
+}
+
 /** Refresh only account/auth requests, not the public animated storefront. Authorization stays at reads. */
 export async function proxy(request: NextRequest) {
+  if (request.method === "POST" && isClosedEntry(request.nextUrl.pathname)) {
+    return Response.json(
+      { status: "unavailable" },
+      {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      },
+    );
+  }
   let response = NextResponse.next({ request });
   const configuration = readBackendConfig(process.env);
-  if (configuration.status === "configured") {
+  // Closed public entry pages do not need a session lookup, even with an auth cookie.
+  if (configuration.status === "configured" && !isClosedEntry(request.nextUrl.pathname)) {
     try {
       const client = createRequestClient(
         configuration,
