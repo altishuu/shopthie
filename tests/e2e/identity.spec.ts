@@ -66,6 +66,27 @@ for (const gate of [
   });
 }
 
+for (const path of ["signup", "forgot-password"]) {
+  test(`/${path} rejects submissions without reflecting submitted data`, async ({
+    request,
+    baseURL,
+  }) => {
+    const form = { email: "closed@example.invalid", password: "synthetic-only-password" };
+    for (const target of [`/api/${path}`, `/${path}`]) {
+      const denial = await request.post(target, {
+        headers: { origin: baseURL! },
+        form,
+        maxRedirects: 0,
+      });
+      expect(denial.status(), target).toBe(503);
+      expect(denial.headers()["cache-control"]).toBe("no-store");
+      expect(denial.headers()["set-cookie"]).toBeUndefined();
+      expect(denial.headers()["location"]).toBeUndefined();
+      expect(await denial.json()).toEqual({ status: "unavailable" });
+    }
+  });
+}
+
 test("guest account access redirects to login without account details", async ({ page }) => {
   const response = await page.goto("/account");
   expect(response?.headers()["cache-control"]).toContain("no-store");
