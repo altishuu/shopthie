@@ -1,11 +1,26 @@
 import type { IdentityState, ProviderUser, VerifiedIdentityClaims } from "./types.ts";
 import { hasVerifiedTotpFactor } from "./mfa/factors.ts";
+import { authorize } from "../access/permissions.ts";
 
 /** Never redirect to a supplied origin, encoded path, query or fragment after login. */
 export function safeAccountReturnPath(value: unknown): string {
   return typeof value === "string" && /^\/account(?:\/[a-z0-9-]+)*$/.test(value)
     ? value
     : "/account";
+}
+
+export function safeLoginReturnPath(value: unknown): string {
+  return typeof value === "string" && /^\/admin(?:\/[a-z0-9-]+)*$/.test(value)
+    ? value
+    : safeAccountReturnPath(value);
+}
+
+export function canEnterStaffWorkspace(identity: IdentityState): boolean {
+  return (
+    identity.status === "active" &&
+    authorize(identity.actor, { permission: "staff.enter", resourceOwnerId: identity.actor.userId })
+      .allowed
+  );
 }
 
 export type LoginInput =
@@ -27,7 +42,7 @@ export function validateLoginInput(form: FormData): LoginInput {
     password.length > 4096
   )
     return { valid: false };
-  return { valid: true, email, password, next: safeAccountReturnPath(form.get("next")) };
+  return { valid: true, email, password, next: safeLoginReturnPath(form.get("next")) };
 }
 
 /** Inputs must come from verified SDK claims/getUser and the current actor RPC, never request data. */
@@ -65,7 +80,7 @@ export function identityFromVerifiedData(
   if (status === "suspended") return { status: "suspended" };
   const hasVerifiedMfa = role === "customer" ? mfa_required : hasVerifiedTotpFactor(user.factors);
   if ((mfa_required && aal !== "aal2") || (role !== "customer" && !hasVerifiedMfa))
-    return { status: "mfa_required" };
+    return { status: "mfa_required", role };
   return {
     status: "active",
     email: user.email,
@@ -83,5 +98,11 @@ export function identityFromVerifiedData(
 /** An enrolled AAL1 session must reach its challenge even when login supplied a private destination. */
 export function accountDestinationAfterLogin(identity: IdentityState, next: unknown): string {
   if (identity.status === "mfa_required") return "/account/security";
+  if (canEnterStaffWorkspace(identity)) {
+    const path = safeLoginReturnPath(next);
+    return path === "/account/security" || path === "/account/owner-setup" || path.startsWith("/admin")
+      ? path
+      : "/admin";
+  }
   return identity.status === "active" ? safeAccountReturnPath(next) : "/account";
 }

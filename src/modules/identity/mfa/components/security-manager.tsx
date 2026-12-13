@@ -81,6 +81,8 @@ export function SecurityManager({ initialContext }: { initialContext: MfaContext
         </p>
       )}
       {reloadRequired && (
+        // A full reload clears the locked client session and transient setup data.
+        // eslint-disable-next-line @next/next/no-html-link-for-pages
         <a className="identity-text-link" href="/account/security">
           Reload account security
         </a>

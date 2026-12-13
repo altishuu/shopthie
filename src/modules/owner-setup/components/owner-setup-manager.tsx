@@ -236,6 +236,8 @@ export function OwnerSetupManager({
           <h2>Verify your authenticator</h2>
           <p className="identity-description">
             Use your already enrolled authenticator. To enroll one, visit{" "}
+            {/* Leave the consent flow and discard transient MFA state. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a className="identity-text-link" href="/account/security">
               account security
             </a>

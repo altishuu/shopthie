@@ -1,0 +1,318 @@
+/* Account settings and operations use their own chrome and controls, not store styles. */
+.workspace-surface.account-workspace,
+.workspace-surface.admin-workspace {
+  display: block;
+  min-height: 100svh;
+  background: var(--paper);
+  color: var(--ink);
+}
+.workspace-surface:focus { outline: none; }
+.workspace-topbar {
+  border-bottom: 1px solid var(--line);
+}
+.workspace-topbar-inner,
+.workspace-grid {
+  width: min(calc(100% - 2 * var(--workspace-gutter)), var(--workspace-width));
+  margin-inline: auto;
+}
+.workspace-topbar-inner {
+  min-height: 66px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 18px;
+}
+.workspace-brand,
+.workspace-return {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.workspace-brand {
+  min-height: 50px;
+  font: 750 22px/1 var(--font-display), sans-serif;
+  letter-spacing: -0.055em;
+}
+.workspace-mark {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  font-size: 17px;
+  letter-spacing: 0;
+}
+.workspace-channel {
+  border-inline-start: 1px solid currentColor;
+  padding-inline-start: 10px;
+  font: 600 12px/1.35 var(--font-body), sans-serif;
+  letter-spacing: 0.015em;
+}
+.workspace-return {
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.workspace-return:hover { color: var(--ink); text-decoration: underline; }
+.workspace-grid {
+  display: grid;
+  grid-template-columns: var(--workspace-nav-width) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--workspace-gap);
+  padding-block: var(--workspace-spacing) 56px;
+}
+.workspace-sidebar {
+  min-width: 0;
+  position: sticky;
+  top: 18px;
+}
+.workspace-navigation-title {
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.workspace-navigation ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.workspace-navigation a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 7px 10px;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--muted);
+  border-radius: var(--workspace-radius);
+}
+.workspace-navigation a:hover { background: var(--surface); color: var(--ink); }
+.workspace-navigation a[aria-current] {
+  color: var(--workspace-active-ink);
+  background: var(--workspace-active);
+  font-weight: 700;
+}
+.workspace-content.identity-panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.workspace-content.identity-panel h1 {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 750;
+  margin-block: 7px 12px;
+}
+.workspace-content .eyebrow { color: var(--muted); }
+.workspace-content .eyebrow::before { display: none; }
+.workspace-content .identity-description { max-width: 67ch; }
+.workspace-content :is(.identity-field, .identity-form) { min-width: 0; }
+.workspace-content .identity-button {
+  border-radius: var(--workspace-radius);
+  background: var(--workspace-action);
+  color: #fff;
+  font-weight: 650;
+}
+.workspace-content .identity-button:hover:not(:disabled) { background: var(--workspace-action-hover); color: #fff; }
+.workspace-content [role="alert"] { overflow-wrap: anywhere; }
+.workspace-pending {
+  margin: 48px auto;
+  width: min(100% - 36px, 960px);
+  color: var(--muted);
+}
+
+/* Settings: warm, low-contrast surfaces and clear groups of personal controls. */
+.account-workspace {
+  --paper: #f7f6f2;
+  --surface: #fffefa;
+  --ink: #26332c;
+  --muted: #526159;
+  --line: #dce2d9;
+  --accent: #e0eae0;
+  --workspace-active: #e4ebe1;
+  --workspace-active-ink: #233d30;
+  --workspace-action: #2e5040;
+  --workspace-action-hover: #213b2f;
+  --workspace-width: 1000px;
+  --workspace-gutter: clamp(17px, 4vw, 48px);
+  --workspace-nav-width: 195px;
+  --workspace-gap: clamp(32px, 5vw, 72px);
+  --workspace-spacing: clamp(35px, 6vw, 78px);
+  --workspace-radius: 10px;
+}
+.account-workspace .workspace-topbar { background: var(--surface); }
+.account-workspace .workspace-mark { background: #345442; color: white; border-radius: 10px; }
+.account-workspace .workspace-channel { color: var(--muted); }
+.account-workspace .workspace-sidebar { padding-block: 14px; }
+.settings-card {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 16px;
+  padding: clamp(17px, 3vw, 26px);
+  margin-block: 20px;
+  min-width: 0;
+}
+.settings-identity {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  margin-block: 24px 16px;
+  gap: 14px;
+}
+.settings-identity dt { font-size: 13px; }
+.settings-identity dd { font-weight: 650; }
+.settings-identity > div:last-child dd { text-transform: capitalize; }
+.settings-controls { padding-block: 4px; }
+.settings-controls h2 { font-size: 15px; font-weight: 750; padding-block: 16px 11px; }
+.settings-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  padding: 13px 2px;
+  min-height: 55px;
+}
+.settings-row span span { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.settings-row:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.account-workspace .identity-form .identity-button { width: auto; }
+.account-workspace .workspace-content > .identity-links { margin-block: 18px 8px; }
+
+/* Admin: dark command bar, compact task rail, and a neutral working surface. */
+.admin-workspace {
+  --paper: #edf1f6;
+  --surface: #fff;
+  --ink: #17263d;
+  --muted: #485a73;
+  --line: #d8e0eb;
+  --accent: #dce8fc;
+  --workspace-active: #dce8fb;
+  --workspace-active-ink: #1c4184;
+  --workspace-action: #274e92;
+  --workspace-action-hover: #193b76;
+  --workspace-width: 1260px;
+  --workspace-gutter: clamp(14px, 3vw, 48px);
+  --workspace-nav-width: 190px;
+  --workspace-gap: clamp(20px, 3vw, 36px);
+  --workspace-spacing: clamp(23px, 4vw, 48px);
+  --workspace-radius: 6px;
+}
+.admin-workspace .workspace-topbar {
+  background: #14233c;
+  color: #f6f8fc;
+  border-color: #263956;
+}
+.admin-workspace .workspace-topbar :focus-visible { outline-color: #b9d2ff; }
+.admin-workspace .workspace-mark { color: #14233c; background: #bcd3fa; border-radius: 5px; }
+.admin-workspace .workspace-channel { color: #b8c8e0; }
+.workspace-utilities {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  font-size: 13px;
+}
+.workspace-utilities a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-underline-offset: 4px;
+}
+.workspace-utilities a:hover { text-decoration: underline; }
+.workspace-utilities .identity-button {
+  background: transparent;
+  color: inherit;
+  border-color: #657b9c;
+  border-radius: 6px;
+  padding: 7px 12px;
+  min-height: 44px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.admin-workspace .workspace-sidebar {
+  border-inline-end: 1px solid var(--line);
+  padding-inline-end: 12px;
+  padding-block: 10px;
+}
+.admin-workspace .workspace-navigation-title {
+  color: var(--muted);
+  padding-inline: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-size: 11px;
+}
+.admin-workspace .workspace-navigation a { min-height: 39px; font-size: 13px; }
+.admin-workspace .workspace-content.identity-panel {
+  padding: clamp(18px, 3.2vw, 42px);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: 0 2px 4px #1f385308;
+}
+.admin-workspace .workspace-content.identity-panel h1 { font-size: clamp(27px, 3.4vw, 42px); letter-spacing: -0.035em; }
+.admin-workspace .workspace-content h2 { font-weight: 750; }
+.admin-workspace .workspace-content > .identity-form { max-width: 68ch; }
+.admin-workspace .workspace-content > .identity-links a {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--workspace-radius);
+  padding-inline: 12px;
+  text-decoration: none;
+}
+.admin-workspace .workspace-content > .identity-links a:hover { text-decoration: underline; }
+.admin-workspace .workspace-content > .identity-links { gap: 8px; margin-bottom: 18px; }
+.operations-session {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 30px;
+  margin-block: 23px 28px;
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--workspace-radius);
+  background: var(--paper);
+}
+.operations-session > div { display: flex; align-items: baseline; gap: 8px; }
+.operations-session dt { font-size: 12px; color: var(--muted); }
+.operations-session dd { font-size: 13px; font-weight: 750; margin: 0; }
+.operations-session > div:first-child dd { text-transform: capitalize; }
+.operations-tools h2 { margin: 0 0 12px; font-size: 18px; }
+.operations-task-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.operations-task {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--workspace-radius);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.operations-task:hover { background: var(--paper); border-color: #8199bf; }
+.operations-task-group { text-transform: uppercase; font-size: 10px; font-weight: 750; letter-spacing: 0.12em; }
+.operations-task-title { display: flex; align-items: center; justify-content: space-between; gap: 7px; color: var(--ink); font-size: 17px; font-weight: 750; }
+.operations-task-title svg { color: var(--workspace-action); }
+
+@media (max-width: 760px) {
+  .workspace-grid { grid-template-columns: minmax(0, 1fr); padding-top: 15px; gap: 20px; }
+  .workspace-sidebar { position: static; }
+  .account-workspace .workspace-sidebar { padding: 0; }
+  .admin-workspace .workspace-sidebar { border: 0; padding: 0; }
+  .workspace-navigation-title { margin-bottom: 8px; }
+  .admin-workspace .workspace-navigation-title { padding: 0; }
+  .workspace-navigation ul { display: flex; flex-wrap: wrap; gap: 5px; }
+  .workspace-navigation a { border: 1px solid var(--line); background: var(--surface); }
+  .workspace-brand { font-size: 19px; }
+  .workspace-topbar-inner { min-height: 54px; }
+  .admin-workspace .workspace-topbar-inner { padding-block: 2px 7px; }
+  .workspace-utilities { gap: 0 12px; }
+}
+@media (max-width: 480px) {
+  .operations-task-grid { grid-template-columns: minmax(0, 1fr); }
+  .settings-identity { grid-template-columns: minmax(0, 1fr); }
+}

@@ -4,7 +4,7 @@ export const BOOT_VEIL_TIMEOUT_MS = 5000;
 
 export const bootVeilCss = `
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-intro-state]) body::before {
+  html:not([data-intro-state]) body:has(#experience)::before {
     content: "";
     position: fixed;
     inset: 0;
@@ -27,8 +27,8 @@ export const bootVeilCss = `
 }
 `;
 
-// Static trusted markup: head/noscript treats this as a stylesheet with JS disabled.
+// Static trusted markup; the store renders this only when scripts are disabled.
 export const noScriptBootFallback = {
   __html:
-    "<style>body::before{display:none!important}#experience{visibility:visible!important;animation:none!important}</style>",
+    "<style>body:has(#experience)::before{display:none!important}#experience{visibility:visible!important;animation:none!important}</style>",
 };

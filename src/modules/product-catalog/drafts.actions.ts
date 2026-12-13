@@ -12,6 +12,7 @@ export async function saveDraft(_: DraftFailure | null, form: FormData): Promise
 
 export async function publishDraft(_: DraftFailure | null, form: FormData): Promise<DraftFailure> {
   const result = await writeProductDraft(form, "publish");
-  if (result.status === "saved") redirect(`/products/${encodeURIComponent(result.id)}`);
+  // Owners stay in Operations after publishing; the store routes staff away.
+  if (result.status === "saved") redirect("/admin/products");
   return result.status;
 }

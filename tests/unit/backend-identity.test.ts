@@ -112,9 +112,11 @@ test("verified-input resolver requires aal2 for staff and MFA-enrolled customers
     await import("../../src/modules/identity/policy.ts");
   assert.deepEqual(resolve(providerUser, claims, [{ ...row, role: "owner", mfa_required: true }]), {
     status: "mfa_required",
+    role: "owner",
   });
   assert.deepEqual(resolve(providerUser, claims, [{ ...row, mfa_required: true }]), {
     status: "mfa_required",
+    role: "customer",
   });
   assert.equal(
     resolve(providerUser, claims, [{ ...row, role: "owner", mfa_required: false }]).status,

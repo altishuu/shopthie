@@ -19,10 +19,12 @@ async function SecurityContent() {
   if (state.status === "guest") redirect("/login");
   return (
     <>
-      <p className="eyebrow">Your account</p>
+      <p className="eyebrow">Settings / Sign-in</p>
       <h1 id="identity-heading">Account security.</h1>
       {state.status === "ready" ? (
-        <SecurityManager key={state.subject} initialContext={state} />
+        <div className="settings-card">
+          <SecurityManager key={state.subject} initialContext={state} />
+        </div>
       ) : (
         <p className="identity-description" role="alert">
           {state.message}

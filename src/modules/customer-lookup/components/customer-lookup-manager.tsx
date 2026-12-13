@@ -70,8 +70,8 @@ export function CustomerLookupManager({
   const revision = useRef(0);
   const mounted = useRef(false);
   const activated = useRef(false);
-  const lease = useRef(true);
-  const [readySubject, setReadySubject] = useState<string | null>(subject);
+  const lease = useRef(false);
+  const [readySubject, setReadySubject] = useState<string | null>(null);
   useLayoutEffect(() => {
     mounted.current = true;
     function invalidate() {
@@ -110,9 +110,13 @@ export function CustomerLookupManager({
     const check = () => {
       void revalidate();
     };
-    // SSR grants only the initial lease. Activity restoration and actor changes
-    // require a fresh identity-only check; never repeat a Customer read.
+    // Enable the initial server-granted lease only after handlers are mounted.
+    // Activity restoration and actor changes need a fresh identity-only check.
     if (activated.current) void revalidate();
+    else {
+      lease.current = true;
+      setReadySubject(subject);
+    }
     activated.current = true;
     window.addEventListener("pagehide", invalidate);
     window.addEventListener("pageshow", check);
@@ -182,6 +186,8 @@ export function CustomerLookupManager({
             name="username"
             value={username}
             onChange={(event) => {
+              // A queued edit must not invalidate an in-flight session renewal.
+              if (!lease.current) return;
               edit();
               setUsername(event.target.value);
             }}
@@ -209,6 +215,7 @@ export function CustomerLookupManager({
             value={reason}
             disabled={!ready}
             onChange={(event) => {
+              if (!lease.current) return;
               edit();
               setReason(event.target.value);
             }}
