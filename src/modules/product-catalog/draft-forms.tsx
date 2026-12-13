@@ -28,7 +28,13 @@ function canRetry(state: DraftFailure | null) {
   return state === null || state === "taken" || state === "invalid";
 }
 
-export function DraftFieldsForm({ draft }: { draft?: ProductDraft }) {
+export function DraftFieldsForm({
+  draft,
+  canSetCommerce,
+}: {
+  draft?: ProductDraft;
+  canSetCommerce: boolean;
+}) {
   const [state, action, pending] = useActionState(saveDraft, null);
   const [fields, setFields] = useState({
     id: draft?.id ?? "",
@@ -63,27 +69,31 @@ export function DraftFieldsForm({ draft }: { draft?: ProductDraft }) {
           Use lowercase letters, digits and single hyphens. The slug is fixed once saved.
         </p>
       </div>
-      {textFields.map((field) => (
-        <div className="identity-field" key={field.name}>
-          <label htmlFor={`draft-${field.name}`}>{field.label}</label>
-          <input
-            id={`draft-${field.name}`}
-            name={field.name}
-            maxLength={field.maxLength}
-            inputMode={"inputMode" in field ? field.inputMode : undefined}
-            aria-describedby={
-              field.name === "price" || field.name === "stock" ? "draft-commerce-help" : undefined
-            }
-            value={fields[field.name]}
-            readOnly={locked}
-            onChange={(event) => change(field.name, event.target.value)}
-          />
-        </div>
-      ))}
-      <p id="draft-commerce-help" className="identity-description">
-        Enter a USD price such as 49.99 and a demo quantity from 0 to {maxDemoStock}. Zero means
-        unavailable in the demo. No real stock or orders are involved.
-      </p>
+      {textFields
+        .filter(({ name }) => canSetCommerce || name === "name" || name === "brand")
+        .map((field) => (
+          <div className="identity-field" key={field.name}>
+            <label htmlFor={`draft-${field.name}`}>{field.label}</label>
+            <input
+              id={`draft-${field.name}`}
+              name={field.name}
+              maxLength={field.maxLength}
+              inputMode={"inputMode" in field ? field.inputMode : undefined}
+              aria-describedby={
+                field.name === "price" || field.name === "stock" ? "draft-commerce-help" : undefined
+              }
+              value={fields[field.name]}
+              readOnly={locked}
+              onChange={(event) => change(field.name, event.target.value)}
+            />
+          </div>
+        ))}
+      {canSetCommerce && (
+        <p id="draft-commerce-help" className="identity-description">
+          Enter a USD price such as 49.99 and a demo quantity from 0 to {maxDemoStock}. Zero means
+          unavailable in the demo. No real stock or orders are involved.
+        </p>
+      )}
       <div className="identity-field catalog-editor-field">
         <label htmlFor="draft-category">Category</label>
         <select

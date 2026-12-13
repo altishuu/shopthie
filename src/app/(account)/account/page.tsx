@@ -7,6 +7,8 @@ import { IdentityShell } from "@/modules/identity/components/identity-shell";
 import { getIdentity } from "@/modules/identity/server";
 import { logoutAction } from "@/modules/identity/actions";
 import type { IdentityState } from "@/modules/identity/types";
+import { draftsPath } from "@/modules/product-catalog/drafts";
+import { getProductDraftAccess } from "@/modules/product-catalog/drafts.server";
 
 export const metadata: Metadata = {
   title: "Your account",
@@ -25,6 +27,10 @@ async function AccountContent() {
   const identity: IdentityState = await getIdentity();
   if (identity.status === "guest") redirect("/login");
   if (identity.status === "mfa_required") redirect("/account/security");
+  const delegatedDrafts =
+    identity.status === "active" &&
+    identity.actor.role !== "owner" &&
+    (await getProductDraftAccess(identity)).status === "ready";
 
   return (
     <>
@@ -61,6 +67,13 @@ async function AccountContent() {
                 </>
               )}
           </p>
+          {delegatedDrafts && (
+            <p className="identity-description">
+              <Link className="identity-text-link" href={draftsPath} prefetch={false}>
+                Product drafts
+              </Link>
+            </p>
+          )}
         </>
       ) : (
         <>

@@ -10,7 +10,9 @@ import {
   factor,
   fixture,
   owner,
+  session,
   target,
+  targetFactor,
   type DB,
 } from "./staff-management-fixture.ts";
 
@@ -54,6 +56,9 @@ before(async () => {
   await db.exec(await readFile(new URL("20261212123732_product_drafts.sql", directory), "utf8"));
   await db.exec(
     await readFile(new URL("20261212124005_catalog_source_parity.sql", directory), "utf8"),
+  );
+  await db.exec(
+    await readFile(new URL("20261213093100_catalog_draft_delegation.sql", directory), "utf8"),
   );
 });
 after(async () => {
@@ -180,6 +185,325 @@ const publicationSnapshot = async () =>
       "select public.shopthie_catalog_snapshot_v3() result",
     )
   ).rows[0].result;
+
+test("Owner grant and revoke of each draft designation is atomic and separately audited", () =>
+  isolated(async () => {
+    await db.query("update auth.users set email_confirmed_at=now() where id=$1", [customer]);
+    await db.query("insert into auth.mfa_factors(user_id,status) values ($1,'verified')", [customer]);
+    await db.exec("set role authenticated");
+    assert.deepEqual(
+      (
+        await db.query<{ result: unknown }>(
+          "select public.shopthie_catalog_draft_grant($1,$2,$3,$4,$5) result",
+          [target, "admin", true, 1, "staff_assignment"],
+        )
+      ).rows[0].result,
+      { subject: target, designation: "admin", action: "grant", role_revision: 1 },
+    );
+    assert.deepEqual(
+      (
+        await db.query<{ result: unknown }>(
+          "select public.shopthie_catalog_draft_grant($1,$2,$3,$4,$5) result",
+          [customer, "catalog_manager", true, 0, "staff_assignment"],
+        )
+      ).rows[0].result,
+      { subject: customer, designation: "catalog_manager", action: "grant", role_revision: 0 },
+    );
+    await db.exec("reset role");
+    assert.deepEqual(
+      (
+        await db.query(
+          `select actor_id, subject_id, designation, action, role_revision, reason_category
+           from shopthie_private.catalog_draft_grant_audit order by created_at, id`,
+        )
+      ).rows,
+      [
+        {
+          actor_id: owner,
+          subject_id: target,
+          designation: "admin",
+          action: "grant",
+          role_revision: 1,
+          reason_category: "staff_assignment",
+        },
+        {
+          actor_id: owner,
+          subject_id: customer,
+          designation: "catalog_manager",
+          action: "grant",
+          role_revision: 0,
+          reason_category: "staff_assignment",
+        },
+      ],
+    );
+    await db.exec("reset role");
+    await asActor(db, "authenticated", { sub: target, aal: "aal2" });
+    await denied(() =>
+      db.query("select public.shopthie_catalog_draft_grant($1,$2,$3,$4,$5)", [
+        customer,
+        "catalog_manager",
+        true,
+        0,
+        "staff_assignment",
+      ]),
+    );
+    await db.exec("reset role");
+    const now = Math.floor(Date.now() / 1000);
+    await db.query("select set_config('request.jwt.claims',$1,true)", [
+      JSON.stringify({
+        sub: owner,
+        session_id: session,
+        aal: "aal2",
+        exp: now + 3600,
+        amr: [{ method: "totp", timestamp: now }],
+      }),
+    ]);
+    await db.exec("set local role authenticated");
+    for (const [subject, designation] of [
+      [target, "admin"],
+      [customer, "catalog_manager"],
+    ] as const) {
+      assert.deepEqual(
+        (
+          await db.query<{ result: unknown }>(
+            "select public.shopthie_catalog_draft_grant($1,$2,$3,$4,$5) result",
+            [subject, designation, false, designation === "admin" ? 1 : 0, "account_security"],
+          )
+        ).rows[0].result,
+        {
+          subject,
+          designation,
+          action: "revoke",
+          role_revision: designation === "admin" ? 1 : 0,
+        },
+      );
+    }
+    await db.exec("reset role");
+    assert.deepEqual(
+      (
+        await db.query(
+          `select actor_id, subject_id, designation, action, role_revision, reason_category
+           from shopthie_private.catalog_draft_grant_audit order by created_at, id`,
+        )
+      ).rows,
+      [
+        {
+          actor_id: owner,
+          subject_id: target,
+          designation: "admin",
+          action: "grant",
+          role_revision: 1,
+          reason_category: "staff_assignment",
+        },
+        {
+          actor_id: owner,
+          subject_id: customer,
+          designation: "catalog_manager",
+          action: "grant",
+          role_revision: 0,
+          reason_category: "staff_assignment",
+        },
+        {
+          actor_id: owner,
+          subject_id: target,
+          designation: "admin",
+          action: "revoke",
+          role_revision: 1,
+          reason_category: "account_security",
+        },
+        {
+          actor_id: owner,
+          subject_id: customer,
+          designation: "catalog_manager",
+          action: "revoke",
+          role_revision: 0,
+          reason_category: "account_security",
+        },
+      ],
+    );
+  }));
+
+test("designated Admin can create and edit private draft content but cannot set prices or publish", () =>
+  isolated(async () => {
+    await db.query(
+      `insert into shopthie_private.catalog_draft_grants(user_id, designation, role_revision)
+      select user_id, 'admin', role_revision from shopthie_private.app_user_roles where user_id=$1`,
+      [target],
+    );
+    await db.exec("reset role");
+    await asActor(db, "authenticated", { sub: target, aal: "aal2" });
+    const textFields = ["Private speaker", "First draft", null, "Fixture", "speakers", null];
+    assert.equal((await saveDraft(draftId, null, textFields)).rows[0].result, "saved");
+    assert.equal(
+      (await saveDraft(draftId, 0, ["Edited speaker", ...textFields.slice(1)])).rows[0].result,
+      "saved",
+    );
+    assert.equal((await drafts()).rows.length, 1);
+    await denied(() => saveDraft(draftId, 1, draftFields));
+    await denied(() => publishDraft(draftId, 1));
+    await denied(() => edit());
+    await denied(editorRows);
+    assert.ok(!(await publicationSnapshot()).some((row) => row.id === draftId));
+  }));
+
+const draftAccess = () => db.query("select * from public.shopthie_catalog_draft_access()");
+const grantDrafts = (subject: string, designation: string) =>
+  db.query(
+    `insert into shopthie_private.catalog_draft_grants(user_id, designation, role_revision)
+    select user_id, $2, role_revision from shopthie_private.app_user_roles where user_id=$1`,
+    [subject, designation],
+  );
+const contentFields = (name: string) => [
+  name,
+  "A private draft.",
+  null,
+  "Fixture",
+  "speakers",
+  null,
+];
+
+test("Catalog Manager drafts preserve Owner commerce fields and audit the verified actor", () =>
+  isolated(async () => {
+    await db.query("update auth.users set email_confirmed_at=now() where id=$1", [customer]);
+    await db.query("insert into auth.mfa_factors(user_id,status) values ($1,'verified')", [
+      customer,
+    ]);
+    await grantDrafts(customer, "catalog_manager");
+    const asManager = () => asActor(db, "authenticated", { sub: customer, aal: "aal2" });
+    await asManager();
+    assert.deepEqual((await draftAccess()).rows, [
+      { user_id: customer, designation: "catalog_manager" },
+    ]);
+    assert.equal((await db.query("select * from public.shopthie_staff_entry()")).rows.length, 0);
+    assert.equal(
+      (await saveDraft(draftId, null, contentFields("New speaker"))).rows[0].result,
+      "saved",
+    );
+    await asOwner();
+    assert.equal((await saveDraft(draftId, 0, draftFields)).rows[0].result, "saved");
+    await asManager();
+    assert.equal((await saveDraft(draftId, 0, contentFields("Stale"))).rows[0].result, "stale");
+    assert.equal((await saveDraft(draftId, 1, contentFields("Renamed"))).rows[0].result, "saved");
+    assert.equal(
+      (await saveDraft(draftId, 2, contentFields("Renamed"))).rows[0].result,
+      "unchanged",
+    );
+    assert.deepEqual((await drafts()).rows, [
+      {
+        id: draftId,
+        revision: 2,
+        name: "Renamed",
+        description: "A private draft.",
+        price_minor: 1299,
+        brand: "Fixture",
+        category: "speakers",
+        demo_stock: 2,
+      },
+    ]);
+    await denied(() => saveDraft(draftId, 2, [null, null, null, null, null, 0]));
+    await denied(() => publishDraft(draftId, 2));
+    await denied(editorRows);
+    await denied(featuredEditor);
+    await denied(() => visibility(0, true));
+    await denied(() => db.query("select * from shopthie_private.catalog_draft_audit"));
+    await denied(() => db.query("delete from shopthie_private.catalog_draft_grants"));
+    await asOwner();
+    assert.equal((await publishDraft(draftId, 2)).rows[0].result, "saved");
+    await asManager();
+    assert.deepEqual((await drafts()).rows, []);
+    assert.equal(
+      (await saveDraft(draftId, 2, contentFields("Already live"))).rows[0].result,
+      "stale",
+    );
+    await db.exec("reset role");
+    assert.deepEqual(
+      (
+        await db.query(`select revision, actor_id, designation, event_type
+      from shopthie_private.catalog_draft_audit order by revision`)
+      ).rows,
+      [
+        {
+          revision: 0,
+          actor_id: customer,
+          designation: "catalog_manager",
+          event_type: "draft_created",
+        },
+        { revision: 1, actor_id: owner, designation: "owner", event_type: "draft_edited" },
+        {
+          revision: 2,
+          actor_id: customer,
+          designation: "catalog_manager",
+          event_type: "draft_edited",
+        },
+      ],
+    );
+  }));
+
+test("a designation stops on lost MFA, account suspension, grant removal or membership change", () =>
+  isolated(async () => {
+    const asAdmin = (aal = "aal2") => asActor(db, "authenticated", { sub: target, aal });
+    const verifyDenied = async () => {
+      assert.deepEqual((await draftAccess()).rows, []);
+      await denied(drafts);
+      await denied(() => saveDraft(draftId, null, contentFields("Denied")));
+    };
+    await asAdmin();
+    await verifyDenied();
+    await db.exec("reset role");
+    await grantDrafts(target, "admin");
+    await asAdmin("aal1");
+    await verifyDenied();
+    await asAdmin();
+    assert.equal((await draftAccess()).rows.length, 1);
+    const alter = async (sql: string, id = target) => {
+      await db.exec("reset role");
+      await db.query(sql, [id]);
+      await db.exec("set role authenticated");
+    };
+    await alter("delete from auth.mfa_factors where id=$1", targetFactor);
+    await verifyDenied();
+    await db.exec("reset role");
+    await db.query("insert into auth.mfa_factors(id,user_id,status) values ($1,$2,'verified')", [
+      targetFactor,
+      target,
+    ]);
+    await alter("update shopthie_private.app_accounts set status='suspended' where user_id=$1");
+    await verifyDenied();
+    await alter("update shopthie_private.app_accounts set status='active' where user_id=$1");
+    assert.equal((await draftAccess()).rows.length, 1);
+    await alter("delete from shopthie_private.catalog_draft_grants where user_id=$1");
+    await verifyDenied();
+    await db.exec("reset role");
+    await grantDrafts(target, "admin");
+    await alter("update shopthie_private.app_user_roles set role_id='customer' where user_id=$1");
+    await alter("update shopthie_private.app_user_roles set role_id='admin' where user_id=$1");
+    await verifyDenied();
+  }));
+
+test("a suppressed draft audit rolls back the edit", () =>
+  isolated(async () => {
+    await grantDrafts(target, "admin");
+    await db.exec("reset role");
+    await asActor(db, "authenticated", { sub: target, aal: "aal2" });
+    assert.equal(
+      (await saveDraft(draftId, null, contentFields("Original"))).rows[0].result,
+      "saved",
+    );
+    await db.exec(`reset role;
+      create function shopthie_private.skip_draft_audit() returns trigger language plpgsql as $$ begin return null; end $$;
+      create trigger skip_draft_audit before insert on shopthie_private.catalog_draft_audit
+        for each row execute function shopthie_private.skip_draft_audit();
+      set role authenticated;
+      savepoint audit_failure;`);
+    await assert.rejects(() => saveDraft(draftId, 0, contentFields("Not written")), {
+      code: "P0001",
+    });
+    await db.exec("rollback to audit_failure");
+    assert.deepEqual(
+      (await drafts()).rows.map((row) => Object.values(row as Record<string, unknown>).slice(1, 3)),
+      [[0, "Original"]],
+    );
+  }));
 
 test("a saved incomplete draft stays private and cannot be published", () =>
   isolated(async () => {

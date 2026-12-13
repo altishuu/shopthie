@@ -256,6 +256,9 @@ function loadRoute(path: string, state: unknown, identity?: unknown) {
     if (id.endsWith("/owner-setup-manager")) return { OwnerSetupManager: "owner-manager" };
     if (id === "@/modules/owner-setup/server") return { getOwnerSetupPageState: async () => state };
     if (id === "@/modules/identity/server") return { getIdentity: async () => identity };
+    if (id === "@/modules/product-catalog/drafts") return { draftsPath: "/admin/products/drafts" };
+    if (id === "@/modules/product-catalog/drafts.server")
+      return { getProductDraftAccess: async () => ({ status: "denied" }) };
     if (id.endsWith("/actions")) return actions;
     throw new Error(`Unexpected route dependency ${id}`);
   };

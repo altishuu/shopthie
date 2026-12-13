@@ -204,15 +204,21 @@ test("staff entry stays noindex; guest and MFA redirects resolve only in the req
 });
 
 test("account navigation links staff entry only for active staff with verified AAL2", async () => {
-  for (const [role, aal, hasVerifiedMfa, expected] of [
-    ["owner", "aal2", true, true],
-    ["admin", "aal2", true, true],
-    ["customer", "aal2", true, false],
-    ["owner", "aal1", true, false],
-    ["owner", "aal2", false, false],
+  for (const [role, aal, hasVerifiedMfa, expected, draftGranted] of [
+    ["owner", "aal2", true, true, false],
+    ["admin", "aal2", true, true, false],
+    ["admin", "aal2", true, true, true],
+    ["customer", "aal2", true, false, false],
+    ["customer", "aal2", true, false, true],
+    ["owner", "aal1", true, false, false],
+    ["owner", "aal2", false, false, false],
   ]) {
     const account = load("src/app/(account)/account/page.tsx", {
       ...commonMocks,
+      "@/modules/product-catalog/drafts": { draftsPath: "/admin/products/drafts" },
+      "@/modules/product-catalog/drafts.server": {
+        getProductDraftAccess: async () => ({ status: draftGranted ? "ready" : "denied" }),
+      },
       "@/modules/identity/components/identity-shell": { IdentityShell: "shell" },
       "@/modules/identity/server": {
         getIdentity: async () => ({
@@ -222,11 +228,16 @@ test("account navigation links staff entry only for active staff with verified A
         }),
       },
     });
+    const links = elements(await body(overviewPage(account)), "a");
     assert.equal(
-      elements(await body(overviewPage(account)), "a").some(
-        ({ props }) => props.href === "/admin" && props.prefetch === false,
-      ),
+      links.some(({ props }) => props.href === "/admin" && props.prefetch === false),
       expected,
+    );
+    assert.equal(
+      links.some(
+        ({ props }) => props.href === "/admin/products/drafts" && props.prefetch === false,
+      ),
+      draftGranted,
     );
   }
 });
