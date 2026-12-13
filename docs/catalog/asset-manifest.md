@@ -177,11 +177,11 @@ All local paths are relative to `/home/ivanadcan35/Projects/Ishuu/shopthie/`. Or
 ## Verification and limitations
 
 - Each selected source file page was fetched directly, not inferred from a search snippet; Commons ImageInfo API supplied creator/license/original-size metadata. The direct license deeds were also fetched successfully.
-- All eight decoded downloads and all eight final assets passed Pillow image verification; all local files are true progressive JPEG bytes, not HTML responses with image extensions. SHA-256 values and exact byte counts are in `docs/catalog-sources.json`.
+- All eight decoded downloads and all eight final assets passed Pillow image verification; all local files are true progressive JPEG bytes, not HTML responses with image extensions. SHA-256 values and exact byte counts are in `docs/catalog/catalog-sources.json`.
 - All eight photos were visually reviewed (hero/secondary individually; the remaining six as a contact sheet). Exact variants depend on photographer metadata, not silhouette-only inference. No storage, connector, capacity, current stock, or performance claim is supplied.
 - Originals on `upload.wikimedia.org` returned HTTP 429. Rather than save error pages, the task used the **1920-pixel Commons thumbnail variants returned by the live ImageInfo API** on `thumb.wikimedia.org`; all succeeded and decoded. Original URLs are documented for provenance, not misrepresented as the downloaded variant.
 - Local transformations only: EXIF orientation normalization where present, proportional downsizing without cropping, RGB JPEG re-encoding (quality 91, progressive). No generative fill, replacement product, background removal/replacement, brand mark removal or product retouching.
-- Exact written product evidence is in `docs/catalog-sources.json`. The hero is a dark real-product photo, not a transparent PNG; a rights-verified transparent cutout was not produced.
+- Exact written product evidence is in `docs/catalog/catalog-sources.json`. The hero is a dark real-product photo, not a transparent PNG; a rights-verified transparent cutout was not produced.
 - Rejected alternatives included display-store iPhone images with hands/security fixtures, Samsung group shots with uncertain isolation, cluttered Sonos One photographs, and screen-facing Pixel images that introduce wallpaper rights. Only the selected exact-model images were installed.
 
 ## Sources

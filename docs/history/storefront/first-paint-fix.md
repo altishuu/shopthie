@@ -24,6 +24,6 @@ The server-rendered page was visible while the intro remained `hidden` until a R
 - Development Strict Mode smoke passed Home → Shop → Pixel 8 → quantity two → bag, pin cleanup, and live reduced motion, with no runtime/console errors.
 - The live production HTML was read back to verify the critical style appears before the body/experience.
 
-Regression source: `tests/e2e/first-paint.spec.ts`. Actual run summary: `docs/first-paint-results.json`. Captures: `docs/screenshots/first-paint/desktop-before-hydration.png` and `mobile-before-hydration.png`; the desktop capture was visually inspected and shows no storefront text/navigation/photography.
+Regression source: `tests/e2e/first-paint.spec.ts`. Actual run summary: `docs/reports/storefront/first-paint-results.json`. Captures: `docs/screenshots/first-paint/desktop-before-hydration.png` and `mobile-before-hydration.png`; the desktop capture was visually inspected and shows no storefront text/navigation/photography.
 
 `npm run test:motion` now includes the first-paint and earlier motion regression suites. Earlier phase checkpoints and motion timing measurements remain documented in their own reports. Phase 5 broader browser/real-device profiling is still separate.

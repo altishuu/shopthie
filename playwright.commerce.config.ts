@@ -11,7 +11,7 @@ export default defineConfig({
   workers: 1,
   timeout: 45_000,
   outputDir: "./test-results/commerce-engines",
-  reporter: [["list"], ["json", { outputFile: "docs/phase-5-commerce-browser-results.json" }]],
+  reporter: [["list"], ["json", { outputFile: "docs/reports/storefront/phase-5-commerce-browser-results.json" }]],
   use: {
     baseURL: process.env.SHOPTHIE_URL || "http://127.0.0.1:3100",
     headless: true,

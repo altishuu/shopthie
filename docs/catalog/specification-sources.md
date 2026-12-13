@@ -16,7 +16,7 @@ The prose descriptions are original editorial copy, not additional technical spe
 
 ## Photographs and variants
 
-Image identity, filenames, dimensions, authors and licenses remain grounded in `docs/catalog-sources.json`, `docs/asset-manifest.md` and `src/data/asset-credits.ts`. Every image references its matching existing credit ID; local JPEG dimensions were also checked against the manifest. AirPods Max has two images; the other models have one each.
+Image identity, filenames, dimensions, authors and licenses remain grounded in `docs/catalog/catalog-sources.json`, `docs/catalog/asset-manifest.md` and `src/data/asset-credits.ts`. Every image references its matching existing credit ID; local JPEG dimensions were also checked against the manifest. AirPods Max has two images; the other models have one each.
 
 Pixel 8 retains only the sourced Rose photograph. iPhone 15 retains the photographed finish without giving it an unverified official color name. Both phones reuse their single photograph for every storage selection; the photograph does **not** prove the pictured device's storage capacity. The other products use one **Photographed model** variant. No invented color swatches or connector-generation variants are supplied.
 

@@ -266,7 +266,7 @@ const identities = [
 
 test("catalog galleries match every licensed asset, local dimension and credit ID", () => {
   const manifest = JSON.parse(
-    readFileSync(new URL("../../docs/catalog-sources.json", import.meta.url), "utf8"),
+    readFileSync(new URL("../../docs/catalog/catalog-sources.json", import.meta.url), "utf8"),
   );
   for (const product of products) {
     const assets = manifest.assets.filter(

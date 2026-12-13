@@ -21,7 +21,7 @@ Native fixed signatures (public invoker -> private definer, empty paths; authent
 
 ## Interface ownership
 
-Backend worker owns `src/modules/profile-support/{types,policy,service,adapter,server,actions}.ts`, registry/access mappings/role grants and `tests/unit/backend-profile-support{,-adapter,-server}.test.ts` plus access-unit tests as necessary. SQL worker owns one new `supabase/migrations/20261104120706_profile_support.sql`, `tests/backend/database-profile-support.test.ts`, `docs/backend-profile-support-database.md`, and historical Area9 SQL fixture cutoff/parity expectation. Parent owns UI/integration, audit decoder/UI labels and historical foundation/lookup/status expectations. No overlapping edits; ask/report exact interfaces, no production stubs.
+Backend worker owns `src/modules/profile-support/{types,policy,service,adapter,server,actions}.ts`, registry/access mappings/role grants and `tests/unit/backend-profile-support{,-adapter,-server}.test.ts` plus access-unit tests as necessary. SQL worker owns one new `supabase/migrations/20261104120706_profile_support.sql`, `tests/backend/database-profile-support.test.ts`, `docs/backend/operations/backend-profile-support-database.md`, and historical Area9 SQL fixture cutoff/parity expectation. Parent owns UI/integration, audit decoder/UI labels and historical foundation/lookup/status expectations. No overlapping edits; ask/report exact interfaces, no production stubs.
 
 Types/exports:
 
