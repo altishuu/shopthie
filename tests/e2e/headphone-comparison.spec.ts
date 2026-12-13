@@ -87,6 +87,27 @@ test("guests can select two headphones and submit with the keyboard", async ({ p
   await expect(second).toHaveValue("bose-quietcomfort-25");
 });
 
+test("browser Back restores comparison selectors with the original table order", async ({
+  page,
+}) => {
+  await page.goto(pair);
+  const first = page.getByRole("combobox", { name: "First headphone", exact: true });
+  const second = page.getByRole("combobox", { name: "Second headphone", exact: true });
+  await first.selectOption("bose-quietcomfort-25");
+  await second.selectOption("apple-airpods-max");
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(page).toHaveURL("/compare?first=bose-quietcomfort-25&second=apple-airpods-max");
+  await page.goBack();
+  await expect(page).toHaveURL(pair);
+  await expect(first).toHaveValue("apple-airpods-max");
+  await expect(second).toHaveValue("bose-quietcomfort-25");
+  await expect(page.getByRole("table").getByRole("columnheader")).toHaveText([
+    "Feature",
+    "Apple AirPods Max",
+    "Bose QuietComfort 25",
+  ]);
+});
+
 test("a headphone detail can preselect that model without comparing it to itself", async ({
   page,
 }) => {
