@@ -9,7 +9,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const reportPath = join(root, "docs/phase-5-browser-results.json");
+const reportPath = join(root, "docs/reports/storefront/phase-5-browser-results.json");
 const screenshotDirectory = join(root, "docs/screenshots/phase-5");
 const baseURL = (process.env.SHOPTHIE_URL || "http://127.0.0.1:3100").replace(/\/$/, "");
 const engineNames = ["chromium", "firefox", "webkit"];

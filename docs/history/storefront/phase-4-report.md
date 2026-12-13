@@ -107,7 +107,7 @@ npm run test:visual
 ```
 
 - `npm run test:storytelling`: just the new browser suite against an existing production build.
-- `scripts/verify-phase4.mjs`: current visual/interaction verifier, with incremental `docs/phase-4-browser-results.json` output and screenshots under `docs/screenshots/phase-4/`.
+- `scripts/verify-phase4.mjs`: current visual/interaction verifier, with incremental `docs/reports/storefront/phase-4-browser-results.json` output and screenshots under `docs/screenshots/phase-4/`.
 - `npm run test:visual:motion` / `test:visual:commerce`: retained earlier focused verifiers. Earlier phase reports are historical checkpoints.
 
 ## Remaining boundaries

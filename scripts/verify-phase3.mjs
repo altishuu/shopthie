@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 
 const base = process.env.SHOPTHIE_URL || "http://127.0.0.1:3100";
 const out = "docs/screenshots/phase-3";
-const report = "docs/phase-3-browser-results.json";
+const report = "docs/reports/storefront/phase-3-browser-results.json";
 await mkdir(out, { recursive: true });
 await mkdir("docs/phase-3-media", { recursive: true });
 const browser = await chromium.launch();

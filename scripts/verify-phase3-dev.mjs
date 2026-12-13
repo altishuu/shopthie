@@ -49,11 +49,11 @@ try {
     liveReducedMotion: "pass",
     runtimeOrConsoleErrors: errors,
   };
-  await writeFile("docs/phase-3-dev-results.json", JSON.stringify(result, null, 2) + "\n");
+  await writeFile("docs/reports/storefront/phase-3-dev-results.json", JSON.stringify(result, null, 2) + "\n");
   console.log(JSON.stringify(result, null, 2));
 } catch (error) {
   const failure = { message: error.message, url: page.url(), runtimeOrConsoleErrors: errors };
-  await writeFile("docs/phase-5-dev-failure.json", JSON.stringify(failure, null, 2) + "\n");
+  await writeFile("docs/reports/storefront/phase-5-dev-failure.json", JSON.stringify(failure, null, 2) + "\n");
   console.error(JSON.stringify(failure, null, 2));
   throw error;
 } finally {

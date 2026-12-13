@@ -46,7 +46,7 @@ Frame-sampled browser tests exercise Headphones → Earbuds → Speakers → Sma
 - Existing skip, asset-fault safety, native history, pin lifecycle, keyboard dialogs, shopping/persistence, and responsive/accessibility cases remain green.
 - The eleven-document deep-link sweep now has a scoped 60-second total budget because each reload intentionally plays the readable intro. Its individual assertion timeouts and all route/image/option assertions are unchanged. The sweep passed in both contexts.
 
-Evidence: `docs/motion-fix-results.json` contains actual Playwright timing attachments and aggregate run statistics. Regression source: `tests/e2e/motion-regressions.spec.ts`. Run it alone after a production build with:
+Evidence: `docs/reports/storefront/motion-fix-results.json` contains actual Playwright timing attachments and aggregate run statistics. Regression source: `tests/e2e/motion-regressions.spec.ts`. Run it alone after a production build with:
 
 ```bash
 npx playwright test tests/e2e/motion-regressions.spec.ts
