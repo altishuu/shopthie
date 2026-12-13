@@ -1,6 +1,6 @@
 # Shopthie — implementation plan
 
-Status: LOCAL FRONTEND HANDOFF READY — Phases 1–4 features and Phase 5 practical corrections are integrated. Per the user's request, final verification is focused rather than another extended QA cycle: latest production build, lint/types/formatting, 89 unit tests and 16 affected desktop/mobile checks pass. An earlier full browser run passed 138 tests before the final small focus guard. Historical cross-engine/profile results remain clearly labeled; latest-source extended/device certification is deferred. Seven verified models and ten variants remain, not the proposed sixteen. See `docs/HANDOFF.md` and `docs/phase-5-report.md`.
+Status: LOCAL FRONTEND HANDOFF READY — Phases 1–4 features and Phase 5 practical corrections are integrated. Per the user's request, final verification is focused rather than another extended QA cycle: latest production build, lint/types/formatting, 89 unit tests and 16 affected desktop/mobile checks pass. An earlier full browser run passed 138 tests before the final small focus guard. Historical cross-engine/profile results remain clearly labeled; latest-source extended/device certification is deferred. Seven verified models and ten variants remain, not the proposed sixteen. See `docs/history/storefront/HANDOFF.md` and `docs/history/storefront/phase-5-report.md`.
 
 ## 1. Locked requirements
 
@@ -29,7 +29,7 @@ Confirmed: Shopthie is a **multi-brand retailer of real products**, and **over-e
 
 Confirmed extras: **wishlist, quick view, and a clearly labeled checkout demo**. The full cinematic introduction plays only on the first visit per session, with an abbreviated repeat experience and reduced-motion alternative.
 
-Use Apple's restraint and clarity as principles, not a copied brand identity. Phase 1 established Manrope/DM Sans, off-white/graphite with a restrained citron accent, the Shopthie wordmark, and an AirPods Max photographic hero; the user approved moving forward with that direction. Do not compensate for weak imagery with effects. See `docs/decisions.md` for the decision record.
+Use Apple's restraint and clarity as principles, not a copied brand identity. Phase 1 established Manrope/DM Sans, off-white/graphite with a restrained citron accent, the Shopthie wordmark, and an AirPods Max photographic hero; the user approved moving forward with that direction. Do not compensate for weak imagery with effects. See `docs/project/decisions.md` for the decision record.
 
 ## 3. Delivery phases and approval gates
 
@@ -37,7 +37,7 @@ Use Apple's restraint and clarity as principles, not a copied brand identity. Ph
 
 - Initialize Next.js with npm, TypeScript, Tailwind, ESLint, App Router, src directory, and @/* alias.
 - Run the starter production build, ESLint, and TypeScript validation.
-- Preserve the original brief in `docs/project-brief.md`.
+- Preserve the original brief in `docs/project/project-brief.md`.
 - Confirm category, storefront name, visual direction, asset sourcing, audience, currency, and optional features.
 - No custom UI implementation before these decisions are settled.
 
@@ -52,7 +52,7 @@ Use Apple's restraint and clarity as principles, not a copied brand identity. Ph
 - Record asset source, usage permission, product association, crop, and alt text. Prefer local optimized assets and self-hosted licensed fonts; avoid hotlink-dependent composition.
 - Define a small set of strong motion signatures rather than one repeated reveal.
 
-**Gate passed:** Phase 1 visual foundation implemented and verified; the user approved proceeding to Phase 2. See `docs/phase-1-report.md`. Seven model identities and eight licensed photographs are verified; the proposed sixteen-product catalog remains a sourcing follow-up, not a completed count.
+**Gate passed:** Phase 1 visual foundation implemented and verified; the user approved proceeding to Phase 2. See `docs/history/storefront/phase-1-report.md`. Seven model identities and eight licensed photographs are verified; the proposed sixteen-product catalog remains a sourcing follow-up, not a completed count.
 
 ### Phase 2 — functional commerce baseline
 
@@ -65,7 +65,7 @@ Use Apple's restraint and clarity as principles, not a copied brand identity. Ph
 - Store prices as integer minor units and format them using centralized USD/en-US configuration initially. Provide a single configuration adapter for future currency/settings changes; do not add live exchange rates or a dashboard now.
 - Include a persisted wishlist page and card/detail toggles, an accessible product quick-view dialog linking to the full product page, and a clearly labeled checkout-demo route. The demo provides an order summary and simulated completion only, collects no payment details or real delivery information, and makes no real purchase claims.
 
-**Gate passed:** browse → product → select variant → add → edit/remove/persist cart → wishlist → demo checkout is verified before motion polish. All seeded product/collection deep links, keyboard dialogs, blocked/corrupt storage, and cross-tab synchronization pass. See `docs/phase-2-report.md`.
+**Gate passed:** browse → product → select variant → add → edit/remove/persist cart → wishlist → demo checkout is verified before motion polish. All seeded product/collection deep links, keyboard dialogs, blocked/corrupt storage, and cross-tab synchronization pass. See `docs/history/storefront/phase-2-report.md`.
 
 ### Phase 3 — cinematic motion layer
 
@@ -81,7 +81,7 @@ Use Apple's restraint and clarity as principles, not a copied brand identity. Ph
 - Do not depend on private Next.js router APIs or freeze routing internals to preserve an exiting page. Prototype the transition boundary first; use a persistent overlay bridge when outgoing DOM cannot safely be retained.
 - Manage cart/menu scroll locking, dialog focus trapping/restoration, announcements, and page-focus handoff.
 
-**Gate passed:** bounded/skippable intro, interruptible route bridge, native back/forward with nonzero scroll restoration, route-local hydration guards, one ticker adapter, scoped pin teardown/recreation, live reduced-motion changes, and the original commerce flows are verified. See `docs/phase-3-report.md`; final performance/heap and broader real-device sign-off remains Phase 5.
+**Gate passed:** bounded/skippable intro, interruptible route bridge, native back/forward with nonzero scroll restoration, route-local hydration guards, one ticker adapter, scoped pin teardown/recreation, live reduced-motion changes, and the original commerce flows are verified. See `docs/history/storefront/phase-3-report.md`; final performance/heap and broader real-device sign-off remains Phase 5.
 
 ### Phase 4 — full storytelling and responsive refinement
 
@@ -101,7 +101,7 @@ Each section has its own compositional purpose. Vary scale, alignment, color rhy
 
 Complete About, product storytelling, navigation behavior, gallery transitions, and responsive art direction. Keep purchase actions and product information readily accessible without finishing scroll sequences.
 
-**Gate passed:** nine semantic homepage chapters in the intended reading order, distinct light/warm/dark photographic treatments, expanded About principles/demo disclosure, canonical SSR product stories with direct purchase anchors, short-landscape internal navigation, and compact mobile gallery behavior. The original commerce/motion suite remains green. See `docs/phase-4-report.md` for 64 browser tests and 49 checked scenes across eight viewport sizes. No unsupported sales/newness/discount claims were added to fill the original storyboard labels.
+**Gate passed:** nine semantic homepage chapters in the intended reading order, distinct light/warm/dark photographic treatments, expanded About principles/demo disclosure, canonical SSR product stories with direct purchase anchors, short-landscape internal navigation, and compact mobile gallery behavior. The original commerce/motion suite remains green. See `docs/history/storefront/phase-4-report.md` for 64 browser tests and 49 checked scenes across eight viewport sizes. No unsupported sales/newness/discount claims were added to fill the original storyboard labels.
 
 ### Phase 5 — verification and handoff
 

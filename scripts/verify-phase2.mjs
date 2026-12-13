@@ -65,7 +65,7 @@ for (const [name, width, height] of [
   await page.close();
 }
 await browser.close();
-await writeFile("docs/phase-2-browser-results.json", JSON.stringify(results, null, 2) + "\n");
+await writeFile("docs/reports/storefront/phase-2-browser-results.json", JSON.stringify(results, null, 2) + "\n");
 console.log(
   JSON.stringify(
     {

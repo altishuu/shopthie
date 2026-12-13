@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 
 const base = process.env.SHOPTHIE_URL || "http://127.0.0.1:3100";
-const output = "docs/phase-5-performance-results.json";
+const output = "docs/reports/storefront/phase-5-performance-results.json";
 const report = {
   base,
   measuredAt: new Date().toISOString(),
@@ -228,7 +228,7 @@ try {
     await save();
   }
   const { profile } = await cdp.send("HeapProfiler.stopSampling");
-  await writeFile("docs/phase-5-heap-sampling.json", JSON.stringify(profile) + "\n");
+  await writeFile("docs/reports/storefront/phase-5-heap-sampling.json", JSON.stringify(profile) + "\n");
   const allocations = [];
   function visit(node) {
     if (node.selfSize)

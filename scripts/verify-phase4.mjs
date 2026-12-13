@@ -4,7 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 
 const baseURL = process.env.SHOPTHIE_URL || "http://127.0.0.1:3100";
 const directory = "docs/screenshots/phase-4";
-const reportPath = "docs/phase-4-browser-results.json";
+const reportPath = "docs/reports/storefront/phase-4-browser-results.json";
 const views = [
   { name: "narrow", width: 320, height: 740 },
   { name: "small-phone", width: 360, height: 800 },

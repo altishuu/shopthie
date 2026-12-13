@@ -24,7 +24,7 @@ Types:
 - `getCustomerLookupPageState():Promise<LookupPageState>` exported from server.ts. Verified request-scoped identity, application permission/module check then readiness RPC; require exact boolean true. No shared cache.
 - `lookupCustomerAction(data:FormData):Promise<LookupActionResult>` exported from actions.ts. Accept exactly one each `expected_subject`, `username`, `reason` plus framework `$ACTION_` bookkeeping. No hidden actor/role/target selector. expected_subject only binds the current verified caller, never chooses the caller. Strict input and current verified actor before RPC; recheck native authority in SQL. DTO strictly decoded and case-folded returned username must match the requested name.
 
-SQL worker owns one new `*_customer_lookup.sql`, `tests/backend/database-customer-lookup.test.ts`, docs/backend-customer-lookup-database.md. May narrow Area6 database-staff-entry fixture to migrations through staff_entry (it asserts historical pre-tool defaults); do not weaken assertions. Do not modify prior deployed migrations.
+SQL worker owns one new `*_customer_lookup.sql`, `tests/backend/database-customer-lookup.test.ts`, docs/backend/operations/backend-customer-lookup-database.md. May narrow Area6 database-staff-entry fixture to migrations through staff_entry (it asserts historical pre-tool defaults); do not weaken assertions. Do not modify prior deployed migrations.
 
 Native RPC contracts:
 

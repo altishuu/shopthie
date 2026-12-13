@@ -95,8 +95,8 @@ The intentional intro adds time before the storefront is uncovered. Do not use t
 | Change                                                         | Canonical location                                                 |
 | -------------------------------------------------------------- | ------------------------------------------------------------------ |
 | Catalog identities, demo prices, stock, verified variants      | `src/data/products.ts`                                             |
-| Image provenance, licenses and required credit                 | `src/data/asset-credits.ts`, `docs/asset-manifest.md`              |
-| Manufacturer fact sources                                      | `docs/specification-sources.md`                                    |
+| Image provenance, licenses and required credit                 | `src/data/asset-credits.ts`, `docs/catalog/asset-manifest.md`              |
+| Manufacturer fact sources                                      | `docs/catalog/specification-sources.md`                                    |
 | Currency presentation                                          | `src/lib/money.ts` — changing a symbol does not convert USD values |
 | Cart validation/reduction and schema                           | `src/lib/cart.ts`                                                  |
 | Local-intent transactions and cross-tab coordination           | `src/lib/commerce-persistence.ts`                                  |

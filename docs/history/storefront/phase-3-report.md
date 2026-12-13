@@ -47,8 +47,8 @@ The original commerce suite remains in the full run: catalog/query/history, ever
 
 Artifacts:
 
-- `docs/phase-3-browser-results.json`: incremental structured visual results.
-- `docs/phase-3-dev-results.json`: development smoke result.
+- `docs/reports/storefront/phase-3-browser-results.json`: incremental structured visual results.
+- `docs/reports/storefront/phase-3-dev-results.json`: development smoke result.
 - `docs/screenshots/phase-3/`: viewport screenshots plus an actual intro frame.
 - `docs/phase-3-media/`: browser recording and a short H.264 intro preview.
 - `tests/e2e/motion.spec.ts`: persistent motion regression cases.

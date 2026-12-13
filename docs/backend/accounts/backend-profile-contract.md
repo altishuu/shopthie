@@ -4,7 +4,7 @@ User authorized the next bounded area and requested stopping afterward. This are
 
 ## Ownership
 
-SQL worker owns one new `supabase/migrations/*_profiles.sql`, `tests/backend/database-profiles.test.ts`, and optional `docs/backend-profiles-database.md`. Read actual files in place. No source copies/snapshots/manifests, hosted changes, packages, app/TS edits or baseline-migration edits.
+SQL worker owns one new `supabase/migrations/*_profiles.sql`, `tests/backend/database-profiles.test.ts`, and optional `docs/backend/accounts/backend-profiles-database.md`. Read actual files in place. No source copies/snapshots/manifests, hosted changes, packages, app/TS edits or baseline-migration edits.
 Parent owns `src/modules/profiles/`, `/account/profile`, account navigation and targeted unit/browser checks, hosted application/readback, integration and handoff.
 
 ## Database interface
