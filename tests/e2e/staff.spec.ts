@@ -17,7 +17,8 @@ test("protected staff entry redirects guests without exposing staff or MFA contr
   await expect(page.getByRole("heading", { name: "Welcome back.", level: 1 })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await expect(page.locator('a[href="/admin"]')).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Staff entry.", level: 1 })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Operations dashboard", level: 1 })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Admin tasks" })).toHaveCount(0);
   await expect(
     page.locator(
       'input[name="code"],input[name="factor_id"],input[name="expected_subject"],img[alt="Authenticator setup QR code"]',

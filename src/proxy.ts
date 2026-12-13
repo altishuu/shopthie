@@ -1,14 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readBackendConfig } from "@/platform/config/backend";
-import { createRequestClient } from "@/platform/supabase/client";
+import { createRequestClient, isIdentityCookieName } from "@/platform/supabase/client";
+import { readClientIdentity } from "@/modules/identity/client-identity";
+import { canEnterStaffWorkspace, safeLoginReturnPath } from "@/modules/identity/policy";
 
 function isClosedEntry(path: string) {
   return path === "/signup" || path === "/forgot-password";
 }
 
-/** Refresh only account/auth requests, not the public animated storefront. Authorization stays at reads. */
+/** Route before streaming any private shell. Tools and mutations still authorize their own reads. */
 export async function proxy(request: NextRequest) {
-  if (request.method === "POST" && isClosedEntry(request.nextUrl.pathname)) {
+  const path = request.nextUrl.pathname;
+  if (request.method === "POST" && isClosedEntry(path)) {
     return Response.json(
       { status: "unavailable" },
       {
@@ -17,10 +20,22 @@ export async function proxy(request: NextRequest) {
       },
     );
   }
+  const storefront = /^\/(?:$|(?:shop|about|collections|products|compare|cart|checkout|wishlist)(?:\/|$))/.test(path);
+  const privateView = /^\/(?:account|admin)(?:\/|$)/.test(path) && path !== "/account/wishlist/state";
+  const pageRequest = request.method === "GET" || request.method === "HEAD";
+  const sessionCookie = request.cookies.getAll().some(({ name }) =>
+    isIdentityCookieName(name) && !name.includes("-code-verifier"),
+  );
+  if (storefront && !sessionCookie) return NextResponse.next();
   let response = NextResponse.next({ request });
+  let destination: string | undefined;
+  const login = new URL("/login", request.url);
+  const next = safeLoginReturnPath(path);
+  if (next !== "/account") login.searchParams.set("next", next);
+  if (privateView && pageRequest && !sessionCookie) destination = login.pathname + login.search;
   const configuration = readBackendConfig(process.env);
   // Closed public entry pages do not need a session lookup, even with an auth cookie.
-  if (configuration.status === "configured" && !isClosedEntry(request.nextUrl.pathname)) {
+  if (sessionCookie && configuration.status === "configured" && !isClosedEntry(path)) {
     try {
       const client = createRequestClient(
         configuration,
@@ -38,11 +53,26 @@ export async function proxy(request: NextRequest) {
         },
         process.env.SHOPTHIE_APP_ORIGIN,
       );
-      // Refresh/verify, never trust getSession() data as proof of identity.
-      await client.auth.getClaims();
+      if (pageRequest && (storefront || privateView)) {
+        const identity = await readClientIdentity(client);
+        if (privateView && identity.status === "guest") destination = login.pathname + login.search;
+        if (storefront) {
+          if (canEnterStaffWorkspace(identity)) destination = "/admin";
+          else if (identity.status === "mfa_required" && identity.role !== "customer")
+            destination = "/account/security";
+        }
+      } else {
+        // Refresh even for actions; their authorization stays at the action boundary.
+        await client.auth.getClaims();
+      }
     } catch {
-      // Actual private readers independently fail closed; do not redirect in proxy and cause login loops.
+      // An unavailable provider is not proof of a guest session.
     }
+  }
+  if (destination) {
+    const redirected = NextResponse.redirect(new URL(destination, request.url));
+    for (const cookie of response.cookies.getAll()) redirected.cookies.set(cookie);
+    response = redirected;
   }
   response.headers.set("Cache-Control", "private, no-store, max-age=0, must-revalidate");
   response.headers.set("Pragma", "no-cache");
@@ -59,5 +89,14 @@ export const config = {
     "/account/:path*",
     "/auth/:path*",
     "/admin/:path*",
+    "/",
+    "/shop",
+    "/about",
+    "/collections/:path*",
+    "/products/:path*",
+    "/compare",
+    "/cart",
+    "/checkout",
+    "/wishlist",
   ],
 };

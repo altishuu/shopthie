@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const enabled = process.env.SHOPTHIE_WISHLIST_BROWSER_TEST === "1";
 test.skip(!enabled, "isolated wishlist fixture only");
+test.use({ screenshot: "off", trace: "off", video: "off" });
 const provider = "http://127.0.0.1:3132";
 const path = "/account/wishlist";
 const key = "shopthie-commerce-v1";
@@ -43,16 +44,16 @@ test("guest browsing stays local; explicit import copies only once and does not 
   ).toBeVisible();
   expect(guestRequests).toEqual([]);
   await page.getByRole("link", { name: "Account wishlist" }).click();
-  await expect(
-    page.getByRole("link", { name: "Sign in to see your account wishlist" }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/\/login\?next=%2Faccount%2Fwishlist$/);
+  await expect(page.getByRole("heading", { name: "Welcome back.", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Account sections" })).toHaveCount(0);
   await expect(merge(page)).toHaveCount(0);
   const guestState = await page.request.get(`${path}/state`);
   expect(guestState.status()).toBe(401);
   expect(await guestState.json()).toEqual({ status: "guest" });
 
   await signIn(page, "customer", baseURL!);
-  await page.reload();
+  await page.goto(path);
   await expect(page.getByText("Nothing saved to this account yet.")).toBeVisible();
   await merge(page).click();
   await expect(saved(page).getByRole("listitem")).toHaveCount(1);

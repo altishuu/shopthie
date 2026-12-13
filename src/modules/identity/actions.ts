@@ -7,6 +7,8 @@ import { createIdentityClient } from "@/platform/supabase/server";
 import { accountDestinationAfterLogin, validateLoginInput } from "./policy";
 import { getIdentity } from "./server";
 import { isIdentityCookieName } from "@/platform/supabase/client";
+import { draftsPath } from "@/modules/product-catalog/drafts";
+import { getProductDraftAccess } from "@/modules/product-catalog/drafts.server";
 import type { LoginState } from "./types";
 
 export async function loginAction(_previous: LoginState, data: FormData): Promise<LoginState> {
@@ -29,7 +31,15 @@ export async function loginAction(_previous: LoginState, data: FormData): Promis
             : "Sign-in failed. Check your details or try again later.",
       };
     }
-    destination = accountDestinationAfterLogin(await getIdentity(), input.next);
+    const identity = await getIdentity();
+    destination = accountDestinationAfterLogin(identity, input.next);
+    // A delegated Customer can return to drafts without becoming a staff member.
+    if (
+      input.next === draftsPath &&
+      identity.status === "active" &&
+      identity.actor.role === "customer" &&
+      (await getProductDraftAccess(identity)).status === "ready"
+    ) destination = draftsPath;
   } catch {
     return {
       status: "error",

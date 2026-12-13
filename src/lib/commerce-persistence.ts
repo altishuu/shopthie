@@ -7,8 +7,9 @@ import {
   type CommerceProduct,
   type CommerceState,
 } from "./cart.ts";
+import { COMMERCE_STORAGE_KEY } from "./browser-wishlist.ts";
 
-export const COMMERCE_STORAGE_KEY = "shopthie-commerce-v1";
+export { COMMERCE_STORAGE_KEY };
 
 /** Structural subset of LockManager, also usable by deterministic schedulers. */
 export type CommerceLocks = {

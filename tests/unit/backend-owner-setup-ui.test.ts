@@ -243,7 +243,7 @@ function loadRoute(path: string, state: unknown, identity?: unknown) {
   const routeRequire = (id: string) => {
     if (id.endsWith(".css")) return {};
     if (id === "react") return React;
-    if (id === "react/jsx-runtime") return require(id);
+    if (id === "react/jsx-runtime" || id === "lucide-react") return require(id);
     if (id === "next/link") return { default: "a" };
     if (id === "next/navigation")
       return {
@@ -256,6 +256,7 @@ function loadRoute(path: string, state: unknown, identity?: unknown) {
     if (id.endsWith("/owner-setup-manager")) return { OwnerSetupManager: "owner-manager" };
     if (id === "@/modules/owner-setup/server") return { getOwnerSetupPageState: async () => state };
     if (id === "@/modules/identity/server") return { getIdentity: async () => identity };
+    if (id === "@/modules/wishlist/server") return { accountWishlistEnabled: () => false };
     if (id === "@/modules/product-catalog/drafts") return { draftsPath: "/admin/products/drafts" };
     if (id === "@/modules/product-catalog/drafts.server")
       return { getProductDraftAccess: async () => ({ status: "denied" }) };
@@ -328,8 +329,7 @@ test("private Owner route preserves native MFA phase, guest login, exact typed a
     const links = elements(await account.content()).filter(
       (node) => (node.props as Record<string, unknown>).href === "/account/owner-setup",
     );
-    assert.equal(links.length, role === "customer" ? 1 : 0);
-    if (links[0]) assert.equal((links[0].props as { children: string }).children, "Owner setup");
+    assert.equal(links.length, 0, `${role} Settings must not advertise first-Owner setup`);
   }
 });
 
@@ -343,7 +343,7 @@ test("real 320px and desktop geometry keeps 44px/16px controls and UUID intent r
         await page.getByRole("button", { name: "Refresh setup status", exact: true }).click();
         await allow(page, state);
         for (const control of await page
-          .locator(".owner-setup-manager button,.owner-setup-manager input,.owner-setup-manager a")
+          .locator(".owner-setup-manager").locator("button,input:not([type=checkbox]),a,label:has(input[type=checkbox])")
           .all()) {
           const box = (await control.boundingBox())!;
           assert.ok(box.height >= 44, `${width}: control height ${box.height}`);

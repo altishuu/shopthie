@@ -1,4 +1,4 @@
-import { authorize } from "../access/permissions.ts";
+import { canEnterStaffWorkspace } from "../identity/policy.ts";
 import type { IdentityState } from "../identity/types.ts";
 import type { StaffPageState } from "./types.ts";
 
@@ -21,8 +21,7 @@ export async function readStaffEntry(port: StaffTransport): Promise<StaffPageSta
     if (identity.status !== "active") return denied();
     const actor = identity.actor;
     if (actor.role !== "owner" && actor.role !== "admin") return denied();
-    if (!authorize(actor, { permission: "staff.enter", resourceOwnerId: actor.userId }).allowed)
-      return denied();
+    if (!canEnterStaffWorkspace(identity)) return denied();
     const data = await port.read();
     if (Array.isArray(data) && data.length === 0) return denied();
     if (

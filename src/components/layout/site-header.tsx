@@ -99,9 +99,11 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="nav-tools">
-          <Link className="icon-button header-account" href="/account" aria-label="Account">
+          {/* Cross the workspace boundary without keeping the store in an Activity. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a className="icon-button header-account" href="/account" aria-label="Account" data-no-transition>
             <UserRound size={18} aria-hidden="true" />
-          </Link>
+          </a>
           <Link className="icon-button header-wishlist" href="/wishlist" aria-label="Wishlist">
             <Heart size={18} aria-hidden="true" />
             {catalogAvailable && (
@@ -153,10 +155,11 @@ export function SiteHeader() {
             <ArrowUpRight size={22} aria-hidden="true" />
           </Link>
         ))}
-        <Link href="/account" onClick={() => setOpen(false)}>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/account" data-no-transition onClick={() => setOpen(false)}>
           Account
           <UserRound size={20} aria-hidden="true" />
-        </Link>
+        </a>
         <Link href="/wishlist" onClick={() => setOpen(false)}>
           Wishlist
           <Heart size={20} aria-hidden="true" />

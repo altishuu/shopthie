@@ -8,7 +8,8 @@ const tasks = {
   products: { href: "/admin/products", label: "Products" },
 } as const;
 
-type Task = (typeof tasks)[keyof typeof tasks];
+export const delegatedDraftTask = { href: "/admin/products/drafts", label: "Product drafts" } as const;
+type Task = (typeof tasks)[keyof typeof tasks] | typeof delegatedDraftTask;
 type Readiness =
   { status: "ready"; subject: string } | { status: Exclude<StaffPageState["status"], "ready"> };
 type Readers = {
