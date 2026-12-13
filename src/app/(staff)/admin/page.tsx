@@ -6,7 +6,7 @@ import { AdminOverviewTasks, AdminWorkspace } from "@/modules/staff/admin-worksp
 import { readWorkspaceStaff } from "@/modules/staff/workspace.server";
 
 export const metadata: Metadata = {
-  title: "Staff entry",
+  title: "Operations dashboard",
   robots: { index: false, follow: false },
 };
 
@@ -17,25 +17,21 @@ async function StaffContent() {
 
   return (
     <>
-      <p className="eyebrow">Staff access</p>
-      <h1 id="identity-heading">Staff entry.</h1>
+      <p className="eyebrow">Operations / Overview</p>
+      <h1 id="identity-heading">Operations dashboard</h1>
       {state.status === "ready" ? (
         <>
-          <p className="identity-description">Your staff session and authenticator are verified.</p>
-          <dl className="identity-details">
+          <p className="identity-description">Open a tool to work on the catalog, customer requests, or access. Tools appear only when they’re available to your session.</p>
+          <dl className="operations-session">
             <div>
               <dt>Current role</dt>
               <dd>{state.entry.role}</dd>
             </div>
+            <div>
+              <dt>Session</dt>
+              <dd>Authenticator verified</dd>
+            </div>
           </dl>
-          <p className="identity-description">
-            Customer lookup and Customer application-access controls are available only when enabled
-            for your current session. Separately authorized profile support may show a
-            customer-supplied, unverified phone after an explicit audited request from a selected
-            Customer lookup. Restricted operational audit history is separately gated. Private
-            addresses, email and target MFA tools remain unavailable. Owner-only Admin access
-            management is separately gated and requires recent authenticator verification.
-          </p>
           <AdminOverviewTasks />
         </>
       ) : (

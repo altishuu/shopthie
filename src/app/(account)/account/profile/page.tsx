@@ -17,11 +17,11 @@ async function ProfileContent() {
   const state = await getOwnProfile();
   if (state.status === "guest") redirect("/login");
   return (
-    <>
-      <p className="eyebrow">Your account</p>
+    <IdentityShell workspace={{ kind: "account", path: "/account/profile" }}>
+      <p className="eyebrow">Settings / Personal details</p>
       <h1 id="identity-heading">Your profile.</h1>
       {state.status === "ready" ? (
-        <>
+        <div className="settings-card">
           <p className="identity-description">
             {state.profile
               ? "Update your private account details."
@@ -33,7 +33,7 @@ async function ProfileContent() {
             Age information is not collected while privacy decisions are pending. Your role, email
             verification and account status cannot be changed here.
           </p>
-        </>
+        </div>
       ) : (
         <p className="identity-description" role="alert">
           {state.message}
@@ -42,26 +42,15 @@ async function ProfileContent() {
       <Link className="identity-text-link" href="/account" prefetch={false}>
         Back to account
       </Link>
-    </>
+      <RouteMotionReady />
+    </IdentityShell>
   );
 }
 
 export default function ProfilePage() {
   return (
-    <IdentityShell workspace={{ kind: "account", path: "/account/profile" }}>
-      <Suspense
-        fallback={
-          <>
-            <h1 id="identity-heading">Loading your profile.</h1>
-            <p className="identity-description" role="status">
-              Checking private profile access…
-            </p>
-          </>
-        }
-      >
-        <ProfileContent />
-        <RouteMotionReady />
-      </Suspense>
-    </IdentityShell>
+    <Suspense fallback={<main id="main" className="workspace-pending" role="status">Checking access…</main>}>
+      <ProfileContent />
+    </Suspense>
   );
 }

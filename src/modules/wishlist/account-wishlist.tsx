@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { useCommerce } from "@/providers/commerce-provider";
+import { COMMERCE_STORAGE_KEY, readBrowserWishlist } from "@/lib/browser-wishlist";
 import { changeWishlistAction } from "./actions";
 import {
   importLimit,
@@ -40,8 +40,29 @@ function resultMessage(result: WishlistResult, op: WishlistOperation) {
   }
 }
 
+function subscribeToBrowserWishlist(notify: () => void) {
+  const storageChanged = (event: StorageEvent) => {
+    if (event.key === COMMERCE_STORAGE_KEY || event.key === null) notify();
+  };
+  window.addEventListener("storage", storageChanged);
+  window.addEventListener("pageshow", notify);
+  return () => {
+    window.removeEventListener("storage", storageChanged);
+    window.removeEventListener("pageshow", notify);
+  };
+}
+
+function readLocalSnapshot() {
+  try {
+    return localStorage.getItem(COMMERCE_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function AccountWishlist() {
-  const { browserWishlistIds, ready } = useCommerce();
+  const stored = useSyncExternalStore(subscribeToBrowserWishlist, readLocalSnapshot, () => null);
+  const browserWishlistIds = useMemo(() => readBrowserWishlist(stored), [stored]);
   const [view, setView] = useState<View>({ status: "loading" });
   const [notice, setNotice] = useState("");
   const [selection, setSelection] = useState("");
@@ -275,7 +296,7 @@ export function AccountWishlist() {
                 <button
                   className="identity-button"
                   type="button"
-                  disabled={!ready || !importIds.length}
+                  disabled={!importIds.length}
                   aria-disabled={pending}
                   onClick={() => void mutate("import", importIds)}
                 >

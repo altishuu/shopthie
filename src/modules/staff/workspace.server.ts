@@ -5,7 +5,8 @@ import { getCustomerLookupPageState } from "@/modules/customer-lookup/server";
 import { getAuditViewPageState } from "@/modules/audit-view/server";
 import { getStaffManagementPageState } from "@/modules/staff-management/server";
 import { catalogMode, readCatalogEditor } from "@/modules/product-catalog/server";
-import { readAdminTasks } from "./workspace-tasks";
+import { getProductDraftAccess } from "@/modules/product-catalog/drafts.server";
+import { delegatedDraftTask, readAdminTasks } from "./workspace-tasks";
 
 // Render-time memoization only. Actions still use their own live authorization reads.
 export const readWorkspaceStaff = cache(getStaffPageState);
@@ -23,5 +24,7 @@ export const getAdminWorkspace = cache(async () => {
     catalog: async () =>
       catalogMode() === "managed" && (await readWorkspaceCatalog(staff)) !== null,
   });
+  if (staff.status === "ready" && staff.entry.role === "admin" && catalogMode() === "managed" &&
+    (await getProductDraftAccess()).status === "ready") tasks.push(delegatedDraftTask);
   return { staff, tasks };
 });

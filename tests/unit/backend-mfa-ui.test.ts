@@ -626,6 +626,7 @@ test("account MFA-required state redirects to security without private details",
   function account(state: unknown) {
     return load("src/app/(account)/account/page.tsx", {
       "@/modules/identity/server": { getIdentity: async () => state },
+      "@/modules/wishlist/server": { accountWishlistEnabled: () => false },
       "@/modules/product-catalog/drafts": { draftsPath: "/admin/products/drafts" },
       "@/modules/product-catalog/drafts.server": {
         getProductDraftAccess: async () => ({ status: "denied" }),

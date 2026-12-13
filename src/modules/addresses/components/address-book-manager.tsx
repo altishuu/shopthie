@@ -108,6 +108,8 @@ export function AddressBookManager({
         </p>
       )}
       {conflicted && (
+        // A full reload discards the stale editor state and revision.
+        // eslint-disable-next-line @next/next/no-html-link-for-pages
         <a className="identity-text-link" href="/account/addresses">
           Reload latest addresses
         </a>

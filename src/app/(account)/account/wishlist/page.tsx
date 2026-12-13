@@ -16,11 +16,11 @@ export default function AccountWishlistPage() {
   if (!accountWishlistEnabled()) notFound();
   return (
     <IdentityShell workspace={{ kind: "account", path: "/account/wishlist" }}>
-      <p className="eyebrow">Your account</p>
+      <p className="eyebrow">Settings / Saved products</p>
       <h1 id="identity-heading" tabIndex={-1}>
         Account wishlist.
       </h1>
-      <AccountWishlist />
+      <div className="settings-card"><AccountWishlist /></div>
       <noscript>
         <p className="identity-description">Enable JavaScript to manage your account wishlist.</p>
       </noscript>

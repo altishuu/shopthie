@@ -656,7 +656,7 @@ test("Admin and Customer cannot open the editor, and guests are sent to login", 
   request,
 }) => {
   await page.goto("/admin/products");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fproducts$/);
   await expect(page.getByRole("region", { name: "Catalog overview" })).toHaveCount(0);
   for (const role of ["admin", "customer"]) {
     const response = await request.get(`http://127.0.0.1:3132/test/session/${role}`);
@@ -851,7 +851,7 @@ test.describe("Owner catalog change history", () => {
     await expect(panel.getByRole("alert")).toHaveText("This catalog history page is invalid.");
     await page.context().clearCookies();
     await page.reload();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fproducts%2Fhistory$/);
     await expect(events).toHaveCount(0);
   });
 });
@@ -862,7 +862,7 @@ test("guests, Admin, and Customer cannot read catalog change history", async ({
   baseURL,
 }) => {
   await page.goto("/admin/products/history?product=apple-airpods-max&revision=1");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fproducts%2Fhistory$/);
   for (const role of ["admin", "customer"]) {
     const session = await request.get(`http://127.0.0.1:3132/test/session/${role}`);
     await page
@@ -1126,7 +1126,7 @@ test("featured collection settings stay private to Owners with verified MFA", as
 }) => {
   const path = "/admin/products/featured-collections";
   await page.goto(path);
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fproducts%2Ffeatured-collections$/);
   for (const role of ["admin", "customer", "owner-aal1", "owner"]) {
     const session = await request.get(`http://127.0.0.1:3132/test/session/${role}`);
     await page
