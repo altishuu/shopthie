@@ -2,11 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, Heart } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { Product } from "@/types/product";
 import { formatMoney } from "@/lib/money";
 import { useCommerce } from "@/providers/commerce-provider";
 import { useMotionReady } from "@/providers/motion-ready";
+import { WishlistButton } from "@/components/product/wishlist-button";
 
 export function ProductCard({
   product,
@@ -15,10 +16,9 @@ export function ProductCard({
   product: Product;
   onWishlistRemoved?: () => void;
 }) {
-  const { state, ready: storeReady, send, openQuickView } = useCommerce();
+  const { ready: storeReady, openQuickView } = useCommerce();
   const motionReady = useMotionReady();
   const ready = storeReady && motionReady;
-  const saved = state.wishlist.includes(product.id);
   const image = product.images[0];
   return (
     <article
@@ -39,32 +39,7 @@ export function ProductCard({
           />
         </Link>
         <span className="product-brand">{product.brand}</span>
-        <button
-          className="icon-button wishlist-toggle"
-          disabled={!ready}
-          aria-pressed={saved}
-          aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name}`}
-          onClick={() => {
-            const focusBeforeRemove = document.activeElement;
-            send(
-              { type: "wishlist", productId: product.id },
-              onWishlistRemoved
-                ? ({ before, state }) => {
-                    const focused = document.activeElement;
-                    if (focused && focused !== document.body && focused !== focusBeforeRemove)
-                      return;
-                    if (
-                      before.wishlist.includes(product.id) &&
-                      !state.wishlist.includes(product.id)
-                    )
-                      onWishlistRemoved();
-                  }
-                : undefined,
-            );
-          }}
-        >
-          <Heart size={18} fill={saved ? "currentColor" : "none"} aria-hidden="true" />
-        </button>
+        <WishlistButton product={product} compact onRemoved={onWishlistRemoved} />
         <button
           className="quick-view-button"
           disabled={!ready}

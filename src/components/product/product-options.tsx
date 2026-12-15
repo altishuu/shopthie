@@ -1,16 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowRight, Heart } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { Product } from "@/types/product";
 import { formatMoney } from "@/lib/money";
 import { gsap, useGSAP, motion } from "@/lib/gsap";
 import { QuantityControl } from "@/components/ui/quantity-control";
+import { WishlistButton } from "@/components/product/wishlist-button";
 import { useCommerce } from "@/providers/commerce-provider";
 import { useMotionReady } from "@/providers/motion-ready";
 
 export function ProductOptions({ product }: { product: Product }) {
-  const { state, ready: storeReady, send, addItem } = useCommerce();
+  const { state, ready: storeReady, addItem } = useCommerce();
   const motionReady = useMotionReady();
   const ready = storeReady && motionReady;
   const [variantId, setVariantId] = useState(product.variants[0].id);
@@ -22,7 +23,6 @@ export function ProductOptions({ product }: { product: Product }) {
     state.cart.find((line) => line.productId === product.id && line.variantId === variantId)
       ?.quantity || 0;
   const remaining = Math.max(0, variant.demoStock - inBag);
-  const saved = state.wishlist.includes(product.id);
 
   const resetFeedback = () => {
     feedback.current?.kill();
@@ -99,28 +99,14 @@ export function ProductOptions({ product }: { product: Product }) {
         <button
           className="pill-link add-button"
           disabled={!ready || remaining === 0}
-          onClick={(event) => {
-            acknowledge(event.currentTarget);
-            addItem(product.id, variant.id, Math.min(quantity, remaining));
-          }}
+          onClick={() => addItem(product.id, variant.id, Math.min(quantity, remaining))}
         >
           {" "}
           {remaining === 0 ? "Demo limit reached" : "Add to bag"}
           <ArrowRight size={17} aria-hidden="true" />
         </button>
       </div>
-      <button
-        className="save-product"
-        disabled={!ready}
-        aria-pressed={saved}
-        aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name}`}
-        onClick={() => {
-          send({ type: "wishlist", productId: product.id });
-        }}
-      >
-        <Heart size={17} fill={saved ? "currentColor" : "none"} aria-hidden="true" />
-        {saved ? "Saved to wishlist" : "Save for later"}
-      </button>
+      <WishlistButton product={product} />
       <p className="demo-stock">
         {ready ? `${remaining} remaining in this demo option` : "Restoring your saved bag…"}
       </p>

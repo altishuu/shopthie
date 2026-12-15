@@ -65,9 +65,29 @@ select:focus-visible {
   border-radius: 30px;
   font-size: 12px;
 }
-.bag-button > span:last-child {
-  border-left: 1px solid #ffffff35;
-  padding-left: 10px;
+.bag-count-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  min-height: 22px;
+  padding-inline: 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bag-count-pulse {
+    animation: storefront-bag-pulse 440ms 100ms both;
+  }
+}
+@keyframes storefront-bag-pulse {
+  40% {
+    transform: scale(1.2);
+    box-shadow: 0 0 0 5px #d9e77660;
+  }
 }
 .footer-links {
   display: grid;
@@ -295,24 +315,53 @@ select:focus-visible {
   min-width: 0;
 }
 .product-card-visual {
+  --media-ground: #e4e6db;
+  --media-light: #fafaf4;
+  --media-edge: #353b2426;
+  --media-shade: #131b142b;
   position: relative;
-  background: #ebece5;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 38% 20%, var(--media-light), var(--media-ground) 80%);
+  border-radius: 10px;
   height: clamp(250px, 28vw, 390px);
   overflow: hidden;
 }
 .product-image-link {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
 }
 .product-image-link img {
   object-fit: contain;
-  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.product-card:hover .product-image-link img {
-  transform: scale(1.025);
+.product-image-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(150deg, #ffffff14, transparent 45%, var(--media-shade));
+  box-shadow: inset 0 0 0 1px var(--media-edge);
+  pointer-events: none;
+}
+.product-image-link:focus-visible::after {
+  box-shadow:
+    inset 0 0 0 2px var(--paper),
+    inset 0 0 0 4px var(--ink);
+}
+/* Flip owns the article; the media link and its controls stay put. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .product-image-link img {
+    transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .product-image-link:hover img {
+    transform: perspective(900px) rotateX(2deg) rotateY(-3deg) scale(1.035);
+  }
 }
 .product-card-dark .product-card-visual {
-  background: #000;
+  --media-ground: #030504;
+  --media-light: #20271f;
+  --media-edge: #ffffff24;
+  --media-shade: #0609074d;
 }
 .product-brand {
   position: absolute;
@@ -335,8 +384,22 @@ select:focus-visible {
   background: var(--paper);
 }
 .wishlist-toggle[aria-pressed="true"] {
-  color: #485524;
+  color: var(--ink);
   background: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wishlist-heart-pop {
+    transform-origin: center;
+    animation: storefront-save-pop 340ms cubic-bezier(0.22, 0.7, 0.3, 1);
+  }
+}
+@keyframes storefront-save-pop {
+  35% {
+    transform: scale(1.22);
+  }
+  65% {
+    transform: scale(0.96);
+  }
 }
 .quick-view-button {
   position: absolute;
@@ -637,6 +700,9 @@ select:focus-visible {
   min-height: 44px;
   margin-top: 14px;
   padding-inline: 0;
+}
+.save-product[aria-pressed="true"] svg {
+  fill: var(--accent);
 }
 .demo-stock {
   font-size: 10px;
@@ -1197,9 +1263,6 @@ select:focus-visible {
   .bag-label {
     display: none;
   }
-  .bag-button > span:last-child {
-    padding-left: 7px;
-  }
   .interior-page {
     padding-block: 118px 65px;
   }
@@ -1403,5 +1466,14 @@ select:focus-visible {
   .add-button {
     padding-inline: 14px;
     gap: 10px;
+  }
+}
+@media (max-width: 370px) {
+  .site-header {
+    inset-inline: 10px;
+  }
+  .nav-shell {
+    gap: 4px;
+    padding-inline: 10px 5px;
   }
 }

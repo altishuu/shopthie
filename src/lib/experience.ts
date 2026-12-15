@@ -658,7 +658,7 @@ export function createExperience(
       return;
     const target =
       event.target instanceof Element
-        ? event.target.closest<HTMLElement>(".pill-link, .bag-button, .product-card-visual")
+        ? event.target.closest<HTMLElement>(".pill-link, .bag-button")
         : null;
     if (!target || target.closest("dialog")) return;
     // Hover must not overwrite an in-flight entrance's transform/mask.

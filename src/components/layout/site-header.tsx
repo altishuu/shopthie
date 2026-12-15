@@ -101,7 +101,12 @@ export function SiteHeader() {
         <div className="nav-tools">
           {/* Cross the workspace boundary without keeping the store in an Activity. */}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a className="icon-button header-account" href="/account" aria-label="Account" data-no-transition>
+          <a
+            className="icon-button header-account"
+            href="/account"
+            aria-label="Account"
+            data-no-transition
+          >
             <UserRound size={18} aria-hidden="true" />
           </a>
           <Link className="icon-button header-wishlist" href="/wishlist" aria-label="Wishlist">
@@ -122,7 +127,11 @@ export function SiteHeader() {
           >
             <ShoppingBag size={17} aria-hidden="true" />
             <span className="bag-label">Bag</span>
-            {catalogAvailable && <span aria-hidden="true">{bagCount}</span>}
+            {catalogAvailable && (
+              <span className="bag-count-badge" aria-hidden="true">
+                {bagCount}
+              </span>
+            )}
           </button>
           <span id="bag-count" className="visually-hidden">
             {catalogAvailable
