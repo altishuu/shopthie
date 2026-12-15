@@ -14,7 +14,7 @@ export function CommerceOverlays() {
   if (overlay.type === "cart")
     return (
       <Dialog key="cart" title="Your bag" onClose={closeOverlay} drawer>
-        <CartContents drawer />
+        <CartContents drawer animateCount={overlay.animateCount} />
       </Dialog>
     );
   const product = products.find((item) => item.id === overlay.productId);

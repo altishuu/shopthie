@@ -28,7 +28,8 @@ import {
 
 export { COMMERCE_STORAGE_KEY };
 
-type Overlay = { type: "cart" } | { type: "quick"; productId: string } | null;
+type Overlay =
+  { type: "cart"; animateCount?: boolean } | { type: "quick"; productId: string } | null;
 type Store = { state: CommerceState; ready: boolean; storageAvailable: boolean; notice: string };
 type Action =
   | { type: "loaded"; state: CommerceState }
@@ -273,23 +274,26 @@ export function CommerceProvider({
     if (!controller) return;
     cancelUI();
     const generation = interactionGeneration.current;
-    void controller.send({ type: "add", productId, variantId, quantity }).then(({ before }) => {
-      // The mutation remains accepted, but its UI continuation belongs only to
-      // the interaction that initiated it, not a later dismissal or navigation.
-      if (persistence.current !== controller || interactionGeneration.current !== generation)
-        return;
-      const currentQuantity =
-        before.cart.find((line) => line.productId === productId && line.variantId === variantId)
-          ?.quantity || 0;
-      if (currentQuantity >= variant.demoStock) {
-        notify("You’ve reached this option’s demo quantity limit.");
-        return;
-      }
-      notify(`${product.name} added to your demo bag.`);
-      // Do not expose quantity controls until the add transaction has committed.
-      cancelUI();
-      setOverlay({ type: "cart" });
-    });
+    void controller
+      .send({ type: "add", productId, variantId, quantity })
+      .then(({ before, state }) => {
+        // The mutation remains accepted, but its UI continuation belongs only to
+        // the interaction that initiated it, not a later dismissal or navigation.
+        if (persistence.current !== controller || interactionGeneration.current !== generation)
+          return;
+        const quantityOf = (cart: CommerceState["cart"]) =>
+          cart.find((line) => line.productId === productId && line.variantId === variantId)
+            ?.quantity ?? 0;
+        if (quantityOf(state.cart) <= quantityOf(before.cart)) {
+          notify("You’ve reached this option’s demo quantity limit.");
+          return;
+        }
+        notify(`${product.name} added to your demo bag.`);
+        // Do not expose quantity controls until the add transaction has committed.
+        cancelUI();
+        const animateCount = window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches;
+        setOverlay(animateCount ? { type: "cart", animateCount } : { type: "cart" });
+      });
   };
 
   // Project display state only. The persistence controller always keeps the full saved IDs.

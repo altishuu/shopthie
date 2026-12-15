@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useCallback, useState } from "react";
 import { ArrowRight, Trash2 } from "lucide-react";
 import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
 import { cartCount, cartSubtotal, type CartLine } from "@/lib/cart";
@@ -90,7 +91,23 @@ function CartLineRow({ line }: { line: CartLine }) {
   );
 }
 
-export function CartContents({ drawer = false }: { drawer?: boolean }) {
+export function CartContents({
+  drawer = false,
+  animateCount = false,
+}: {
+  drawer?: boolean;
+  animateCount?: boolean;
+}) {
+  const [pulse, setPulse] = useState(animateCount);
+  const badgeRef = useCallback((badge: HTMLSpanElement | null) => {
+    if (!badge) return;
+    // Reduced motion removes the CSS animation before animationend can run.
+    const cancel = (event: AnimationEvent) => {
+      if (event.animationName === "storefront-bag-pulse") setPulse(false);
+    };
+    badge.addEventListener("animationcancel", cancel);
+    return () => badge.removeEventListener("animationcancel", cancel);
+  }, []);
   const { state, ready, closeOverlay, products, catalogAvailable, retainedBag } = useCommerce();
   if (!catalogAvailable) return <CatalogUnavailable />;
   if (!ready)
@@ -112,11 +129,19 @@ export function CartContents({ drawer = false }: { drawer?: boolean }) {
       />
     );
   const subtotal = cartSubtotal(state.cart, products);
+  const count = cartCount(state.cart);
   return (
     <div className={drawer ? "drawer-cart" : "cart-page-layout"}>
       <div className="cart-items">
         <p className="cart-item-count" role="status">
-          {cartCount(state.cart)} {cartCount(state.cart) === 1 ? "item" : "items"} in your demo bag
+          <span
+            ref={pulse ? badgeRef : undefined}
+            className={drawer ? `bag-count-badge${pulse ? " bag-count-pulse" : ""}` : undefined}
+            onAnimationEnd={pulse ? () => setPulse(false) : undefined}
+          >
+            {count}
+          </span>{" "}
+          {count === 1 ? "item" : "items"} in your demo bag
         </p>
         {retainedBag && (
           <p className="demo-notice">Hidden items remain saved but are not counted.</p>
