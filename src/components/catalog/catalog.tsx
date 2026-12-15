@@ -267,7 +267,7 @@ function CatalogListing({
   };
 
   return (
-    <div ref={scope} className="catalog" aria-busy={pending}>
+    <div ref={scope} className="catalog">
       {hydrated && (
         <Suspense fallback={null}>
           <CatalogURLObserver onChange={setURL} />
@@ -302,9 +302,22 @@ function CatalogListing({
         ))}
       </div>
       <div className="catalog-toolbar">
-        <p className="result-count" role="status" aria-live="polite">
+        <p className="result-count">
           {result.length} {result.length === 1 ? "product" : "products"}
           {query ? ` for “${query}”` : " in the edit"}
+        </p>
+        <p
+          className="visually-hidden catalog-pending-status"
+          role="status"
+          aria-label="Catalog update status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {pending
+            ? "Updating catalog…"
+            : `Catalog updated — result count: ${result.length} ${result.length === 1 ? "item" : "items"}${
+                query ? ` for “${query}”` : " in the edit"
+              }`}
         </p>
         <div className="catalog-controls">
           <SlidersHorizontal size={15} aria-hidden="true" />
@@ -354,38 +367,40 @@ function CatalogListing({
         pending={pending}
         onApply={update}
       />
-      {active && result.length > 0 && (
-        <button
-          className="clear-filters"
-          disabled={!ready}
-          aria-disabled={pending || undefined}
-          onClick={clear}
-        >
-          <X size={14} aria-hidden="true" />
-          Clear filters
-        </button>
-      )}
-      {result.length ? (
-        <div className="product-grid">
-          {result.map((product) => (
-            <ProductCard product={product} key={product.id} />
-          ))}
-        </div>
-      ) : (
-        <div className="empty-state">
-          <h2>Nothing here. Yet.</h2>
-          <p>Try another search or let the whole collection back in.</p>
+      <div className="catalog-results" aria-busy={pending}>
+        {active && result.length > 0 && (
           <button
-            className="pill-link"
+            className="clear-filters"
             disabled={!ready}
             aria-disabled={pending || undefined}
             onClick={clear}
           >
+            <X size={14} aria-hidden="true" />
             Clear filters
           </button>
-        </div>
-      )}
-      {ready && <RouteMotionReady />}
+        )}
+        {result.length ? (
+          <div className="product-grid">
+            {result.map((product) => (
+              <ProductCard product={product} key={product.id} />
+            ))}
+          </div>
+        ) : (
+          <div className="empty-state">
+            <h2>Nothing here. Yet.</h2>
+            <p>Try another search or let the whole collection back in.</p>
+            <button
+              className="pill-link"
+              disabled={!ready}
+              aria-disabled={pending || undefined}
+              onClick={clear}
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
+        {ready && <RouteMotionReady />}
+      </div>
     </div>
   );
 }

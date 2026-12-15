@@ -172,7 +172,7 @@ select:focus-visible {
   color: var(--muted);
   font-size: 14px;
 }
-.catalog[aria-busy="true"] :is([aria-disabled="true"], input[readonly]) {
+.catalog-results[aria-busy="true"] :is([aria-disabled="true"], input[readonly]) {
   cursor: wait;
 }
 .catalog-search {
@@ -238,6 +238,9 @@ select:focus-visible {
 .wishlist-count {
   font-size: 12px;
   color: var(--muted);
+}
+.catalog-pending-status {
+  margin: 0;
 }
 .catalog-controls {
   display: flex;

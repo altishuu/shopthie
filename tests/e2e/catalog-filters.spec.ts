@@ -71,7 +71,7 @@ for (const first of ["sort", "price"] as const) {
     page,
   }) => {
     await page.goto("/shop?q=airpods&brand=Apple");
-    const catalog = page.locator(".catalog");
+    const catalog = page.locator(".catalog-results");
     const sort = page.getByLabel("Sort products");
     const max = page.getByLabel("Maximum price (USD)");
     const apply = page.getByRole("button", { name: "Apply price filter" });
@@ -158,6 +158,130 @@ for (const first of ["sort", "price"] as const) {
     await expect(cards).toHaveCount(1);
   });
 }
+
+test("held desktop keyboard sort announces pending work and clears it after rapid repeats", async ({
+  page,
+}) => {
+  await page.goto("/shop?q=airpods&brand=Apple");
+  const catalog = page.locator(".catalog-results");
+  const sort = page.getByLabel("Sort products");
+  const status = page.getByRole("status", { name: "Catalog update status" });
+  const { promise: requestHeld, resolve: markHeld } = Promise.withResolvers<void>();
+  const { promise: release, resolve: releaseRequest } = Promise.withResolvers<void>();
+
+  await page.route(/\/shop\?/, async (route) => {
+    const request = route.request();
+    const { pathname, searchParams } = new URL(request.url());
+    if (
+      pathname === "/shop" &&
+      request.headers().rsc === "1" &&
+      searchParams.get("sort") === "name" &&
+      !searchParams.has("maxPrice")
+    ) {
+      markHeld();
+      await release;
+    }
+    await route.continue();
+  });
+
+  try {
+    await sort.focus();
+    await sort.press("End");
+    await requestHeld;
+    await expect(catalog).toHaveAttribute("aria-busy", "true");
+    await expect(status).toHaveText("Updating catalog…");
+    await expect(status).toHaveAttribute("aria-live", "polite");
+    await expect(page.locator('.catalog-toolbar [role="status"][aria-live="polite"]')).toHaveCount(
+      1,
+    );
+    await expect(
+      await status.evaluate((element) => element.closest('[aria-busy="true"]')),
+    ).toBeNull();
+    await sort.evaluate((select) => {
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  } finally {
+    releaseRequest();
+  }
+
+  await expect(catalog).toHaveAttribute("aria-busy", "false");
+  await expect(status).toHaveText("Catalog updated — result count: 2 items for “airpods”");
+  await expect(sort).toHaveValue("name");
+});
+
+test("320px touch price apply announces pending work and leaves no stale status", async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, "requires a touch-capable browser");
+  await page.setViewportSize({ width: 320, height: 830 });
+  await page.goto("/shop?q=airpods&brand=Apple");
+  const catalog = page.locator(".catalog-results");
+  const max = page.getByLabel("Maximum price (USD)");
+  const apply = page.getByRole("button", { name: "Apply price filter" });
+  const status = page.getByRole("status", { name: "Catalog update status" });
+  const controls = page.locator(
+    ".catalog-controls select, .catalog-price-filter input, .catalog-price-filter button",
+  );
+  const { promise: requestHeld, resolve: markHeld } = Promise.withResolvers<void>();
+  const { promise: release, resolve: releaseRequest } = Promise.withResolvers<void>();
+
+  await page.route(/\/shop\?/, async (route) => {
+    const request = route.request();
+    const { pathname, searchParams } = new URL(request.url());
+    if (
+      pathname === "/shop" &&
+      request.headers().rsc === "1" &&
+      searchParams.get("maxPrice") === "199" &&
+      !searchParams.has("sort")
+    ) {
+      markHeld();
+      await release;
+    }
+    await route.continue();
+  });
+
+  try {
+    const beforeBounds = await controls.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { top, left, width, height } = element.getBoundingClientRect();
+        const scrollY = window.scrollY;
+        return { top: top + scrollY, left, width, height };
+      }),
+    );
+    await max.fill("199");
+    await apply.tap();
+    await requestHeld;
+    await expect(catalog).toHaveAttribute("aria-busy", "true");
+    await expect(status).toHaveText("Updating catalog…");
+    await expect(
+      await status.evaluate((element) => element.closest('[aria-busy="true"]')),
+    ).toBeNull();
+    await expect(page.locator('.catalog-toolbar [role="status"][aria-live="polite"]')).toHaveCount(
+      1,
+    );
+    await expect
+      .poll(() =>
+        controls.evaluateAll((elements) =>
+          elements.map((element) => {
+            const { top, left, width, height } = element.getBoundingClientRect();
+            const scrollY = window.scrollY;
+            return { top: top + scrollY, left, width, height };
+          }),
+        ),
+      )
+      .toEqual(beforeBounds);
+    await apply.evaluate((button) => (button as HTMLButtonElement).form!.requestSubmit());
+  } finally {
+    releaseRequest();
+  }
+
+  await expect(catalog).toHaveAttribute("aria-busy", "false");
+  await expect(status).toHaveText("Catalog updated — result count: 1 item for “airpods”");
+  await expect(page).toHaveURL(/maxPrice=199/);
+  await expect(max).toHaveValue("199");
+});
 
 test("a collection price draft survives changing brand at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 830 });
