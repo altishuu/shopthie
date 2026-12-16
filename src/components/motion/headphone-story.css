@@ -1,0 +1,221 @@
+#flagship {
+  padding-top: clamp(124px, 15svh, 160px);
+}
+#flagship .hero-composition {
+  align-items: start;
+  min-height: 0;
+  margin-block: 32px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+#flagship .hero-copy {
+  padding-block: clamp(40px, 8svh, 96px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#flagship .hero-secondary {
+  max-width: 100%;
+}
+#flagship .hero-description {
+  max-width: 34ch;
+}
+#flagship h1 {
+  font-size: clamp(56px, 7.55vw, 120px);
+}
+#flagship .hero-topline a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  min-height: 44px;
+}
+.headphone-track {
+  position: relative;
+  width: 100%;
+  --headphone-travel: 1160px;
+}
+.headphone-track:has([data-model-state="active"])::after {
+  content: "";
+  display: block;
+  height: var(--headphone-travel);
+}
+.headphone-story.hero-visual {
+  display: block;
+  width: 100%;
+  margin: 0;
+  min-height: 0;
+  overflow: visible;
+  background: #151b17;
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}
+.headphone-story[data-model-state="active"],
+#flagship .hero-copy:has(+ .headphone-track [data-model-state="active"]) {
+  position: sticky;
+  top: min(11svh, 110px);
+}
+.headphone-stage {
+  position: relative;
+  height: clamp(260px, min(35vw, 49svh), 560px);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 55% 42%, #465144, #151b17 74%);
+}
+.headphone-stage .hero-product {
+  height: 100%;
+  background: black;
+}
+.headphone-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.headphone-story[data-model-state="active"] .hero-product {
+  opacity: 0;
+  pointer-events: none;
+}
+.headphone-story[data-model-state="active"] canvas {
+  opacity: 1;
+}
+.headphone-caption {
+  padding: 0 clamp(18px, 2.4vw, 36px) 6px;
+}
+.headphone-story-action,
+.headphone-story-meta a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  max-width: 100%;
+}
+.headphone-story-action {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.headphone-story-action:hover,
+.headphone-story-meta a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.headphone-story-copy {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 106px;
+  padding-block: 4px 18px;
+}
+.headphone-story-copy h2 {
+  margin: 0;
+  font:
+    500 clamp(25px, 2.8vw, 46px)/1.05 var(--font-display),
+    sans-serif;
+  letter-spacing: -0.055em;
+}
+.headphone-story-copy p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #cbd2c8;
+}
+.headphone-story-copy [data-scene-stat] {
+  text-align: right;
+  color: #cbd2c8;
+  font-size: 11px;
+  flex-shrink: 0;
+  max-width: 44%;
+}
+.headphone-story-copy strong {
+  display: block;
+  font:
+    500 clamp(22px, 2.4vw, 40px)/1.2 var(--font-display),
+    sans-serif;
+  color: var(--accent);
+  letter-spacing: -0.045em;
+  margin-bottom: 6px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .headphone-story[data-model-state="active"] strong {
+    animation: headphone-pop 400ms ease-out;
+  }
+}
+@keyframes headphone-pop {
+  from {
+    transform: translateY(0.3em) scale(0.84);
+    opacity: 0.35;
+  }
+}
+.headphone-story-meta {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid #ffffff36;
+  color: #cbd2c8;
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  #flagship {
+    padding-top: 90px;
+  }
+  #flagship .hero-composition {
+    margin-block: 0 18px;
+  }
+  #flagship .hero-topline {
+    gap: 8px;
+  }
+  #flagship .hero-topline .eyebrow {
+    letter-spacing: 0.06em;
+    font-size: 9px;
+    gap: 6px;
+  }
+  #flagship .hero-topline a {
+    flex-shrink: 0;
+    font-size: 11px;
+  }
+  #flagship .hero-copy:has(+ .headphone-track [data-model-state="active"]) {
+    position: relative;
+    top: auto;
+  }
+  #flagship .hero-copy {
+    padding: 12px 0 20px;
+  }
+  #flagship h1 {
+    font-size: min(15.85vw, 90px);
+    margin-bottom: 14px;
+  }
+  #flagship .hero-description {
+    display: none;
+  }
+  #flagship .hero-copy .pill-link {
+    gap: 10px;
+    padding: 10px 14px;
+    min-height: 44px;
+  }
+  #flagship .hero-copy .hero-secondary {
+    display: inline-flex;
+    margin: 0 0 0 10px;
+    gap: 4px;
+    max-width: calc(100% - 10px);
+  }
+  .headphone-stage {
+    height: clamp(196px, min(84vw, 40svh), 360px);
+  }
+  .headphone-story[data-model-state="active"] {
+    top: clamp(20px, 50svh - 262px, 120px);
+  }
+  .headphone-story-copy {
+    gap: 10px;
+    min-height: 115px;
+  }
+  .headphone-story-copy h2 {
+    font-size: clamp(22px, 6.4vw, 36px);
+  }
+  .headphone-story-copy p {
+    font-size: 12px;
+  }
+  .headphone-story-copy strong {
+    font-size: 20px;
+  }
+  .headphone-story-copy [data-scene-stat] {
+    font-size: 10px;
+  }
+}
