@@ -54,9 +54,11 @@ function decode(
 export function CustomerStatusManager({
   actorSubject,
   customerSubject,
+  username,
 }: {
   actorSubject: string;
   customerSubject: string;
+  username: string;
 }) {
   const [reason, setReason] = useState("");
   const [record, setRecord] = useState<CustomerStatusRecord | null>(null);
@@ -226,6 +228,7 @@ export function CustomerStatusManager({
       </form>
       {enabled && record && (
         <div className="customer-status-record">
+          <h3 id="access-review">Review application access for {username}</h3>
           <dl className="identity-details">
             <div>
               <dt>Current application access</dt>
@@ -239,6 +242,7 @@ export function CustomerStatusManager({
           <label className="customer-status-confirm">
             <input
               type="checkbox"
+              aria-describedby="access-review"
               checked={confirmed}
               onChange={(event) => setConfirmed(event.target.checked)}
             />
@@ -247,6 +251,7 @@ export function CustomerStatusManager({
           <button
             type="button"
             className="identity-button"
+            aria-describedby="access-review"
             disabled={!confirmed || pending || record.revision === 2147483647}
             onClick={() => {
               void request(true);

@@ -18,12 +18,11 @@ async function AuditContent() {
   if (state.status === "mfa_required") redirect("/account/security");
   return (
     <>
-      <p className="eyebrow">Staff access</p>
+      <p className="eyebrow">Operations / Oversight</p>
       <h1 id="identity-heading">Operational audit history.</h1>
       <p className="identity-description">
-        Supported Customer lookup, application-access and profile-support operations only. This is
-        not a complete security or compliance log. Events are loaded only when you ask, in pages of
-        up to 20.
+        Customer lookups, application access and profile support only. This is not a complete
+        security or compliance log. Load up to 20 events at a time, newest first.
       </p>
       {state.status === "ready" ? (
         <AuditHistoryManager

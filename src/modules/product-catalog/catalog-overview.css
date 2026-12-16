@@ -3,10 +3,10 @@
   gap: 12px;
   margin-bottom: 24px;
   padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  font-size: 15px;
-  line-height: 1.6;
+  background: var(--paper);
+  border-radius: var(--workspace-radius);
+  font-size: 14px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -27,8 +27,22 @@
   list-style: disc;
 }
 
-.catalog-overview .catalog-overview-links {
-  margin-top: 0;
+.catalog-overview .catalog-overview-counts dd {
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 700;
+}
+@container (min-width: 42rem) {
+  .catalog-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .catalog-overview :is(h2, .catalog-tools) {
+    grid-column: 1 / -1;
+  }
+  .catalog-overview .catalog-overview-counts {
+    grid-row: span 2;
+    border: none;
+  }
 }
 
 #catalog-editor {

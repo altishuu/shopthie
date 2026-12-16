@@ -32,7 +32,7 @@ export default function CatalogBulkPage() {
       <h1 id="identity-heading">Catalog CSV</h1>
       <Suspense fallback={<p role="status">Checking catalog access…</p>}>
         <BulkContent />
-        <AdminProductsReturn />
+        <AdminProductsReturn path="/admin/products/bulk" />
         <RouteMotionReady />
       </Suspense>
     </AdminWorkspace>

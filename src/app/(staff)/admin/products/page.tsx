@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
@@ -22,22 +22,12 @@ async function ProductEditorContent() {
   return products ? (
     <>
       <CatalogOverview products={products} />
-      <nav className="identity-links" aria-label="Additional catalog tools">
-        <Link href="/admin/products/drafts" prefetch={false}>
-          Product drafts
-        </Link>
-        <Link href="/admin/products/featured-collections" prefetch={false}>
-          Featured collections
-        </Link>
-        <Link href="/admin/products/bulk" prefetch={false}>
-          Catalog CSV
-        </Link>
-      </nav>
+
       <h2 id="catalog-editor" tabIndex={-1}>
         Product editor
       </h2>
       <p className="identity-description">
-        Edit an existing product’s name, description and USD display price, or hide and restore it.
+        Each section saves separately. Switching products discards unsaved edits.
       </p>
       <CatalogEditor products={products} />
     </>

@@ -134,6 +134,9 @@ test("Owner edits with the keyboard; existing saved items use fresh prices for g
   await expect(store.getByText(/No order was placed/)).toBeVisible();
   await store.goto("/cart");
   await expect(store.locator('[data-cart-subtotal="12345"]')).toBeVisible();
+  expect(await store.evaluate((key) => JSON.parse(localStorage.getItem(key)!), storageKey)).toEqual(
+    state,
+  );
   await guest.close();
 
   const readOnly = await browser.newContext({ baseURL, javaScriptEnabled: false });
@@ -148,6 +151,146 @@ test("Owner edits with the keyboard; existing saved items use fresh prices for g
   ).toBeVisible();
   await expect(noScript.locator('[data-unit-price="12345"]')).toBeVisible();
   await readOnly.close();
+});
+
+test("price review is local, exact and scoped to the selected product", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+  await page
+    .context()
+    .addCookies([
+      { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+    ]);
+  await page.goto("/admin/products");
+  const name = page.getByLabel("Name", { exact: true });
+  const description = page.getByLabel("Description", { exact: true });
+  const price = page.getByLabel("Display price (USD)");
+  const chip = page.getByLabel("Chip", { exact: true });
+  const preview = page.getByRole("group", { name: "Price review" });
+  const revert = page.getByRole("button", { name: "Revert price" });
+  await expect(price).toBeEditable();
+  let posts = 0;
+  page.on("request", (req) => {
+    if (req.method() === "POST" && new URL(req.url()).pathname === "/admin/products") posts++;
+  });
+  await expect(preview).toContainText("Saved$449.00", { timeout: 3000 });
+  await expect(preview).toContainText("Unchanged");
+  await name.fill("Local name");
+  await description.fill("Local description");
+  await chip.selectOption("omit");
+  for (const [input, expected] of [
+    ["0", "$0.00"],
+    ["0.01", "$0.01"],
+    ["99999.99", "$99,999.99"],
+    ["449", "$449.00"],
+  ]) {
+    await price.fill(input);
+    await expect(preview).toContainText(`Proposed${expected}`);
+  }
+  for (const input of ["1.234", "1e3", "100000", "-1", "00", "1."]) {
+    await price.fill(input);
+    await expect(price).toHaveAttribute("aria-invalid", "true");
+    await expect(preview).toContainText("Proposed—");
+    await price.press("Enter");
+  }
+  await revert.press("Enter");
+  await expect(price).toBeFocused();
+  await expect(price).toHaveValue("449.00");
+  await expect(name).toHaveValue("Local name");
+  await expect(description).toHaveValue("Local description");
+  await expect(chip).toHaveValue("omit");
+  await price.fill("4.99");
+  await page.getByLabel("Product", { exact: true }).selectOption("sonos-play-1");
+  await expect(preview).toContainText("Proposed$149.00");
+  await expect(revert).toBeDisabled();
+  expect(posts).toBe(0);
+  await price.fill("0.01");
+  await price.press("Enter");
+  await expect(page.getByText("Product saved.", { exact: true })).toBeVisible();
+  await expect(preview).toContainText("Saved$0.01");
+  expect(posts).toBe(1);
+  await price.fill("0");
+  await expect(page.getByText("Product saved.", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Hide product", exact: true }).click();
+  await expect(page.getByText("Product hidden.", { exact: true })).toBeVisible();
+  await expect(preview).toContainText("Proposed$0.00");
+  await expect(price).toHaveValue("0");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(
+    (await new AxeBuilder({ page }).include("main").analyze()).violations.map((v) => v.id),
+  ).toEqual([]);
+});
+
+test.describe("desktop pricing", () => {
+  test.use({
+    isMobile: false,
+    hasTouch: false,
+    viewport: { width: 1366, height: 820 },
+    reducedMotion: "no-preference",
+  });
+  test("generated cents preview and one keyboard commit despite repeated Enter (seed 50004)", async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+    await page
+      .context()
+      .addCookies([
+        { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+      ]);
+    await page.goto("/admin/products");
+    const price = page.getByLabel("Display price (USD)");
+    await expect(price).toBeEditable();
+    await page.getByLabel("Name", { exact: true }).fill("A".repeat(120));
+    const review = page.getByRole("group", { name: "Price review" });
+    let seed = 50004;
+    for (let i = 0; i < 24; i++) {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      const digits = String(seed % 10000000).padStart(3, "0");
+      const input = `${digits.slice(0, -2)}.${digits.slice(-2)}`;
+      await price.fill(input);
+      await expect(review).toContainText(`Proposed$${input.replace(/(\d)(?=\d{3}\.)/, "$1,")}`);
+      await price.fill(input + "1");
+      await expect(review).toContainText("Proposed—");
+    }
+    await price.fill("99999.99");
+    const release = Promise.withResolvers<void>();
+    let posts = 0;
+    await page.route("**/admin/products", async (route) => {
+      if (route.request().method() === "POST") {
+        posts++;
+        await release.promise;
+      }
+      await route.continue();
+    });
+    try {
+      await price.press("Tab");
+      const save = page.getByRole("button", { name: "Save product", exact: true });
+      await expect(save).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(price).not.toBeEditable();
+      await page.keyboard.press("Enter");
+    } finally {
+      release.resolve();
+    }
+    await expect(review).toContainText("Saved$99,999.99");
+    await expect(page.getByRole("main").getByRole("status")).toHaveText("Product saved.");
+    expect(posts).toBe(1);
+    for (const width of [1366, 320]) {
+      await page.setViewportSize({ width, height: 820 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+      expect(
+        (await new AxeBuilder({ page }).include("main").analyze()).violations.map((v) => v.id),
+      ).toEqual([]);
+    }
+  });
 });
 
 test("over-precision USD is rejected without changing the saved price", async ({
@@ -205,9 +348,14 @@ test("invalid and stale submissions cannot overwrite the saved product", async (
     await enterPrice(stale, "200.01");
     await stale.getByRole("button", { name: "Save product" }).click();
     await expect(stale.getByText(/this product has changed/i)).toBeVisible();
+    const preview = stale.getByRole("group", { name: "Price review" });
+    await expect(preview).toContainText("Saved$149.00");
+    await expect(preview).toContainText("Proposed$200.01");
     await expect(stale.getByRole("button", { name: "Save product" })).toBeDisabled();
-    await stale.getByRole("button", { name: "Reload saved values" }).click();
+    await stale.getByRole("button", { name: "Reload saved values" }).press("Enter");
     await expect(stale.getByLabel("Display price (USD)")).toHaveValue("99999.99");
+    await expect(preview).toContainText("Unchanged");
+    await expect(stale.getByLabel("Product", { exact: true })).toBeFocused({ timeout: 3000 });
   } finally {
     await stale.close();
   }

@@ -25,11 +25,11 @@ async function StaffManagementContent() {
   if (state.status === "guest") redirect("/login");
   return (
     <>
-      <p className="eyebrow">Owner-only staff access</p>
+      <p className="eyebrow">Operations / Owner access</p>
       <h1 id="identity-heading">Staff management.</h1>
       <p className="identity-description">
-        Look up an exact username to review and explicitly change Customer or Admin application
-        access. Owner access cannot be assigned, removed or transferred here.
+        Assign or remove Admin access by exact username. You cannot change your own role or transfer
+        Owner access.
       </p>
       {state.status === "ready" ? (
         <StaffManagementManager

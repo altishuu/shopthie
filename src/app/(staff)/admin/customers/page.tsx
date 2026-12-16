@@ -33,14 +33,19 @@ async function CustomerLookupContent() {
     profileState.subject === state.subject;
   return (
     <>
-      <p className="eyebrow">Staff access</p>
+      <p className="eyebrow">Operations / Support</p>
       <h1 id="identity-heading">Customer lookup.</h1>
       <p className="identity-description">
-        Each submitted lookup is audited. Search only by exact username. Authorized staff may also
-        check and change Customer application access. Separately authorized profile support may show
-        a customer-supplied, unverified phone after an explicit audited request. Private addresses,
-        email, roles and MFA tools remain unavailable here.
+        Search by exact username and give a reason. Each lookup is audited.
       </p>
+      <details className="operations-note">
+        <summary>What can I check?</summary>
+        <p>
+          With permission, you can check and change application access. Profile support requires a
+          separate audited request to show a customer-supplied, unverified phone. Private addresses,
+          email, roles and MFA tools remain unavailable here.
+        </p>
+      </details>
       {state.status === "ready" ? (
         <CustomerLookupManager
           key={state.subject}
