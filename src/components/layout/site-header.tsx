@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Heart, ShoppingBag, UserRound } from "lucide-react";
 import { cartCount } from "@/lib/cart";
 import { useCommerce } from "@/providers/commerce-provider";
+import { useStoreWishlist } from "@/modules/wishlist/store-wishlist";
 import { useMotionReady } from "@/providers/motion-ready";
 import "@/app/identity.css";
 
@@ -23,6 +24,7 @@ export function SiteHeader() {
   const motionReady = useMotionReady();
   const ready = storeReady && motionReady;
   const bagCount = cartCount(state.cart);
+  const { wishlist, unavailable, loading } = useStoreWishlist();
 
   const dismissMenu = () => {
     // A same-page link won't trigger the route's landmark focus handoff.
@@ -104,8 +106,8 @@ export function SiteHeader() {
           </a>
           <Link className="icon-button header-wishlist" href="/wishlist" aria-label="Wishlist">
             <Heart size={18} aria-hidden="true" />
-            {catalogAvailable && (
-              <span className="visually-hidden">{state.wishlist.length} saved products</span>
+            {catalogAvailable && !loading && !unavailable && (
+              <span className="visually-hidden">{wishlist.length} saved products</span>
             )}
           </Link>
           <button

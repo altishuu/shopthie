@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowUpRight, Heart, MapPin, ShieldCheck, UserRound } from "lucide-react";
 import { redirect } from "next/navigation";
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
-import { IdentityShell } from "@/modules/identity/components/identity-shell";
+import { IdentityShell, PrivateSettings } from "@/modules/identity/components/identity-shell";
 import { getIdentity } from "@/modules/identity/server";
-import { logoutAction } from "@/modules/identity/actions";
+
 import type { IdentityState } from "@/modules/identity/types";
 import { draftsPath } from "@/modules/product-catalog/drafts";
 import { getProductDraftAccess } from "@/modules/product-catalog/drafts.server";
@@ -26,9 +26,24 @@ const accessMessages = {
 } as const;
 
 const personalControls = [
-  { href: "/account/profile", label: "Profile", detail: "Your username and private contact details." },
-  { href: "/account/addresses", label: "Saved addresses", detail: "Manage your private address book." },
-  { href: "/account/security", label: "Security", detail: "Set up or verify your authenticator." },
+  {
+    href: "/account/profile",
+    label: "Profile",
+    detail: "Edit your username and phone number.",
+    icon: UserRound,
+  },
+  {
+    href: "/account/addresses",
+    label: "Saved addresses",
+    detail: "Organize addresses and choose a default.",
+    icon: MapPin,
+  },
+  {
+    href: "/account/security",
+    label: "Security",
+    detail: "Manage your sign-in checks.",
+    icon: ShieldCheck,
+  },
 ];
 
 async function AccountContent() {
@@ -44,9 +59,8 @@ async function AccountContent() {
     <>
       <p className="eyebrow">Settings / Overview</p>
       {identity.status === "active" ? (
-        <>
+        <PrivateSettings subject={identity.actor.userId}>
           <h1 id="identity-heading">Your account.</h1>
-          <p className="identity-description">Manage your personal details, saved addresses, and sign-in security.</p>
           <dl className="identity-details settings-card settings-identity">
             <div>
               <dt>Verified email</dt>
@@ -54,20 +68,39 @@ async function AccountContent() {
             </div>
             <div>
               <dt>Current role</dt>
-              <dd>{identity.actor.role}</dd>
+              <dd className="settings-role">{identity.actor.role}</dd>
+            </div>
+            <div>
+              <dt>Sign-in security</dt>
+              <dd>
+                {identity.actor.hasVerifiedMfa
+                  ? "Extra sign-in check enabled"
+                  : "Authenticator not set up"}
+              </dd>
             </div>
           </dl>
-          <section className="settings-card settings-controls" aria-labelledby="personal-controls">
+          <section className="settings-controls" aria-labelledby="personal-controls">
             <h2 id="personal-controls">Personal details &amp; privacy</h2>
             {[
               ...personalControls,
               ...(identity.actor.role === "customer" && accountWishlistEnabled()
-                ? [{ href: "/account/wishlist", label: "Wishlist", detail: "Manage products saved to your account." }]
+                ? [
+                    {
+                      href: "/account/wishlist",
+                      label: "Saved items",
+                      detail: "Review favorites or import guest saves.",
+                      icon: Heart,
+                    },
+                  ]
                 : []),
-            ].map(({ href, label, detail }) => (
+            ].map(({ href, label, detail, icon: Icon }) => (
               <Link className="settings-row" href={href} key={href} prefetch={false}>
-                <span><strong>{label}</strong><span>{detail}</span></span>
-                <ArrowRight size={17} aria-hidden="true" />
+                <Icon size={22} aria-hidden="true" />
+                <span>
+                  <strong>{label}</strong>
+                  <span>{detail}</span>
+                </span>
+                <ArrowUpRight size={17} aria-hidden="true" />
               </Link>
             ))}
           </section>
@@ -81,13 +114,13 @@ async function AccountContent() {
                   </Link>
                 </>
               )}
-          {delegatedDrafts && (
+            {delegatedDrafts && (
               <Link className="identity-text-link" href={draftsPath} prefetch={false}>
                 Product drafts
               </Link>
-          )}
+            )}
           </nav>
-        </>
+        </PrivateSettings>
       ) : (
         <>
           <h1 id="identity-heading">
@@ -98,13 +131,14 @@ async function AccountContent() {
           <p className="identity-description">
             {identity.status === "unavailable" ? identity.message : accessMessages[identity.status]}
           </p>
+          {identity.status === "unavailable" && (
+            // eslint-disable-next-line @next/next/no-html-link-for-pages
+            <a href="/account" className="identity-text-link">
+              Retry account access
+            </a>
+          )}
         </>
       )}
-      <form action={logoutAction}>
-        <button className="identity-button" type="submit">
-          Sign out
-        </button>
-      </form>
     </>
   );
 }

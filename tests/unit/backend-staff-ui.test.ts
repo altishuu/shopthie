@@ -4,7 +4,11 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
-import { adminTaskLinks, delegatedDraftTask, readAdminTasks } from "../../src/modules/staff/workspace-tasks.ts";
+import {
+  adminTaskLinks,
+  delegatedDraftTask,
+  readAdminTasks,
+} from "../../src/modules/staff/workspace-tasks.ts";
 
 const require = createRequire(import.meta.url);
 const root = new URL("../../", import.meta.url);
@@ -23,6 +27,9 @@ function load(relative: string, mocks: Record<string, unknown>) {
   return exports;
 }
 const commonMocks = {
+  "./sign-out-button": { SignOutButton: "sign-out" },
+  "./settings-privacy": {},
+  "@/modules/identity/mfa/server": {},
   "@/components/motion/route-motion-ready": { RouteMotionReady: "ready-marker" },
   "@/modules/identity/actions": { logoutAction: logout },
   "@/modules/identity/server": { getIdentity: async () => ({ status: "guest" }) },
@@ -122,9 +129,11 @@ test("Account shell exposes four sections, marks the exact current page, and kee
   assert.equal(elements(standalone, "aside")[0].props["aria-label"], "Shopthie accounts");
 });
 
-test("account navigation keeps wishlist out of the shared sidebar while the overview owns the Customer link", async () => {
+test("account navigation only adds saved items after a current customer check", async () => {
+  let identity: unknown = { status: "guest" };
   const shellModule = load("src/modules/identity/components/identity-shell.tsx", {
     ...commonMocks,
+    "@/modules/identity/server": { getIdentity: async () => identity },
     "@/app/identity.css": {},
     "@/modules/wishlist/server": { accountWishlistEnabled: () => true },
   }) as { IdentityShell: (props: Record<string, unknown>) => Tree };
@@ -133,13 +142,26 @@ test("account navigation keeps wishlist out of the shared sidebar while the over
     children: null,
   });
   const sidebar = elements(shell, "aside")[0];
-  const links = elements(render<Tree>((sidebar.props.children as Tree[])[1]), "a");
-  assert.deepEqual(links.map(({ props }) => props.href), [
-    "/account",
-    "/account/profile",
-    "/account/addresses",
-    "/account/security",
-  ]);
+  const nav = render<Tree>((sidebar.props.children as Tree[])[1]);
+  const links = elements(nav, "a");
+  const saved = elements(nav, Symbol.for("react.suspense"))[0].props.children as Tree;
+  for (identity of [
+    { status: "guest" },
+    { status: "active", actor: { role: "admin" } },
+    { status: "mfa_required" },
+    { status: "unavailable" },
+  ]) {
+    assert.equal(await render<Promise<null>>(saved), null);
+  }
+  identity = { status: "active", actor: { role: "customer" } };
+  assert.equal(
+    elements(await render<Promise<Tree>>(saved), "a")[0].props.href,
+    "/account/wishlist",
+  );
+  assert.deepEqual(
+    links.map(({ props }) => props.href),
+    ["/account", "/account/profile", "/account/addresses", "/account/security"],
+  );
 
   const account = load("src/app/(account)/account/page.tsx", {
     ...commonMocks,
@@ -158,7 +180,9 @@ test("account navigation keeps wishlist out of the shared sidebar while the over
     },
   });
   assert.equal(
-    elements(await body(overviewPage(account)), "a").some(({ props }) => props.href === "/account/wishlist"),
+    elements(await body(overviewPage(account)), "a").some(
+      ({ props }) => props.href === "/account/wishlist",
+    ),
     true,
   );
 });

@@ -1,4 +1,8 @@
 import type { ReactNode } from "react";
+import { cookies } from "next/headers";
+import { isIdentityCookieName } from "@/platform/supabase/client";
+import { accountWishlistEnabled } from "@/modules/wishlist/server";
+import { StoreWishlist } from "@/modules/wishlist/store-wishlist";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { CommerceProvider, ManagedCatalogHistory } from "@/providers/commerce-provider";
@@ -25,6 +29,22 @@ export default async function StoreLayout({
 }) {
   const catalog = await readStorefrontCatalog();
   const managed = catalogMode() === "managed";
+  const store = (
+    <>
+      <MotionExperience>
+        <SiteHeader />
+        {children}
+        <SiteFooter />
+      </MotionExperience>
+      <CommerceOverlays />
+    </>
+  );
+  const enabled = accountWishlistEnabled();
+  const initialGuest =
+    enabled &&
+    !(await cookies())
+      .getAll()
+      .some(({ name }) => isIdentityCookieName(name) && !name.includes("-code-verifier"));
   return (
     <>
       <style id="shopthie-boot-style">{bootVeilCss}</style>
@@ -32,12 +52,7 @@ export default async function StoreLayout({
       <CommerceProvider catalog={catalog} commerceProducts={commerceProducts} managed={managed}>
         {catalogUpdate}
         {managed && <ManagedCatalogHistory />}
-        <MotionExperience>
-          <SiteHeader />
-          {children}
-          <SiteFooter />
-        </MotionExperience>
-        <CommerceOverlays />
+        {enabled ? <StoreWishlist initialGuest={initialGuest}>{store}</StoreWishlist> : store}
       </CommerceProvider>
     </>
   );

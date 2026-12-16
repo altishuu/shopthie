@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import { WishlistContents } from "@/components/catalog/wishlist-contents";
 import { wishlistPath } from "@/modules/wishlist/model";
@@ -12,10 +12,10 @@ export default function WishlistPage() {
       <WishlistContents />
       {accountWishlistEnabled() && (
         <p className="demo-notice">
-          This wishlist stays in this browser.{" "}
-          <Link href={wishlistPath} prefetch={false}>
+          Manage saves or import a browser list in settings.{" "}
+          <a href={wishlistPath} data-no-transition>
             Account wishlist
-          </Link>
+          </a>
         </p>
       )}
       <RouteMotionReady heading={false} />

@@ -701,20 +701,40 @@ test("guest security content redirects before returning private controls inside 
 });
 
 test("MFA-restricted and unavailable security pages always offer direct sign out", async () => {
+  const logout = async () => {};
+  const signOut = load("src/modules/identity/components/sign-out-button.tsx", {
+    "react-dom": { useFormStatus: () => ({ pending: false }) },
+  });
+  const { IdentityShell } = load("src/modules/identity/components/identity-shell.tsx", {
+    "./sign-out-button": signOut,
+    "./settings-privacy": {},
+    "@/modules/identity/mfa/server": {},
+    "@/modules/identity/actions": { logoutAction: logout },
+    "@/modules/identity/server": {},
+    "@/modules/identity/policy": {},
+    "@/modules/wishlist/server": {},
+    "@/components/motion/route-motion-ready": {},
+    "@/app/identity.css": {},
+  }) as unknown as { IdentityShell: (props: Tree["props"]) => Tree };
   for (const state of [
     { ...ready, factors: [{ id: "fixture-factor", status: "verified" }] },
     { status: "unavailable", message: "Reload security" },
   ]) {
-    const boundary = securityPage(state).default().props.children as Tree;
-    const rendered = await content(boundary);
-    const signout = elements(rendered, "form").find(
-      (form) => typeof form.props.action === "function",
-    );
+    const page = securityPage(state).default();
+    const rendered = IdentityShell({
+      ...page.props,
+      children: await content(page.props.children as Tree),
+    });
+    const signout = elements(rendered, "form").find((form) => form.props.action === logout);
     assert.ok(
       signout,
       "signout cannot depend on the account page that redirects MFA-required sessions",
     );
-    assert.ok(elements(signout, "button").some((button) => button.props.children === "Sign out"));
+    const button = signout.props.children as Tree;
+    const control = (button.type as () => Tree)();
+    assert.equal(control.type, "button");
+    assert.equal(control.props.type, "submit");
+    assert.ok((control.props.children as unknown[]).includes("Sign out"));
   }
 });
 

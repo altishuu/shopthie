@@ -7,6 +7,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { CartContents } from "@/components/cart/cart-contents";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductOptions } from "@/components/product/product-options";
+import { WishlistFeedback } from "@/modules/wishlist/store-wishlist";
 
 export function CommerceOverlays() {
   const { overlay, closeOverlay, products } = useCommerce();
@@ -28,6 +29,7 @@ export function CommerceOverlays() {
           <h3 className="quick-title">{product.name}</h3>
           <p className="product-description">{product.description}</p>
           <ProductOptions product={product} />
+          <WishlistFeedback />
           <Link className="text-link" href={`/products/${product.slug}`} onClick={closeOverlay}>
             View full product details
             <ArrowUpRight size={15} aria-hidden="true" />

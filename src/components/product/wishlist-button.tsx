@@ -3,7 +3,7 @@
 import { useCallback, useLayoutEffect, useState } from "react";
 import { Heart } from "lucide-react";
 import type { Product } from "@/types/product";
-import { useCommerce } from "@/providers/commerce-provider";
+import { useStoreWishlist } from "@/modules/wishlist/store-wishlist";
 import { useMotionReady } from "@/providers/motion-ready";
 
 export function WishlistButton({
@@ -15,9 +15,9 @@ export function WishlistButton({
   compact?: boolean;
   onRemoved?: () => void;
 }) {
-  const { state, ready: storeReady, send } = useCommerce();
+  const { account, wishlist, loading, unavailable, toggle } = useStoreWishlist();
   const motionReady = useMotionReady();
-  const saved = state.wishlist.includes(product.id);
+  const saved = wishlist.includes(product.id);
   const [pop, setPop] = useState(false);
   // Activity retains state but disconnects layout effects on hide. Clear the
   // pop before restoring the route, even if the SVG misses animationcancel.
@@ -38,15 +38,19 @@ export function WishlistButton({
   return (
     <button
       className={compact ? "icon-button wishlist-toggle" : "save-product"}
-      disabled={!storeReady || !motionReady}
+      disabled={loading || unavailable || !motionReady}
+      aria-disabled={account?.pending || undefined}
       aria-pressed={saved}
-      aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name}`}
+      aria-label={
+        unavailable
+          ? `Saving ${product.name} is unavailable`
+          : saved
+            ? `Remove ${product.name} from wishlist`
+            : `Save ${product.name}`
+      }
       onClick={() => {
         const focusBeforeRemove = document.activeElement;
-        send({ type: "wishlist", productId: product.id }, ({ before, state }) => {
-          const wasSaved = before.wishlist.includes(product.id);
-          const isSaved = state.wishlist.includes(product.id);
-          if (wasSaved === isSaved) return;
+        toggle(product.id, (isSaved) => {
           setPop(
             isSaved && !!window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches,
           );
@@ -65,7 +69,12 @@ export function WishlistButton({
         onAnimationEnd={() => setPop(false)}
         aria-hidden="true"
       />
-      {!compact && (saved ? "Saved to wishlist" : "Save for later")}
+      {!compact &&
+        (unavailable
+          ? "Account saves unavailable"
+          : saved
+            ? "Saved to wishlist"
+            : "Save for later")}
     </button>
   );
 }

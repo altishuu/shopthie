@@ -1,6 +1,30 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importLimit, readIntent, readSnapshot } from "../../src/modules/wishlist/model.ts";
+import {
+  importLimit,
+  readIntent,
+  readSnapshot,
+  importBatches,
+} from "../../src/modules/wishlist/model.ts";
+
+test("no first batch of previously removed products can starve later imports (seed 0x5a9e)", () => {
+  let seed = 0x5a9e;
+  const next = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0);
+  for (let trial = 0; trial < 200; trial++) {
+    const browser = Object.freeze(
+      Array.from({ length: 80 + (next() % 100) }, () => `item-${next() % 120}`),
+    );
+    const choices = Array.from({ length: 120 }, (_, i) => `item-${i}`).filter(
+      () => next() % 5 !== 0,
+    );
+    const batches = importBatches(browser, choices);
+    assert.deepEqual(
+      batches.flat(),
+      [...new Set(browser)].filter((id) => choices.includes(id)),
+    );
+    for (const batch of batches) assert.ok(batch.length <= importLimit && batch.length > 0);
+  }
+});
 
 const session = "00000000-0000-4000-8000-000000000092";
 
