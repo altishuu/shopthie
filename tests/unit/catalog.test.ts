@@ -115,6 +115,29 @@ test("text search is a trimmed case-insensitive substring across brand, name and
   );
 });
 
+test("family searches stay inside the visible catalog and active filters (seed 0x5eed)", () => {
+  let seed = 0x5eed;
+  for (let i = 0; i < 64; i++) {
+    const visible = products.filter(() => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed > 0x7fffffff;
+    });
+    const filters = { brand: i % 2 ? "Apple" : "", maxPriceMinor: i % 3 ? 65000 : 30000 };
+    const eligible = catalog.filterProducts(visible, filters);
+    for (const query of ["  PHONES ", "phone", "smartphones", "Audio", "laptops", "computers"]) {
+      const expected = eligible.filter(({ category }) => {
+        if (query === "Audio") return ["headphones", "earbuds", "speakers"].includes(category);
+        return /phone/i.test(query) && category === "smartphones";
+      });
+      assert.deepEqual(
+        slugs(catalog.filterProducts(visible, { ...filters, query })),
+        slugs(expected),
+        `${query} at sample ${i}`,
+      );
+    }
+  }
+});
+
 test("price bounds use inclusive displayed cents and compose with search, brand and sort", () => {
   assert.deepEqual(
     slugs(

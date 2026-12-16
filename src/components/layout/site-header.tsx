@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Heart, Menu, ShoppingBag, UserRound, X } from "lucide-react";
-import { gsap, useGSAP, motion } from "@/lib/gsap";
+import { ArrowUpRight, Heart, ShoppingBag, UserRound } from "lucide-react";
 import { cartCount } from "@/lib/cart";
 import { useCommerce } from "@/providers/commerce-provider";
 import { useMotionReady } from "@/providers/motion-ready";
@@ -19,56 +18,44 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const mobileNav = useRef<HTMLElement>(null);
+
   const { state, ready: storeReady, openCart, catalogAvailable } = useCommerce();
   const motionReady = useMotionReady();
   const ready = storeReady && motionReady;
   const bagCount = cartCount(state.cart);
 
-  useGSAP(
-    () => {
-      if (!open || !mobileNav.current) return;
-      const media = gsap.matchMedia();
-      media.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.fromTo(
-          mobileNav.current,
-          { y: -10, clipPath: "inset(0 0 100% 0)" },
-          {
-            y: 0,
-            clipPath: "inset(0 0 0% 0)",
-            duration: motion.duration.menu,
-            ease: motion.ease.enter,
-          },
-        );
-        gsap.fromTo(
-          mobileNav.current!.querySelectorAll("a"),
-          { x: -12, opacity: 0 },
-          {
-            x: 0,
-            opacity: 1,
-            stagger: 0.035,
-            duration: motion.duration.menu,
-            ease: motion.ease.enter,
-          },
-        );
-      });
-      return () => media.revert();
-    },
-    { dependencies: [open], revertOnUpdate: true },
-  );
+  const dismissMenu = () => {
+    // A same-page link won't trigger the route's landmark focus handoff.
+    toggle.current?.focus({ preventScroll: true });
+    setOpen(false);
+  };
 
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        toggle.current?.focus();
-      }
+      if (event.key === "Escape") dismissMenu();
     };
     const media = window.matchMedia("(min-width: 761px)");
     const onResize = () => {
-      if (media.matches) setOpen(false);
+      if (!media.matches) return;
+      // The disclosure disappears on desktop. Prefer the same destination,
+      // falling back to the wordmark for mobile-only links like credits.
+      const active = document.activeElement;
+      if (mobileNav.current?.contains(active) || active === toggle.current) {
+        const links = toggle.current?.closest(".nav-shell")?.querySelectorAll("a");
+        if (links) {
+          const match = [...links].find(
+            (link) => link.getAttribute("href") === active?.getAttribute("href"),
+          );
+          (match ?? links[0])?.focus({ preventScroll: true });
+        }
+      }
+      setOpen(false);
     };
-    const onBack = () => setOpen(false);
+    const onBack = () => {
+      if (mobileNav.current?.contains(document.activeElement)) dismissMenu();
+      else setOpen(false);
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("popstate", onBack);
     media.addEventListener("change", onResize);
@@ -80,7 +67,13 @@ export function SiteHeader() {
   }, [open]);
 
   return (
-    <header className="site-header">
+    <header
+      className="site-header"
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+          setOpen(false);
+      }}
+    >
       <div className="nav-shell">
         <Link
           href="/"
@@ -146,7 +139,10 @@ export function SiteHeader() {
             aria-controls="mobile-navigation"
             onClick={() => setOpen(!open)}
           >
-            {open ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+            <span aria-hidden="true" className="menu-glyph">
+              <span className="menu-bar" />
+              <span className="menu-bar" />
+            </span>
           </button>
         </div>
       </div>
@@ -159,21 +155,21 @@ export function SiteHeader() {
         hidden={!open}
       >
         {navigation.map((item) => (
-          <Link key={item.href} href={item.href} onClick={() => setOpen(false)}>
+          <Link key={item.href} href={item.href} onClick={dismissMenu}>
             {item.label}
             <ArrowUpRight size={22} aria-hidden="true" />
           </Link>
         ))}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a href="/account" data-no-transition onClick={() => setOpen(false)}>
+        <a href="/account" data-no-transition onClick={dismissMenu}>
           Account
           <UserRound size={20} aria-hidden="true" />
         </a>
-        <Link href="/wishlist" onClick={() => setOpen(false)}>
+        <Link href="/wishlist" onClick={dismissMenu}>
           Wishlist
           <Heart size={20} aria-hidden="true" />
         </Link>
-        <Link href="/#credits" onClick={() => setOpen(false)}>
+        <Link href="/#credits" onClick={dismissMenu}>
           Image credits
           <ArrowUpRight size={22} aria-hidden="true" />
         </Link>

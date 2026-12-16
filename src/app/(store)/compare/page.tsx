@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
@@ -111,6 +112,7 @@ function ComparisonContent({
               {[left, right].map((product) => (
                 <th scope="col" key={product.slug}>
                   <Link href={`/products/${product.slug}`} prefetch={false}>
+                    <Image src={product.images[0].src} alt="" width={64} height={64} />
                     {product.brand} {product.name}
                   </Link>
                 </th>

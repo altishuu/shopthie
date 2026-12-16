@@ -75,8 +75,20 @@
 }
 
 .comparison-table a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.comparison-table img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--paper);
 }
 
 .comparison-noscript {

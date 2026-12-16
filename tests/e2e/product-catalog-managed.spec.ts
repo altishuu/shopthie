@@ -274,6 +274,8 @@ test("hide and restore update an open guest through storefront links and preserv
     );
     await store.goto("/shop");
     await expect(store.locator(card)).toBeVisible();
+    const preview = store.getByRole("button", { name: `Preview ${hidden.brand} ${hidden.name}` });
+    await expect(preview).toBeEnabled();
     await expect(store.locator("#bag-count")).toHaveText("2 items in your demo bag");
     const originalDocument = await store.evaluateHandle(() => document);
     const expectSameDocument = async () =>
@@ -325,6 +327,7 @@ test("hide and restore update an open guest through storefront links and preserv
     await store.goBack();
     await expect(store).toHaveURL(/\/shop$/);
     await expect(store.locator(card)).toHaveCount(0);
+    await expect(preview).toHaveCount(0);
     await store.goForward();
     await expect(store).toHaveURL(/\/wishlist$/);
     await store.locator("footer").getByRole("link", { name: "Shop", exact: true }).click();
@@ -391,6 +394,7 @@ test("hide and restore update an open guest through storefront links and preserv
     await expect(store.locator(".checkout-summary")).toContainText(hidden.name);
     await store.locator("footer").getByRole("link", { name: "Shop", exact: true }).click();
     await expect(store.locator(card)).toBeVisible();
+    await expect(preview).toBeEnabled();
     await store.locator(card).getByRole("link", { name: hidden.name, exact: true }).click();
     await expect(store).toHaveURL(new RegExp(`${url}$`));
     await expect(store.getByRole("heading", { name: hidden.name, exact: true })).toBeVisible();
