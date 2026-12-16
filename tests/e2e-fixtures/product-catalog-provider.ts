@@ -23,8 +23,26 @@ const workspaceFixture = process.env.SHOPTHIE_WORKSPACE_BROWSER_TEST === "1";
 const wishlistOther = "00000000-0000-4000-8000-000000000098";
 const pendingShopper = "00000000-0000-4000-8000-000000000097";
 const pendingFactor = "00000000-0000-4000-8000-000000000096";
+const manager = "00000000-0000-4000-8000-000000000095";
+const managerFactor = "00000000-0000-4000-8000-000000000094";
 await provision(db, customer);
 if (workspaceFixture) {
+  // Dedicated write targets keep a failed role or status test from locking out later sessions.
+  const roleTarget = "00000000-0000-4000-8000-000000000093";
+  const statusTarget = "00000000-0000-4000-8000-000000000092";
+  await provision(db, roleTarget);
+  await provision(db, statusTarget);
+  await db.query("update auth.users set email_confirmed_at=now() where id in ($1,$2)", [
+    roleTarget,
+    statusTarget,
+  ]);
+  await db.query("insert into auth.mfa_factors(user_id,status) values ($1,'verified')", [
+    roleTarget,
+  ]);
+  await db.query(
+    "insert into shopthie_private.profiles(user_id,username) values ($1,'Role_Test'), ($2,'Status_Test')",
+    [roleTarget, statusTarget],
+  );
   await db.query("update auth.users set email_confirmed_at=now() where id=$1", [customer]);
   await db.query(
     "insert into shopthie_private.profiles(user_id,username) values ($1,'Fixture_Customer')",
@@ -59,6 +77,21 @@ if (wishlistFixture) {
 }
 await db.exec(await readFile(new URL("20261212123732_product_drafts.sql", directory), "utf8"));
 await db.exec(await readFile(new URL("20261212124100_product_images.sql", directory), "utf8"));
+if (workspaceFixture) {
+  await db.exec(
+    await readFile(new URL("20261213093100_catalog_draft_delegation.sql", directory), "utf8"),
+  );
+  await provision(db, manager);
+  await db.query("update auth.users set email_confirmed_at=now() where id=$1", [manager]);
+  await db.query("insert into auth.mfa_factors(id,user_id,status) values ($1,$2,'verified')", [
+    managerFactor,
+    manager,
+  ]);
+  await db.query(
+    "insert into shopthie_private.catalog_draft_grants(user_id,designation,role_revision) values ($1,'catalog_manager',0)",
+    [manager],
+  );
+}
 await db.exec(
   "create temporary table catalog_seed as select * from shopthie_private.catalog_products",
 );
@@ -69,7 +102,7 @@ const sessions = Object.entries({
   "owner-aal1": owner,
   admin: target,
   customer,
-  ...(workspaceFixture ? { "owner-stale": owner } : {}),
+  ...(workspaceFixture ? { "owner-stale": owner, manager } : {}),
   ...(wishlistFixture
     ? {
         "customer-new-session": customer,
@@ -102,7 +135,14 @@ const sessions = Object.entries({
       ? []
       : [
           {
-            id: id === owner ? factor : id === pendingShopper ? pendingFactor : targetFactor,
+            id:
+              id === owner
+                ? factor
+                : id === manager
+                  ? managerFactor
+                  : id === pendingShopper
+                    ? pendingFactor
+                    : targetFactor,
             status: "verified",
             factor_type: "totp",
           },
@@ -113,14 +153,14 @@ const sessions = Object.entries({
 });
 
 if (wishlistFixture || workspaceFixture) {
-  for (const { claims } of sessions) {
+  for (const { claims, user } of sessions) {
     await db.query(
       "insert into auth.sessions(id,user_id,aal,factor_id,created_at) values ($1,$2,$3,$4,now()-interval '1 hour')",
       [
         claims.session_id,
         claims.sub,
         claims.aal,
-        claims.aal === "aal2" ? (claims.sub === owner ? factor : targetFactor) : null,
+        claims.aal === "aal2" ? user.factors[0].id : null,
       ],
     );
   }
@@ -143,6 +183,7 @@ const rpc = new Map([
   ["shopthie_wishlist_change", "select public.shopthie_wishlist_change($1,$2,$3,$4) result"],
   ["shopthie_catalog_snapshot_v3", "select public.shopthie_catalog_snapshot_v3() result"],
   ["shopthie_catalog_drafts", "select * from public.shopthie_catalog_drafts()"],
+  ["shopthie_catalog_draft_access", "select * from public.shopthie_catalog_draft_access()"],
   [
     "shopthie_catalog_draft_save",
     "select public.shopthie_catalog_draft_save($1,$2,$3,$4,$5,$6,$7,$8) result",
@@ -172,6 +213,11 @@ const workspaceRpc = new Map<string, string[]>([
   ["shopthie_customer_status_ready", []],
   ["shopthie_profile_support_ready", []],
   ["shopthie_staff_management_ready", []],
+  ["shopthie_staff_target_lookup", ["p_username", "p_reason"]],
+  ["shopthie_staff_role_change", ["p_target", "p_username", "p_role", "p_revision", "p_reason"]],
+  ["shopthie_customer_status_read", ["p_target", "p_reason"]],
+  ["shopthie_customer_status_change", ["p_target", "p_status", "p_revision", "p_reason"]],
+  ["shopthie_profile_support_read", ["p_target", "p_username", "p_reason"]],
   ["shopthie_audit_view_ready", []],
   ["shopthie_customer_lookup", ["p_username", "p_reason"]],
   ["shopthie_audit_events", ["p_before_time", "p_before_id"]],
@@ -201,7 +247,7 @@ createServer(async (req, res) => {
         await tx.exec(`
         truncate shopthie_private.catalog_audit, shopthie_private.catalog_hidden_products, shopthie_private.catalog_spec_omissions;
         truncate shopthie_private.catalog_product_images;
-        truncate shopthie_private.catalog_product_entries;
+        truncate shopthie_private.catalog_product_entries${workspaceFixture ? ", shopthie_private.catalog_draft_audit" : ""};
         delete from shopthie_private.catalog_products p where not exists (select 1 from pg_temp.catalog_seed s where s.id = p.id);
         ${wishlistFixture ? "truncate shopthie_private.account_wishlists;" : ""}
         update shopthie_private.featured_collections set slugs = default, revision = default;

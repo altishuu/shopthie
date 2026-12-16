@@ -45,7 +45,7 @@ export default function FeaturedCollectionsPage() {
       <h1 id="identity-heading">Featured collections</h1>
       <Suspense fallback={<p role="status">Checking catalog access…</p>}>
         <FeaturedCollectionsContent />
-        <AdminProductsReturn />
+        <AdminProductsReturn path="/admin/products/featured-collections" />
         <RouteMotionReady />
       </Suspense>
     </AdminWorkspace>

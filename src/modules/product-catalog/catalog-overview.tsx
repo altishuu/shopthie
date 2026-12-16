@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { CatalogTools } from "@/modules/staff/admin-workspace";
 import { headphoneSpecificationFields } from "@/lib/catalog";
 import type { CatalogEditorRow } from "./service";
 import "./catalog-overview.css";
@@ -59,13 +59,7 @@ export function CatalogOverview({ products }: { products: readonly CatalogEditor
           <p>No verified specifications are unlisted on visible products.</p>
         )}
       </div>
-      <p>To review or change a setting, select the matching product in the editor.</p>
-      <nav className="identity-links catalog-overview-links" aria-label="Catalog tools">
-        <a href="#catalog-editor">Go to product editor</a>
-        <Link href="/admin/products/history" prefetch={false}>
-          Catalog change history
-        </Link>
-      </nav>
+      <CatalogTools path="/admin/products" />
     </section>
   );
 }

@@ -11,6 +11,40 @@ test.beforeEach(async ({ request }) => {
   expect((await request.post(`${provider}/test/reset-catalog`)).ok()).toBe(true);
 });
 
+test("draft commerce fields reject rather than truncate oversized input (seed 424242)", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const cookie = await (await request.get(`${provider}/test/session/owner`)).text();
+  await page
+    .context()
+    .addCookies([{ name: "shopthie-auth", value: cookie, url: baseURL!, httpOnly: true }]);
+  await page.goto(admin);
+  await page.getByLabel("Product URL slug").fill(slug);
+  let seed = 424242;
+  const next = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0);
+  for (const [label, generate] of [
+    ["Display price (USD)", () => `${10000 + (next() % 90000)}.${100 + (next() % 900)}`],
+    ["Demo quantity limit", () => `${10 + (next() % 50)}`],
+  ] as const) {
+    const field = page.getByLabel(label);
+    await field.focus();
+    for (let i = 0; i < 8; i++) {
+      const input = generate();
+      await field.press("ControlOrMeta+a");
+      await page.keyboard.insertText(input);
+      await expect(field).toHaveValue(input, { timeout: 1500 });
+      await expect(field).toHaveAttribute("aria-invalid", "true");
+    }
+    await page.getByRole("button", { name: "Save and preview draft" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Check the slug" })).toBeVisible();
+    await field.fill("");
+  }
+  await page.reload();
+  await expect(page.getByText("No saved drafts.")).toBeVisible();
+});
+
 test("Owner saves, resumes and previews a private draft before publishing a usable product", async ({
   page,
   browser,
@@ -145,7 +179,9 @@ for (const brand of ["All", "all"]) {
     await page.getByRole("button", { name: "Save and preview draft" }).click();
     await page.getByRole("button", { name: "Publish product" }).click();
     await expect(page).toHaveURL("/admin/products");
-    await expect(page.getByRole("option", { name: `${name} (${slug})`, exact: true })).toHaveCount(1);
+    await expect(page.getByRole("option", { name: `${name} (${slug})`, exact: true })).toHaveCount(
+      1,
+    );
     // Browse as a guest; the signed-in Owner stays in the operations workspace.
     await page.context().clearCookies();
 

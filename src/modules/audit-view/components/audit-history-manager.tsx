@@ -141,7 +141,7 @@ export function AuditHistoryManager({ subject, scope }: { subject: string; scope
         setPage(result.page);
         setMessage(
           result.page.events.length
-            ? "Current page loaded. Older events replace this page."
+            ? `${result.page.events.length} ${result.page.events.length === 1 ? "event" : "events"} loaded. ${result.page.nextCursor ? "Older events replace this page." : "End of history."}`
             : "No supported events in this page.",
         );
       } else {
@@ -164,7 +164,7 @@ export function AuditHistoryManager({ subject, scope }: { subject: string; scope
   }
   return (
     <section className="audit-history-manager" aria-labelledby="audit-history-heading">
-      <h2 id="audit-history-heading">Supported events</h2>
+      <h2 id="audit-history-heading">Customer activity</h2>
       <p className="identity-description">
         {scope === "own"
           ? "Admin scope: only your own supported operations are shown."
@@ -224,19 +224,32 @@ export function AuditHistoryManager({ subject, scope }: { subject: string; scope
                   <dt>Outcome</dt>
                   <dd>{outcomeLabels[event.outcome]}</dd>
                 </div>
-                <div>
-                  <dt>Actor ID</dt>
-                  <dd>{event.actorSubject}</dd>
-                </div>
-                <div>
-                  <dt>Target ID</dt>
-                  <dd>{event.targetSubject ?? "No match"}</dd>
-                </div>
-                <div>
-                  <dt>Event ID</dt>
-                  <dd>{event.id}</dd>
-                </div>
+                {!event.targetSubject && (
+                  <div>
+                    <dt>Target</dt>
+                    <dd>No match</dd>
+                  </div>
+                )}
               </dl>
+              <details>
+                <summary>Record identifiers</summary>
+                <dl>
+                  <div>
+                    <dt>Actor ID</dt>
+                    <dd>{event.actorSubject}</dd>
+                  </div>
+                  {event.targetSubject && (
+                    <div>
+                      <dt>Target ID</dt>
+                      <dd>{event.targetSubject}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Event ID</dt>
+                    <dd>{event.id}</dd>
+                  </div>
+                </dl>
+              </details>
             </li>
           ))}
         </ol>

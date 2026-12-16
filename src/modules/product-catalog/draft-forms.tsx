@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { categoryDefinitions } from "@/data/products";
 import { maxDemoStock } from "@/lib/catalog-product-identity";
 import { publishDraft, saveDraft } from "./drafts.actions";
+import { readUSDPrice } from "./service";
 import type { DraftFailure, ProductDraft } from "./drafts";
 import "./catalog-editor.css";
 
@@ -20,8 +21,9 @@ const messages: Record<DraftFailure, string> = {
 const textFields = [
   { name: "name", label: "Name", maxLength: 120 },
   { name: "brand", label: "Brand", maxLength: 80 },
-  { name: "price", label: "Display price (USD)", maxLength: 8, inputMode: "decimal" },
-  { name: "stock", label: "Demo quantity limit", maxLength: 1, inputMode: "numeric" },
+  // Never truncate a paste to a different, valid amount before validation.
+  { name: "price", label: "Display price (USD)", inputMode: "decimal" },
+  { name: "stock", label: "Demo quantity limit", inputMode: "numeric" },
 ] as const;
 
 function canRetry(state: DraftFailure | null) {
@@ -49,8 +51,13 @@ export function DraftFieldsForm({
     setFields((previous) => ({ ...previous, [field]: value }));
   }
   const locked = pending || !canRetry(state);
+  const invalid = {
+    price: fields.price !== "" && readUSDPrice(fields.price) === null,
+    stock:
+      fields.stock !== "" && (!/^[0-9]$/.test(fields.stock) || Number(fields.stock) > maxDemoStock),
+  };
   return (
-    <form className="identity-form" action={action} aria-busy={pending}>
+    <form className="identity-form draft-fields" action={action} aria-busy={pending}>
       <input type="hidden" name="revision" value={draft?.revision ?? ""} />
       <div className="identity-field">
         <label htmlFor="draft-id">Product URL slug</label>
@@ -77,7 +84,10 @@ export function DraftFieldsForm({
             <input
               id={`draft-${field.name}`}
               name={field.name}
-              maxLength={field.maxLength}
+              maxLength={"maxLength" in field ? field.maxLength : undefined}
+              aria-invalid={
+                field.name === "price" || field.name === "stock" ? invalid[field.name] : undefined
+              }
               inputMode={"inputMode" in field ? field.inputMode : undefined}
               aria-describedby={
                 field.name === "price" || field.name === "stock" ? "draft-commerce-help" : undefined
@@ -90,8 +100,9 @@ export function DraftFieldsForm({
         ))}
       {canSetCommerce && (
         <p id="draft-commerce-help" className="identity-description">
-          Enter a USD price such as 49.99 and a demo quantity from 0 to {maxDemoStock}. Zero means
-          unavailable in the demo. No real stock or orders are involved.
+          Enter 0 to 99999.99 USD with up to two decimals and a whole demo quantity from 0 to{" "}
+          {maxDemoStock}. Zero quantity means unavailable in the demo. No real stock or orders are
+          involved.
         </p>
       )}
       <div className="identity-field catalog-editor-field">

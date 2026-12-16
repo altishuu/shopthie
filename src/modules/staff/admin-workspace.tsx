@@ -15,20 +15,20 @@ async function AdminNavigation({ path }: { path: string }) {
 
 function AdminUtilities() {
   return (
-      <nav className="workspace-utilities" aria-label="Admin utilities">
-        <Link href="/account" prefetch={false}>
-          Account
-        </Link>
-        <Link href="/account/security" prefetch={false}>
-          Account security
-        </Link>
+    <nav className="workspace-utilities" aria-label="Admin utilities">
+      <Link href="/account" prefetch={false}>
+        Account
+      </Link>
+      <Link href="/account/security" prefetch={false}>
+        Account security
+      </Link>
 
-        <form action={logoutAction}>
-          <button className="identity-button" type="submit">
-            Sign out
-          </button>
-        </form>
-      </nav>
+      <form action={logoutAction}>
+        <button className="identity-button" type="submit">
+          Sign out
+        </button>
+      </form>
+    </nav>
   );
 }
 
@@ -55,36 +55,88 @@ export function AdminWorkspace({ path, children }: { path: string; children: Rea
 export async function AdminOverviewTasks() {
   const { tasks } = await getAdminWorkspace();
   const detail: Record<string, { group: string; description: string }> = {
-    "/admin/customers": { group: "Support", description: "Find a customer by exact username to handle an account request." },
-    "/admin/audit": { group: "Oversight", description: "Review recorded operational events within your access scope." },
-    "/admin/staff": { group: "Access", description: "Manage Admin access with recent authenticator verification." },
-    "/admin/products": { group: "Catalog", description: "Edit products, review drafts and manage storefront visibility." },
-    "/admin/products/drafts": { group: "Catalog", description: "Create and edit drafts under your catalog grant." },
+    "/admin/customers": {
+      group: "Support",
+      description: "Look up an exact username and review customer access.",
+    },
+    "/admin/audit": {
+      group: "Oversight",
+      description: "Trace customer lookups, access changes and profile requests.",
+    },
+    "/admin/staff": {
+      group: "Access",
+      description: "Review an account before assigning or removing Admin access.",
+    },
+    "/admin/products": {
+      group: "Catalog",
+      description: "Review prices, edit product details and manage visibility.",
+    },
+    "/admin/products/drafts": {
+      group: "Catalog",
+      description: "Prepare private drafts for Owner review.",
+    },
   };
   return (
     <section className="operations-tools" aria-labelledby="operations-tools-heading">
-      <h2 id="operations-tools-heading">Available tools</h2>
+      <h2 id="operations-tools-heading">Choose a task</h2>
       {tasks.length ? (
         <nav className="operations-task-grid" aria-label="Available staff tools">
           {tasks.map(({ href, label }) => (
-            <Link className="operations-task" key={href} href={href} aria-label={label} prefetch={false}>
+            <Link
+              className="operations-task"
+              key={href}
+              href={href}
+              aria-label={label}
+              prefetch={false}
+            >
               <span className="operations-task-group">{detail[href].group}</span>
-              <span className="operations-task-title">{label}<ArrowUpRight size={18} aria-hidden="true" /></span>
+              <span className="operations-task-title">{label}</span>
               <span>{detail[href].description}</span>
+              <ArrowUpRight size={18} aria-hidden="true" />
             </Link>
           ))}
         </nav>
-      ) : <p className="identity-description">No tools are available for this session.</p>}
+      ) : (
+        <p className="identity-description">No tools are available for this session.</p>
+      )}
     </section>
   );
 }
 
-export async function AdminProductsReturn() {
+export function CatalogTools({ path }: { path: string }) {
+  return (
+    <nav className="catalog-tools" aria-label="Catalog tools">
+      {path === "/admin/products" ? (
+        <a href="#catalog-editor">Go to product editor</a>
+      ) : (
+        <Link href="/admin/products" prefetch={false}>
+          Back to products
+        </Link>
+      )}
+      {[
+        ["drafts", "Product drafts"],
+        ["featured-collections", "Featured collections"],
+        ["bulk", "Catalog CSV"],
+        ["history", "Catalog change history"],
+      ].map(([slug, label]) => {
+        const href = `/admin/products/${slug}`;
+        return (
+          <Link
+            href={href}
+            key={slug}
+            aria-current={path === href ? "page" : undefined}
+            prefetch={false}
+          >
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export async function AdminProductsReturn({ path }: { path: string }) {
   const { tasks } = await getAdminWorkspace();
   if (!tasks.some(({ href }) => href === "/admin/products")) return null;
-  return (
-    <Link className="identity-text-link" href="/admin/products" prefetch={false}>
-      Back to products
-    </Link>
-  );
+  return <CatalogTools path={path} />;
 }

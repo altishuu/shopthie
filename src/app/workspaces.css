@@ -181,7 +181,7 @@
 
 /* Admin: dark command bar, compact task rail, and a neutral working surface. */
 .admin-workspace {
-  --paper: #edf1f6;
+  --paper: #f2f5fa;
   --surface: #fff;
   --ink: #17263d;
   --muted: #485a73;
@@ -189,14 +189,14 @@
   --accent: #dce8fc;
   --workspace-active: #dce8fb;
   --workspace-active-ink: #1c4184;
-  --workspace-action: #274e92;
-  --workspace-action-hover: #193b76;
+  --workspace-action: #124fc2;
+  --workspace-action-hover: #0c3689;
   --workspace-width: 1260px;
   --workspace-gutter: clamp(14px, 3vw, 48px);
-  --workspace-nav-width: 190px;
-  --workspace-gap: clamp(20px, 3vw, 36px);
-  --workspace-spacing: clamp(23px, 4vw, 48px);
-  --workspace-radius: 6px;
+  --workspace-nav-width: 208px;
+  --workspace-gap: clamp(16px, 2vw, 24px);
+  --workspace-spacing: clamp(16px, 2vw, 28px);
+  --workspace-radius: 4px;
 }
 .admin-workspace .workspace-topbar {
   background: #14233c;
@@ -206,7 +206,10 @@
 .admin-workspace .workspace-topbar :focus-visible { outline-color: #b9d2ff; }
 .admin-workspace .workspace-mark { color: #14233c; background: #bcd3fa; border-radius: 5px; }
 .admin-workspace .workspace-channel { color: #b8c8e0; }
-.workspace-utilities {
+.admin-workspace .workspace-utilities {
+  margin: 0;
+  border: 0;
+  padding: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -242,17 +245,23 @@
   letter-spacing: 0.09em;
   font-size: 11px;
 }
-.admin-workspace .workspace-navigation a { min-height: 39px; font-size: 13px; }
-.admin-workspace .workspace-content.identity-panel {
-  padding: clamp(18px, 3.2vw, 42px);
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--surface);
-  box-shadow: 0 2px 4px #1f385308;
+.admin-workspace .workspace-navigation a { min-height: 44px; font-size: 14px; }
+.admin-workspace .workspace-navigation a[aria-current] {
+  box-shadow: inset 3px 0 var(--workspace-action);
+  background: var(--workspace-active);
+  color: var(--workspace-active-ink);
 }
-.admin-workspace .workspace-content.identity-panel h1 { font-size: clamp(27px, 3.4vw, 42px); letter-spacing: -0.035em; }
-.admin-workspace .workspace-content h2 { font-weight: 750; }
-.admin-workspace .workspace-content > .identity-form { max-width: 68ch; }
+.admin-workspace .workspace-content.identity-panel {
+  padding: clamp(14px, 2.2vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: var(--workspace-radius);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.admin-workspace .workspace-content.identity-panel h1 { font-size: clamp(25px, 3vw, 34px); letter-spacing: -0.035em; }
+.admin-workspace .workspace-content h2 { font-size: 18px; font-weight: 750; margin-bottom: 8px; }
 .admin-workspace .workspace-content > .identity-links a {
   background: var(--paper);
   border: 1px solid var(--line);
@@ -266,7 +275,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px 30px;
-  margin-block: 23px 28px;
+  margin-block: 16px 24px;
   padding: 12px 15px;
   border: 1px solid var(--line);
   border-radius: var(--workspace-radius);
@@ -279,30 +288,33 @@
 .operations-tools h2 { margin: 0 0 12px; font-size: 18px; }
 .operations-task-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  border-top: 1px solid var(--line);
 }
 .operations-task {
   display: grid;
-  align-content: start;
-  gap: 5px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--workspace-radius);
+  grid-template-columns: 6rem minmax(9rem, 1fr) 2fr auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 16px 10px;
+  border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
 }
-.operations-task:hover { background: var(--paper); border-color: #8199bf; }
-.operations-task-group { text-transform: uppercase; font-size: 10px; font-weight: 750; letter-spacing: 0.12em; }
-.operations-task-title { display: flex; align-items: center; justify-content: space-between; gap: 7px; color: var(--ink); font-size: 17px; font-weight: 750; }
-.operations-task-title svg { color: var(--workspace-action); }
+.operations-task:hover { background: var(--paper); }
+.operations-task-group { text-transform: uppercase; font-size: 11px; font-weight: 750; letter-spacing: 0.09em; }
+.operations-task-title { color: var(--ink); font-size: 16px; font-weight: 750; }
+.operations-task svg { color: var(--workspace-action); }
+@media (max-width: 980px) {
+  .operations-task { grid-template-columns: 1fr auto; padding: 12px 4px; }
+  .operations-task svg { grid-area: 1 / 2 / 4; }
+}
 
 @media (max-width: 760px) {
   .workspace-grid { grid-template-columns: minmax(0, 1fr); padding-top: 15px; gap: 20px; }
   .workspace-sidebar { position: static; }
   .account-workspace .workspace-sidebar { padding: 0; }
-  .admin-workspace .workspace-sidebar { border: 0; padding: 0; }
+  .admin-workspace .workspace-sidebar { border: 0; padding: 0; margin: 0; }
   .workspace-navigation-title { margin-bottom: 8px; }
   .admin-workspace .workspace-navigation-title { padding: 0; }
   .workspace-navigation ul { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -310,9 +322,13 @@
   .workspace-brand { font-size: 19px; }
   .workspace-topbar-inner { min-height: 54px; }
   .admin-workspace .workspace-topbar-inner { padding-block: 2px 7px; }
-  .workspace-utilities { gap: 0 12px; }
+  .admin-workspace .workspace-utilities { gap: 0 10px; }
+  .admin-workspace .workspace-navigation a { font-size: 13px; padding: 6px; white-space: normal; gap: 5px; }
+  .admin-workspace .workspace-navigation li { min-width: 0; flex: 1 1 46%; }
+  .admin-workspace .workspace-navigation a svg { flex-shrink: 0; }
+  .admin-workspace .workspace-grid { gap: 12px; }
 }
 @media (max-width: 480px) {
-  .operations-task-grid { grid-template-columns: minmax(0, 1fr); }
+
   .settings-identity { grid-template-columns: minmax(0, 1fr); }
 }

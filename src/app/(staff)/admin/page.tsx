@@ -21,7 +21,9 @@ async function StaffContent() {
       <h1 id="identity-heading">Operations dashboard</h1>
       {state.status === "ready" ? (
         <>
-          <p className="identity-description">Open a tool to work on the catalog, customer requests, or access. Tools appear only when they’re available to your session.</p>
+          <p className="identity-description">
+            Tools appear only when they’re available to your session.
+          </p>
           <dl className="operations-session">
             <div>
               <dt>Current role</dt>

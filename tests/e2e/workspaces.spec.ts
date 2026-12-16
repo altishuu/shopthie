@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, test, type Page } from "@playwright/test";
 
 test.skip(process.env.SHOPTHIE_WORKSPACE_BROWSER_TEST !== "1", "loopback workspace fixture only");
@@ -122,10 +123,29 @@ test("capture authorized workspace screenshots", async ({ browser, baseURL }) =>
   const directory = process.env.SHOPTHIE_WORKSPACE_SCREENSHOTS;
   test.skip(!directory, "set the local screenshot directory explicitly");
   await mkdir(directory!, { recursive: true });
-  for (const [size, device] of [["desktop", devices["Desktop Chrome"]], ["mobile", devices["iPhone 13"]]] as const) {
+  for (const [size, device] of [
+    ["desktop", devices["Desktop Chrome"]],
+    ["mobile", devices["iPhone 13"]],
+  ] as const) {
     for (const [name, role, routes] of [
-      ["settings", "customer", [["overview", "/account", "Your account."], ["profile", "/account/profile", "Your profile."]]],
-      ["admin", "owner", [["overview", "/admin", "Operations dashboard"], ["customers", "/admin/customers", "Customer lookup."]]],
+      [
+        "settings",
+        "customer",
+        [
+          ["overview", "/account", "Your account."],
+          ["profile", "/account/profile", "Your profile."],
+        ],
+      ],
+      [
+        "admin",
+        "owner",
+        [
+          ["overview", "/admin", "Operations dashboard"],
+          ["customers", "/admin/customers", "Customer lookup."],
+          ["products", "/admin/products", "Products"],
+          ["staff", "/admin/staff", "Staff management."],
+        ],
+      ],
     ] as const) {
       const context = await browser.newContext({ ...device, baseURL, reducedMotion: "reduce" });
       try {
@@ -136,7 +156,12 @@ test("capture authorized workspace screenshots", async ({ browser, baseURL }) =>
           await expect(heading(page, title)).toBeVisible();
           await expect((name === "settings" ? sections : tasks)(page)).toBeVisible();
           await noOverflow(page);
-          await page.screenshot({ path: `${directory}/${name}-${screen}-${size}.png`, fullPage: true });
+          await expect(page.getByRole("main")).toHaveAttribute("data-motion-ready", "true");
+          await page.screenshot({
+            path: `${directory}/${name}-${screen}-${size}.png`,
+            fullPage: true,
+            caret: "initial",
+          });
         }
       } finally {
         await context.close();
@@ -168,6 +193,197 @@ test("first-Owner setup stays out of the Account workspace", async ({ page, base
   await expect(heading(page, "Owner setup.")).toBeVisible();
   await expect(sections(page)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Back to account" })).toBeVisible();
+});
+
+test("Owner can move from pricing to adjacent catalog tasks and validate a CSV without applying it", async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(fixtureMode, "managed catalog only");
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await signIn(page, baseURL!, "owner");
+  await openPrivate(page, "/admin");
+  const catalog = page
+    .getByRole("navigation", { name: "Available staff tools" })
+    .getByRole("link", { name: "Products" });
+  await expect(catalog).toContainText(/price/i, { timeout: 5000 });
+  await catalog.press("Enter");
+  const tools = page.getByRole("navigation", { name: "Catalog tools", exact: true });
+  await tools.getByRole("link", { name: "Product drafts" }).press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(tools.getByRole("link", { name: "Product drafts" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await tools.getByRole("link", { name: "Catalog CSV" }).press("Enter");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export catalog CSV" }).click();
+  const csv = page.getByLabel("Import CSV for preview");
+  await csv.setInputFiles(await (await download).path());
+  const table = page.getByRole("table", { name: "CSV preview" });
+  await expect(table.getByRole("row", { name: /AirPods Max/ })).toContainText("$449.00");
+  await expect(page.getByText(/No changes were applied/)).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await noOverflow(page);
+  expect(
+    (await new AxeBuilder({ page }).include("main").analyze()).violations.map((v) => v.id),
+  ).toEqual([]);
+  await csv.setInputFiles({
+    name: "empty.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("invalid"),
+  });
+  await expect(denied(page)).toHaveText("CSV preview rejected.");
+  await expect(table).toHaveCount(0);
+});
+
+test("a draft-only Customer can prepare content but cannot read or save live prices", async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(fixtureMode, "managed catalog only");
+  await signIn(page, baseURL!, "manager");
+  await openPrivate(page, "/admin/products/drafts");
+  await page.getByLabel("Product URL slug").fill("private-speaker");
+  await page.getByLabel("Name", { exact: true }).fill("Private speaker");
+  await expect(page.getByLabel("Display price (USD)")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Catalog tools" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Save and preview draft" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Private speaker" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publish product" })).toHaveCount(0);
+  await openPrivate(page, "/admin/products");
+  await expect(denied(page)).toHaveText("Catalog editing is not available to this account.");
+  await expect(page.getByLabel("Display price (USD)")).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Price review" })).toHaveCount(0);
+  // The server action must also recheck an editor opened before a session change.
+  await signIn(page, baseURL!, "owner");
+  await page.reload();
+  await page.getByLabel("Display price (USD)").fill("1.23");
+  await signIn(page, baseURL!, "manager");
+  await page.getByRole("button", { name: "Save product", exact: true }).click();
+  await expect(page.getByText("Catalog editing is not available to this account.")).toBeVisible();
+  await signIn(page, baseURL!, "owner");
+  await page.reload();
+  await expect(page.getByLabel("Display price (USD)")).toHaveValue("449.00");
+});
+
+async function readyLookup(page: Page, path: string) {
+  await page.bringToFront();
+  await openPrivate(page, path);
+  await expect(page.getByRole("main")).toHaveAttribute("data-motion-ready", "true");
+  if (path === "/admin/customers") {
+    // Wait for a fresh self-check before editing: Strict Mode replays the initial lease.
+    await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === path &&
+          response.request().method() === "POST" &&
+          response.ok(),
+      ),
+      page.evaluate(() => window.dispatchEvent(new Event("focus"))),
+    ]);
+  }
+  await expect(page.getByLabel("Exact username")).toBeEditable();
+}
+
+for (const path of ["/admin/customers", "/admin/staff"]) {
+  test(`exact lookup does not silently shorten usernames at ${path} (seed 958)`, async ({
+    page,
+    baseURL,
+  }) => {
+    await signIn(page, baseURL!, "owner");
+    await readyLookup(page, path);
+    const field = page.getByLabel("Exact username");
+    await expect(field).toBeEditable();
+    await page.getByLabel("Lookup reason").selectOption({ index: 1 });
+    let seed = 958;
+    for (let i = 0; i < 6; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const input = "a".repeat(33 + (seed % 32));
+      await field.focus();
+      await expect(field).toBeFocused();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.insertText(input);
+      await expect(field).toHaveValue(input, { timeout: 2000 });
+      await field.press("Enter");
+      await expect(field).toBeFocused();
+      await expect(field).toHaveAttribute("aria-invalid", "true");
+      expect(await field.evaluate((input) => (input as HTMLInputElement).validity.valid)).toBe(
+        false,
+      );
+    }
+  });
+}
+
+test("Owner reviews both directions of a role change with a fresh lookup for each", async ({
+  page,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await signIn(page, baseURL!, "owner");
+  await readyLookup(page, "/admin/staff");
+  for (const action of ["Assign", "Remove"]) {
+    await page.getByLabel("Exact username").fill("Role_Test");
+    await page.getByLabel("Lookup reason").selectOption("staff_assignment");
+    await page.getByRole("button", { name: "Look up staff target" }).press("Enter");
+    const change = page.getByRole("button", { name: `${action} Admin access` });
+    await expect(change).toBeDisabled();
+    await expect(page.getByRole("heading", { name: "Review role change" })).toBeVisible({
+      timeout: 3000,
+    });
+    await noOverflow(page);
+    const confirm = page.getByRole("checkbox", { name: /Role_Test/ });
+    await confirm.press("Space");
+    await expect(change).toBeEnabled();
+    await page.keyboard.press("Tab");
+    await expect(change).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(/Role change confirmed/)).toBeVisible();
+    await expect(confirm).toHaveCount(0);
+  }
+});
+
+test("customer access review identifies the target and the audit trail records the result", async ({
+  page,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await signIn(page, baseURL!, "admin");
+  await readyLookup(page, "/admin/customers");
+  await page.getByLabel("Exact username").fill("Status_Test");
+  await page.getByLabel("Lookup reason").selectOption("account_access");
+  await page.getByRole("button", { name: "Look up customer" }).click();
+  await page.getByLabel("Profile support reason").selectOption("profile_help");
+  await page.getByRole("button", { name: "View profile support" }).click();
+  await expect(page.getByText("Not provided", { exact: true })).toBeVisible();
+  await page.getByLabel("Access change reason").selectOption("customer_request");
+  for (const action of ["Suspend", "Reactivate"]) {
+    await page.getByRole("button", { name: "Check current access" }).click();
+    const change = page.getByRole("button", { name: `${action} application access` });
+    await expect(change).toBeDisabled();
+    const confirm = page.getByRole("checkbox");
+    await expect(confirm).toHaveAccessibleDescription(/Status_Test/, { timeout: 3000 });
+    await noOverflow(page);
+    await confirm.press("Space");
+    await change.press("Enter");
+    await expect(page.getByText(/Application access updated/)).toBeVisible();
+    await expect(confirm).toHaveCount(0);
+  }
+  await tasks(page).getByRole("link", { name: "Audit history" }).press("Enter");
+  await page.getByRole("button", { name: "Load recent events" }).click();
+  const event = page
+    .getByRole("list", { name: "Current audit page" })
+    .getByRole("listitem")
+    .first();
+  await expect(event).toContainText("Application access change");
+  await expect(event).toContainText("Active");
+  await event.getByText("Record identifiers").press("Enter");
+  await expect(event.getByText("Actor ID")).toBeVisible();
+  await noOverflow(page);
+  expect(
+    (await new AxeBuilder({ page }).include("main").analyze()).violations.map((v) => v.id),
+  ).toEqual([]);
 });
 
 test("the Admin utility landmark provides one sign-out and keeps return destinations", async ({
@@ -348,18 +564,7 @@ test("Admin exact lookup, own audit and logout survive navigation without stale 
   baseURL,
 }) => {
   await signIn(page, baseURL!, "admin");
-  await page.bringToFront();
-  await openPrivate(page, "/admin/customers");
-  await expect(page.getByRole("main")).toHaveAttribute("data-motion-ready", "true");
-  // Exercise the tab-return lifecycle before entering any lookup data. A dev
-  // Strict Mode session renewal can otherwise overlap the first form edit.
-  await Promise.all([
-    page.waitForResponse(
-      (response) => new URL(response.url()).pathname === "/admin/customers" &&
-        response.request().method() === "POST" && response.ok(),
-    ),
-    page.evaluate(() => window.dispatchEvent(new Event("focus"))),
-  ]);
+  await readyLookup(page, "/admin/customers");
   const username = page.getByLabel("Exact username");
   await expect(username).toBeEditable();
   await page.getByLabel("Lookup reason").selectOption("account_access");

@@ -17,3 +17,42 @@
 .catalog-editor-field textarea {
   resize: vertical;
 }
+
+.catalog-selection,
+.catalog-actions,
+.catalog-price-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.catalog-selection {
+  justify-content: space-between;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  background: var(--ink);
+  color: white;
+}
+.catalog-selection span {
+  font-size: 13px;
+}
+.catalog-price-preview {
+  padding: 12px;
+  border-left: 3px solid var(--workspace-action);
+  background: var(--paper);
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.catalog-price-preview span {
+  flex: 1 1 105px;
+}
+.catalog-price-preview strong {
+  display: block;
+  font-size: 18px;
+  color: var(--ink);
+}
+.catalog-price-preview span:last-child {
+  font-weight: 700;
+  color: var(--workspace-action);
+}

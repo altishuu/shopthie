@@ -193,7 +193,7 @@ export function CustomerLookupManager({
             }}
             required
             minLength={3}
-            maxLength={32}
+            aria-invalid={username !== "" && !usernamePattern.test(username)}
             pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,31}"
             autoComplete="off"
             autoCapitalize="none"
@@ -202,8 +202,7 @@ export function CustomerLookupManager({
             aria-describedby="lookup-hint"
           />
           <p id="lookup-hint" className="identity-form-status">
-            3–32 letters, numbers, underscores or hyphens; start with a letter or number. No partial
-            or email search.
+            Use 3–32 letters, numbers, underscores or hyphens. Start with a letter or number.
           </p>
         </div>
         <div className="identity-field">
@@ -239,6 +238,7 @@ export function CustomerLookupManager({
       </p>
       {ready && result?.status === "found" && result.customer && (
         <>
+          <h2>Customer record</h2>
           <dl
             className="identity-details customer-lookup-result"
             aria-label="Customer lookup result"
@@ -261,6 +261,7 @@ export function CustomerLookupManager({
               key={`${subject}:${result.customer.subject}`}
               actorSubject={subject}
               customerSubject={result.customer.subject}
+              username={result.customer.username}
             />
           )}
           {profileSupportEnabled && (

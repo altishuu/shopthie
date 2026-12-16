@@ -87,7 +87,7 @@ export default function CatalogHistoryPage({
       <h1 id="identity-heading">Catalog change history</h1>
       <Suspense fallback={<p role="status">Checking catalog access…</p>}>
         <HistoryContent searchParams={searchParams} />
-        <AdminProductsReturn />
+        <AdminProductsReturn path={path} />
         <RouteMotionReady />
       </Suspense>
     </AdminWorkspace>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { decodeStaffTarget, staffSubjectPattern, staffUsernamePattern } from "../policy";
 import type { StaffManagementPageState, StaffManagementResult, StaffTarget } from "../types";
@@ -81,6 +81,9 @@ export function StaffManagementManager({
   const requestForm = useRef<FormData | null>(null);
   const refresh = useRef<() => Promise<void>>(async () => {});
   const ready = subject !== null && readySubject === subject;
+  // A role write revalidates /admin and sends a new Server Action reference.
+  // Read the latest action without erasing the same Owner's just-confirmed result.
+  const checkSession = useEffectEvent(checkAction);
 
   function invalidate() {
     generation.current++;
@@ -107,7 +110,7 @@ export function StaffManagementManager({
       inFlight.current = true;
       setPending(true);
       try {
-        const value: unknown = await checkAction();
+        const value: unknown = await checkSession();
         if (!mounted.current || token !== generation.current) return;
         if (self(value) === subject) {
           lease.current = true;
@@ -144,8 +147,7 @@ export function StaffManagementManager({
       window.removeEventListener("storage", hide);
       document.removeEventListener("visibilitychange", hide);
     };
-    // All captured setters/refs are stable. The subject and action define this lease.
-  }, [subject, checkAction]);
+  }, [subject]);
 
   function edit() {
     generation.current++;
@@ -245,23 +247,23 @@ export function StaffManagementManager({
   return (
     <section className="staff-management-manager" aria-label="Staff management" aria-busy={pending}>
       <p className="identity-description">
-        Owner access requires authenticator verification within 5 minutes. Assigning Admin access
-        requires an active, confirmed target with an existing verified authenticator. Removing Admin
-        access does not require the target to be active or MFA-ready.
+        Verify your authenticator within 5 minutes of each action. Lookups and role changes are
+        audited separately from customer support.
       </p>
-      <p className="identity-description">
-        This changes application roles only. It does not change account status, enroll MFA, or
-        revoke provider sessions or JWTs. Fresh application checks enforce changes;
-        already-authorized in-flight work may continue.
-      </p>
-      <p className="identity-description">
-        Submitted lookups and role changes are audited. These events are recorded but are not
-        exposed by the existing restricted audit viewer yet. Owner assignment, self changes and
-        account search lists are unavailable here.
-      </p>
+      <details className="operations-note" open>
+        <summary>Eligibility and security limits</summary>
+        <p>
+          Assigning Admin access requires an active, confirmed account with a verified
+          authenticator. Removing access does not.
+        </p>
+        <p>
+          A role change does not change account status, enroll MFA, revoke provider sessions or stop
+          work already authorized. These events are not exposed in the customer audit viewer.
+        </p>
+      </details>
       {ready && (
         <form
-          className="identity-form"
+          className="identity-form staff-lookup-form"
           method="post"
           onSubmit={(event) => {
             event.preventDefault();
@@ -276,7 +278,8 @@ export function StaffManagementManager({
               value={username}
               required
               minLength={3}
-              maxLength={32}
+              aria-invalid={username !== "" && !staffUsernamePattern.test(username)}
+              aria-describedby="staff-hint"
               pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,31}"
               autoComplete="off"
               autoCapitalize="none"
@@ -286,6 +289,9 @@ export function StaffManagementManager({
                 setUsername(event.target.value);
               }}
             />
+            <p id="staff-hint" className="identity-form-status">
+              Use 3–32 letters, numbers, underscores or hyphens. Start with a letter or number.
+            </p>
           </div>
           <div className="identity-field">
             <label htmlFor="staff-reason">Lookup reason</label>
@@ -311,6 +317,7 @@ export function StaffManagementManager({
       )}
       {ready && record && (
         <>
+          <h2>Review role change</h2>
           <dl className="identity-details" data-staff-target>
             <div>
               <dt>Username</dt>
@@ -323,6 +330,10 @@ export function StaffManagementManager({
             <div>
               <dt>Role at lookup</dt>
               <dd>{record.role}</dd>
+            </div>
+            <div>
+              <dt>New role</dt>
+              <dd>{record.role === "customer" ? "admin" : "customer"}</dd>
             </div>
             <div>
               <dt>Role revision</dt>
@@ -376,7 +387,7 @@ export function StaffManagementManager({
       </p>
       <button
         type="button"
-        className="identity-button"
+        className="identity-button operations-secondary"
         disabled={pending}
         onClick={() => {
           void refresh.current();

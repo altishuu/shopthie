@@ -159,7 +159,7 @@ export default function ProductDraftsPage({ searchParams }: { searchParams: Prom
       <h1 id="identity-heading">Product drafts</h1>
       <Suspense fallback={<p role="status">Checking catalog access…</p>}>
         <DraftContent search={searchParams} />
-        <AdminProductsReturn />
+        <AdminProductsReturn path={draftsPath} />
         <RouteMotionReady />
       </Suspense>
     </AdminWorkspace>
