@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import type { Product } from "@/types/product";
 
 export function ComparisonForm({
@@ -12,27 +12,32 @@ export function ComparisonForm({
   first?: string;
   second?: string;
 }) {
-  const [values, setValues] = useState({ first: first ?? "", second: second ?? "" });
+  const [draft, setDraft] = useState<{ first?: string; second?: string } | null>(null);
 
-  useEffect(() => {
-    const syncFromURL = () => {
-      const params = new URLSearchParams(window.location.search);
-      setValues({ first: params.get("first") ?? "", second: params.get("second") ?? "" });
+  useLayoutEffect(() => {
+    // Fall back to the table's validated props, never raw URL parameters.
+    const restore = () => setDraft(null);
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) restore();
     };
-    window.addEventListener("popstate", syncFromURL);
-    window.addEventListener("pageshow", syncFromURL);
+    window.addEventListener("popstate", restore);
+    window.addEventListener("pageshow", onShow);
     return () => {
-      window.removeEventListener("popstate", syncFromURL);
-      window.removeEventListener("pageshow", syncFromURL);
+      window.removeEventListener("popstate", restore);
+      window.removeEventListener("pageshow", onShow);
+      // Activity can hide and restore this form without a browser pageshow.
+      restore();
     };
-  }, []);
+  }, [first, second]);
 
   return (
-    <form className="comparison-form" action="/compare" method="get">
+    // The URL owns the comparison. Do not let the browser restore the next
+    // pair's draft into the previous table before the pageshow listener mounts.
+    <form className="comparison-form" action="/compare" method="get" autoComplete="off">
       {(
         [
-          ["first", "First headphone", values.first],
-          ["second", "Second headphone", values.second],
+          ["first", "First headphone", draft?.first ?? first ?? ""],
+          ["second", "Second headphone", draft?.second ?? second ?? ""],
         ] as const
       ).map(([name, label, value]) => (
         <label key={name}>
@@ -40,9 +45,7 @@ export function ComparisonForm({
           <select
             name={name}
             value={value}
-            onChange={(event) =>
-              setValues((current) => ({ ...current, [name]: event.target.value }))
-            }
+            onChange={(event) => setDraft({ ...draft, [name]: event.currentTarget.value })}
             required
           >
             <option value="">Select a headphone</option>

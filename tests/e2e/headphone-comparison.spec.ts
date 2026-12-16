@@ -69,6 +69,16 @@ test("guests can select two headphones and submit with the keyboard", async ({ p
     "Apple AirPods Max",
     "Bose QuietComfort 25",
   ]);
+  await expect(table.getByRole("link")).toHaveCount(2);
+  for (const link of await table.getByRole("link").all()) {
+    const image = link.locator("img");
+    await expect(image).toHaveAttribute("alt", "");
+    await image.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth))
+      .toBeGreaterThan(0);
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
   await expect(table.getByRole("rowheader")).toHaveText([
     "Display price",
     "Chip",
@@ -90,6 +100,13 @@ test("guests can select two headphones and submit with the keyboard", async ({ p
 test("browser Back restores comparison selectors with the original table order", async ({
   page,
 }) => {
+  // Capture native history restoration before a late hydration can mask it.
+  await page.addInitScript(() => {
+    window.addEventListener("pageshow", () => {
+      const first = document.querySelector<HTMLSelectElement>('select[name="first"]');
+      if (first) document.documentElement.dataset.restoredFirst = first.value;
+    });
+  });
   await page.goto(pair);
   const first = page.getByRole("combobox", { name: "First headphone", exact: true });
   const second = page.getByRole("combobox", { name: "Second headphone", exact: true });
@@ -99,6 +116,7 @@ test("browser Back restores comparison selectors with the original table order",
   await expect(page).toHaveURL("/compare?first=bose-quietcomfort-25&second=apple-airpods-max");
   await page.goBack();
   await expect(page).toHaveURL(pair);
+  await expect(page.locator("html")).toHaveAttribute("data-restored-first", "apple-airpods-max");
   await expect(first).toHaveValue("apple-airpods-max");
   await expect(second).toHaveValue("bose-quietcomfort-25");
   await expect(page.getByRole("table").getByRole("columnheader")).toHaveText([
@@ -122,6 +140,65 @@ test("a headphone detail can preselect that model without comparing it to itself
   await expect(page.getByRole("table")).toHaveCount(0);
 });
 
+for (const entry of ["product link", "Back"] as const) {
+  test(`retained comparison follows ${entry} instead of stale choices (seed 0x23ec)`, async ({
+    page,
+    hasTouch,
+  }) => {
+    if (hasTouch) await page.setViewportSize({ width: 320, height: 740 });
+    else await page.emulateMedia({ reducedMotion: "no-preference" });
+    const main = page.getByRole("main");
+    const table = main.getByRole("table");
+    const first = main.getByRole("combobox", { name: "First headphone" });
+    const second = main.getByRole("combobox", { name: "Second headphone" });
+    const submit = main.getByRole("button", { name: "Compare", exact: true });
+    const choices = ["apple-airpods-max", "bose-quietcomfort-25"];
+    let seed = 0x23ec;
+    for (let trial = 0; trial < choices.length; trial++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const index = seed % choices.length;
+      const model = choices[index];
+      const other = choices[1 - index];
+      await page.goto(pair);
+      await expect(main).toHaveAttribute("data-motion-ready", "true");
+      await expect(page.locator("html")).toHaveAttribute("data-intro-state", "complete");
+      const original = await page.evaluateHandle(() => document);
+      if (entry === "Back") {
+        const draft = index === 0 ? first : second;
+        await draft.selectOption(other);
+        await expect(draft).toHaveValue(other);
+      }
+      await table.getByRole("link").nth(index).press("Enter");
+      await expect(page).toHaveURL(`/products/${model}`);
+      await expect(main).toBeFocused();
+      if (entry === "Back") {
+        await page.goBack();
+        await expect(page).toHaveURL(pair);
+        await expect(table).toBeVisible();
+        await expect(first).toHaveValue(choices[0]);
+        await expect(second).toHaveValue(choices[1]);
+      } else {
+        await main.getByRole("link", { name: "Compare headphones" }).press("Enter");
+        await expect(page).toHaveURL(`/compare?first=${model}`);
+        await expect(main).toBeFocused();
+        await expect(first).toHaveValue(model);
+        await expect(second).toHaveValue("");
+        await expect(table).toHaveCount(0);
+        await submit.press("Enter");
+        await expect(second).toBeFocused();
+        await second.selectOption(other);
+      }
+      expect(await page.evaluate((doc) => doc === document, original)).toBe(true);
+      const destination = entry === "Back" ? pair : `/compare?first=${model}&second=${other}`;
+      const request = page.waitForRequest((req) => req.isNavigationRequest());
+      await submit.press("Enter");
+      expect(new URL((await request).url()).search).toBe(new URL(destination, page.url()).search);
+      await expect(page).toHaveURL(destination);
+      await expect(table).toBeVisible();
+    }
+  });
+}
+
 test("an unavailable selection keeps the valid choice and can be replaced", async ({ page }) => {
   const first = page.getByRole("combobox", { name: "First headphone", exact: true });
   const second = page.getByRole("combobox", { name: "Second headphone", exact: true });
@@ -143,6 +220,32 @@ test("an unavailable selection keeps the valid choice and can be replaced", asyn
   await second.selectOption("bose-quietcomfort-25");
   await page.getByRole("button", { name: "Compare", exact: true }).click();
   await expect(page.getByRole("table", { name: "Headphone comparison" })).toBeVisible();
+});
+
+test("restoring a comparison keeps ambiguous URL choices rejected (seed 0xcafe)", async ({
+  page,
+}) => {
+  let seed = 0xcafe;
+  const choices = ["apple-airpods-max", "bose-quietcomfort-25"];
+  for (const field of ["first", "second"]) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    await page.goto(`${pair}&${field}=${choices[seed % choices.length]}`);
+    const main = page.getByRole("main");
+    await expect(main).toHaveAttribute("data-motion-ready", "true");
+    const select = main.getByRole("combobox", {
+      name: field === "first" ? "First headphone" : "Second headphone",
+      exact: true,
+    });
+    await expect(select).toHaveValue("");
+    const draft = choices[seed % choices.length];
+    await select.selectOption(draft);
+    await expect(select).toHaveValue(draft);
+    await page.evaluate(() =>
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+    );
+    await expect(select).toHaveValue("");
+    await expect(page.getByRole("table")).toHaveCount(0);
+  }
 });
 
 test("duplicate selections prompt for different headphones", async ({ page }) => {

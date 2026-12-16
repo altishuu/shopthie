@@ -191,6 +191,11 @@ test("held desktop keyboard sort announces pending work and clears it after rapi
     await expect(catalog).toHaveAttribute("aria-busy", "true");
     await expect(status).toHaveText("Updating catalog…");
     await expect(status).toHaveAttribute("aria-live", "polite");
+    const preview = page.getByRole("button", { name: "Preview Apple AirPods Max" });
+    await expect(preview).toBeDisabled();
+    await expect(preview.locator("img")).toHaveCSS("opacity", "0");
+    await preview.evaluate((button) => (button as HTMLButtonElement).click());
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator('.catalog-toolbar [role="status"][aria-live="polite"]')).toHaveCount(
       1,
     );
@@ -208,6 +213,10 @@ test("held desktop keyboard sort announces pending work and clears it after rapi
   await expect(catalog).toHaveAttribute("aria-busy", "false");
   await expect(status).toHaveText("Catalog updated — result count: 2 items for “airpods”");
   await expect(sort).toHaveValue("name");
+  await expect(sort).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Preview Apple AirPods Max" }).locator("img"),
+  ).toHaveCSS("opacity", "1");
 });
 
 test("320px touch price apply announces pending work and leaves no stale status", async ({

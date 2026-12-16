@@ -55,7 +55,15 @@ test("navigation is interruptible and browser history remains native", async ({ 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("The considered edit.");
   await page.evaluate(() => scrollTo({ top: 400, behavior: "instant" }));
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(400);
-  await page.locator('[data-product-card="apple-airpods-max"] .product-image-link').click();
+  const image = page.locator('[data-product-card="apple-airpods-max"] .product-image-link');
+  if (info.project.name === "mobile") {
+    // A locator click scrolls the entire card into view before activation. Tap
+    // the visible portion so the actual departure offset is still 400px.
+    const box = (await image.boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + 32);
+  } else {
+    await image.click();
+  }
   await expect(page).toHaveURL(/\/products\/apple-airpods-max$/);
   await idle(page);
   await page.goBack();

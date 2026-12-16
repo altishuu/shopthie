@@ -89,6 +89,9 @@ export function filterProducts(items: readonly Product[], filters: ProductFilter
         (filters.minPriceMinor === undefined || product.priceMinor >= filters.minPriceMinor) &&
         (filters.maxPriceMinor === undefined || product.priceMinor <= filters.maxPriceMinor) &&
         (!query ||
+          product.category === query ||
+          (product.category === "smartphones" && /^(smartphone|phones?)$/.test(query)) ||
+          (query === "audio" && ["headphones", "earbuds", "speakers"].includes(product.category)) ||
           `${product.brand} ${product.name} ${product.description}`.toLowerCase().includes(query)),
     )
     .sort((a, b) => {

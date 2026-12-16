@@ -2,6 +2,7 @@
 
 import {
   Suspense,
+  useCallback,
   useLayoutEffect,
   useRef,
   useState,
@@ -10,10 +11,12 @@ import {
   type FormEvent,
   type MouseEvent,
 } from "react";
+import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { categoryDefinitions } from "@/data/products";
 import { useCommerce } from "@/providers/commerce-provider";
+import { useMotionReady } from "@/providers/motion-ready";
 import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
 import type { Product } from "@/types/product";
 import { filterProducts, readPriceRange } from "@/lib/catalog";
@@ -70,7 +73,7 @@ function SearchForm({
       <input
         type="search"
         aria-label="Search products"
-        placeholder="Find your next everyday favorite"
+        placeholder="Try phones or audio"
         value={draft.value}
         disabled={!ready}
         readOnly={pending}
@@ -80,6 +83,61 @@ function SearchForm({
         Search
       </button>
     </form>
+  );
+}
+
+function CatalogSummary({
+  products,
+  query,
+  pending,
+}: {
+  products: Product[];
+  query: string;
+  pending: boolean;
+}) {
+  const { openQuickView, ready } = useCommerce();
+  const motionReady = useMotionReady();
+  const count = useRef<HTMLParagraphElement>(null);
+  const lostPreview = useRef(false);
+  // A stable ref detaches before a removed preview blurs, not on ordinary
+  // re-renders or when the same product survives a history change.
+  const previewRef = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    return () => {
+      if (document.activeElement === button) lostPreview.current = true;
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (!lostPreview.current) return;
+    lostPreview.current = false;
+    // Wait for the new count, including the empty state, before announcing it.
+    if (document.activeElement === document.body) count.current?.focus({ preventScroll: true });
+  });
+  return (
+    <div className="catalog-summary">
+      <p className="result-count" ref={count} tabIndex={-1}>
+        {products.length} {products.length === 1 ? "product" : "products"}
+        {query ? ` for “${query}”` : " in the edit"}
+      </p>
+      {products.length > 0 && (
+        <div className="product-previews" role="group" aria-label="Preview products">
+          <span>Preview</span>
+          {products.slice(0, 4).map((product) => (
+            <button
+              key={product.id}
+              ref={previewRef}
+              type="button"
+              aria-label={`Preview ${product.brand} ${product.name}`}
+              aria-haspopup="dialog"
+              disabled={!ready || !motionReady || pending}
+              onClick={() => openQuickView(product.id)}
+            >
+              <Image src={product.images[0].src} alt="" width={54} height={54} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -138,6 +196,17 @@ function CatalogListing({
   });
   const active =
     query || category !== "all" || brand || sort !== "featured" || minPrice || maxPrice;
+
+  useLayoutEffect(() => {
+    // Native history restores scroll after the query commit. Keep the focused
+    // preview (or its fallback) in view without moving unrelated controls.
+    const summary = scope.current?.querySelector(".catalog-summary:focus-within");
+    if (!summary) return;
+    const frame = requestAnimationFrame(() => {
+      if (summary.matches(":focus-within")) summary.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [queryKey]);
 
   useLayoutEffect(() => {
     // Back/Forward restores the URL's price even if the bounds did not change.
@@ -302,10 +371,7 @@ function CatalogListing({
         ))}
       </div>
       <div className="catalog-toolbar">
-        <p className="result-count">
-          {result.length} {result.length === 1 ? "product" : "products"}
-          {query ? ` for “${query}”` : " in the edit"}
-        </p>
+        <CatalogSummary products={result} query={query} pending={!canCommit} />
         <p
           className="visually-hidden catalog-pending-status"
           role="status"
