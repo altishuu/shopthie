@@ -580,6 +580,84 @@ for (const publication of ["battery omitted", "product hidden"] as const) {
   });
 }
 
+test("flagship follows published names, price, omissions and visibility at 320px", async ({
+  page,
+  request,
+  browser,
+  baseURL,
+}) => {
+  const session = await request.get("http://127.0.0.1:3132/test/session/owner");
+  await page
+    .context()
+    .addCookies([
+      { name: "shopthie-auth", value: await session.text(), url: baseURL!, httpOnly: true },
+    ]);
+  await page.goto("/admin/products");
+  const name = "Acoustic reference edition ".repeat(4).trim();
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await enterPrice(page, "345.67");
+  await page.getByRole("button", { name: "Save product", exact: true }).click();
+  await expect(page.getByText("Product saved.", { exact: true })).toBeVisible();
+  for (const label of ["Chip", "Noise control"])
+    await page.getByLabel(label, { exact: true }).selectOption("omit");
+  await page.getByRole("button", { name: "Save specifications" }).click();
+  await expect(page.getByText("Specifications saved.", { exact: true })).toBeVisible();
+  const guest = await browser.newPage({
+    baseURL,
+    viewport: { width: 320, height: 740 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "no-preference",
+  });
+  try {
+    await guest.goto("/");
+    const story = guest.locator("[data-headphone-story]");
+    await expect(guest.locator("html")).toHaveAttribute("data-intro-state", "complete");
+    await expect(story).toContainText(name);
+    await expect(story).toContainText("$345.67");
+    const top = await story.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    for (const [offset, id] of [
+      [0, "form"],
+      [360, "detail"],
+      [850, "control"],
+    ] as const) {
+      await guest.evaluate((top) => scrollTo(0, top), top + offset);
+      await expect(story).toHaveAttribute("data-scene", id);
+      await expect(story).not.toContainText(
+        /Apple H1|Active Noise Cancellation|Transparency mode|ANC|battery/i,
+      );
+      const link = story.getByRole("link", { name: new RegExp(name) });
+      await expect(link).toBeInViewport({ ratio: 0.99 });
+      await expect(story.locator("canvas")).toBeInViewport({ ratio: 0.99 });
+      const bounds = await link.boundingBox();
+      const meta = await story.locator(".headphone-story-meta").boundingBox();
+      expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(meta!.y);
+      expect(await guest.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        320,
+      );
+    }
+    await page.bringToFront();
+    await page.getByRole("button", { name: "Hide product", exact: true }).click();
+    await expect(page.getByText("Product hidden.", { exact: true })).toBeVisible();
+    await guest.reload();
+    await expect(story).toHaveCount(0);
+    await expect(
+      guest.locator('#flagship a[href="/products/apple-airpods-max"], #flagship img'),
+    ).toHaveCount(0);
+    await page.getByRole("button", { name: "Restore product", exact: true }).click();
+    await expect(page.getByText("Product restored.", { exact: true })).toBeVisible();
+    await guest.reload();
+    await expect(story).toContainText(name);
+    expect((await request.post("http://127.0.0.1:3132/test/public/off")).ok()).toBe(true);
+    await guest.reload();
+    await expect(story).toHaveCount(0);
+    await expect(guest.locator("#flagship")).not.toContainText(name);
+  } finally {
+    await request.post("http://127.0.0.1:3132/test/public/on");
+    await guest.close();
+  }
+});
+
 test("guest comparison reflects saved display fields, hidden products and snapshot outages", async ({
   page,
   browser,

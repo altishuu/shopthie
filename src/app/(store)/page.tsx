@@ -9,6 +9,7 @@ import {
   ListeningInterlude,
   NewPerspective,
 } from "@/components/motion/home-scenes";
+import { HeadphoneStory } from "@/components/motion/headphone-story";
 import "./storytelling.css";
 
 const categories = [
@@ -68,7 +69,8 @@ export default async function Home() {
     return card && catalog?.some((product) => product.category === slug) ? [card] : [];
   });
   const hasProduct = (slug: string) => catalog?.some((product) => product.slug === slug);
-  const showFlagship = hasProduct("apple-airpods-max");
+  const flagshipProduct = catalog?.find((product) => product.slug === "apple-airpods-max");
+  const flagship = flagshipProduct?.category === "headphones" ? flagshipProduct : null;
   return (
     <main id="main" tabIndex={-1}>
       <section
@@ -79,7 +81,9 @@ export default async function Home() {
       >
         <div className="hero-topline">
           <p className="eyebrow">Technology, thoughtfully chosen.</p>
-          <span className="hero-edition">THE SHOPTHIE EDIT — 01</span>
+          <Link href="/shop">
+            Shop all <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
         </div>
         <div className="hero-composition">
           <div className="hero-copy">
@@ -97,34 +101,21 @@ export default async function Home() {
             <a className="pill-link" href="#collection">
               Explore the edit <ArrowRight size={17} aria-hidden="true" />
             </a>
-            {showFlagship && (
-              <Link className="hero-secondary" href="/products/apple-airpods-max">
-                Shop AirPods Max <ArrowUpRight size={14} aria-hidden="true" />
+            {flagship && (
+              <Link className="hero-secondary" href={`/products/${flagship.slug}`}>
+                Shop {flagship.name} <ArrowUpRight size={14} aria-hidden="true" />
               </Link>
             )}
           </div>
-          {showFlagship && (
-            <div className="hero-visual">
-              <span className="photo-label">IN FOCUS / APPLE AIRPODS MAX</span>
-              <div className="hero-product">
-                <Image
-                  src="/images/products/hero-apple-airpods-max.jpg"
-                  alt="Apple AirPods Max headphones with metallic earcups reflected on a black surface"
-                  fill
-                  sizes="(max-width: 760px) 90vw, 48vw"
-                  preload
-                />
-              </div>
-              <div className="product-note">
-                <Link href="/products/apple-airpods-max">
-                  <strong>Lose yourself in the listening.</strong>
-                  <span>Explore Apple AirPods Max ↗</span>
-                </Link>
-              </div>
-              <a className="photo-credit-link" href="#credits">
-                Photography credits <ArrowUpRight size={11} aria-hidden="true" />
-              </a>
-            </div>
+          {flagship && (
+            <HeadphoneStory
+              name={`${flagship.brand} ${flagship.name}`}
+              href={`/products/${flagship.slug}`}
+              poster={flagship.images[0]}
+              photoCount={flagship.images.length}
+              priceMinor={flagship.priceMinor}
+              specs={flagship.headphoneSpecifications}
+            />
           )}
         </div>
         <div className="hero-bottom">
