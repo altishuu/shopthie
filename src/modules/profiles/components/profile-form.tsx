@@ -1,54 +1,58 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { saveProfileAction } from "../actions";
 import type { Profile, ProfileFormState } from "../types";
 
-export function ProfileForm({ profile, subject }: { profile: Profile | null; subject: string }) {
-  const [draft, setDraft] = useState({
+function fields(profile: Profile | null) {
+  return {
     username: profile?.username ?? "",
     phone: profile?.phone ?? "",
     revision: profile?.revision ?? 0,
-  });
+  };
+}
+
+export function ProfileForm({ profile, subject }: { profile: Profile | null; subject: string }) {
+  const [draft, setDraft] = useState(fields(profile));
+  const [edited, setEdited] = useState(false);
+  const username = useRef<HTMLInputElement>(null);
+  const phone = useRef<HTMLInputElement>(null);
   const initial: ProfileFormState = { status: "idle", message: "", profile };
   const [state, action, pending] = useActionState(
-    async (previous: ProfileFormState, data: FormData) => {
-      const result = await saveProfileAction(previous, data);
-      if (result.status === "success" && result.profile) {
-        setDraft({
-          username: result.profile.username,
-          phone: result.profile.phone ?? "",
-          revision: result.profile.revision,
-        });
+    async (previous: ProfileFormState, data: FormData): Promise<ProfileFormState> => {
+      setEdited(false);
+      try {
+        const result = await saveProfileAction(previous, data);
+        if (result.status === "success" && result.profile) setDraft(fields(result.profile));
+        return { ...result, profile: result.profile ?? previous.profile };
+      } catch {
+        return {
+          status: "conflict",
+          message: "We couldn’t confirm the save. Reload your profile before editing again.",
+          profile: previous.profile,
+        };
       }
-      return result;
     },
     initial,
   );
   const failed = state.status === "error" || state.status === "conflict";
+  const confirmed = fields(state.profile);
+  const dirty = draft.username !== confirmed.username || draft.phone !== confirmed.phone;
 
   return (
-    <form className="identity-form" aria-label="Edit profile" aria-busy={pending} action={action}>
-      {state.message && (
-        <p
-          className={failed ? "identity-error" : "profile-saved"}
-          role={failed ? "alert" : "status"}
-        >
-          {state.message}
-        </p>
-      )}
-      {state.status === "conflict" && (
-        // A full reload discards the stale editor state and revision.
-        // eslint-disable-next-line @next/next/no-html-link-for-pages
-        <a className="identity-text-link" href="/account/profile">
-          Reload latest profile
-        </a>
-      )}
+    <form
+      className="identity-form"
+      aria-label="Edit profile"
+      aria-busy={pending}
+      action={action}
+      onChange={() => setEdited(true)}
+    >
       <fieldset disabled={pending || state.status === "conflict"}>
         <legend className="visually-hidden">Your profile details</legend>
         <div className="identity-field">
           <label htmlFor="profile-username">Username</label>
           <input
+            ref={username}
             id="profile-username"
             name="username"
             type="text"
@@ -71,6 +75,7 @@ export function ProfileForm({ profile, subject }: { profile: Profile | null; sub
         <div className="identity-field">
           <label htmlFor="profile-phone">Phone (optional)</label>
           <input
+            ref={phone}
             id="profile-phone"
             name="phone"
             type="tel"
@@ -88,12 +93,41 @@ export function ProfileForm({ profile, subject }: { profile: Profile | null; sub
         </div>
         <input type="hidden" name="revision" value={draft.revision} />
         <input type="hidden" name="expected_subject" value={subject} />
-        <button className="identity-button" type="submit">
-          {pending ? "Saving…" : "Save profile"}
-        </button>
+        <div className="profile-actions">
+          <button className="identity-button" type="submit">
+            {pending ? "Saving…" : "Save profile"}
+          </button>
+          <button
+            className="identity-text-link"
+            type="button"
+            disabled={!dirty}
+            onClick={() => {
+              (draft.username !== confirmed.username ? username : phone).current?.focus();
+              setDraft(confirmed);
+              setEdited(true);
+            }}
+          >
+            Discard changes
+          </button>
+        </div>
       </fieldset>
+      {!edited && !pending && state.message && (
+        <p
+          className={failed ? "identity-error" : "profile-saved"}
+          role={failed ? "alert" : "status"}
+        >
+          {state.message}
+        </p>
+      )}
+      {state.status === "conflict" && (
+        // A full reload discards the stale editor state and revision.
+        // eslint-disable-next-line @next/next/no-html-link-for-pages
+        <a className="identity-text-link" href="/account/profile">
+          Reload latest profile
+        </a>
+      )}
       <p className="identity-form-status" role="status">
-        {pending ? "Saving your profile. Please wait." : ""}
+        {pending ? "Saving your profile. Please wait." : dirty && edited ? "Unsaved changes" : ""}
       </p>
     </form>
   );

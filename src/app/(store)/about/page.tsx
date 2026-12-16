@@ -125,13 +125,13 @@ export default function AboutPage() {
           </p>
           <p>
             The photographs depict real models, including older examples. All displayed prices and
-            quantities are simulated. This site has no live inventory, payment processing, accounts,
-            or manufacturer affiliation.
+            quantities are simulated. This site has no live inventory, payment processing, or
+            manufacturer affiliation.
           </p>
           <p>
-            Your bag and wishlist stay in your browser; no order is placed when you try the checkout
-            demo. The editorial presentation is not evidence of materials, durability, or
-            environmental impact.
+            Your bag and guest wishlist stay in your browser. Eligible shoppers can save favorites
+            to their account. No order is placed when you try the checkout demo. The editorial
+            presentation is not evidence of materials, durability, or environmental impact.
           </p>
         </div>
       </section>

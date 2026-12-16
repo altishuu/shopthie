@@ -95,6 +95,34 @@ test("guest account access redirects to login without account details", async ({
   await expect(page.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
 });
 
+test("unconfigured settings never take a leftover cookie as a session (seed 0x5e77)", async ({
+  request,
+}) => {
+  test.skip(
+    !!process.env.NEXT_PUBLIC_SUPABASE_URL || !!process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    "no-provider fixture only",
+  );
+  let seed = 0x5e77;
+  for (const path of [
+    "/account",
+    "/account/profile",
+    "/account/addresses",
+    "/account/security",
+    "/account/wishlist",
+  ]) {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    const response = await request.get(path, {
+      headers: { cookie: `shopthie-auth.${seed % 3}=fixture-${seed}` },
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(307);
+    const destination = new URL(response.headers().location, response.url());
+    expect(destination.pathname).toBe("/login");
+    expect(destination.searchParams.get("next")).toBe(path === "/account" ? null : path);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+  }
+});
+
 test("a malformed provider session cookie cannot unlock the account", async ({
   page,
   context,

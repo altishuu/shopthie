@@ -17,8 +17,8 @@ Open the URL printed by Next.js (usually `http://localhost:3000`) and visit `/sh
 
 | Workspace | Entry | What it does |
 | --- | --- | --- |
-| Shop | `/shop` | Browse collections and products, search, filter, compare, save a browser wishlist, and try the demo bag and checkout. |
-| Settings | `/account` | Signed-in users manage their own profile, addresses, and authenticator. The separately gated account wishlist does not replace the browser wishlist. |
+| Shop | `/shop` | Browse collections and products, search, filter, compare, save favorites, and try the demo bag and checkout. |
+| Settings | `/account` | Signed-in users manage their own profile, addresses and authenticator. When [account saves](docs/backend/accounts/account-wishlist.md) are enabled, eligible customers use the same wishlist in Settings and the shop. Guest saves are imported only on request. |
 | Admin / Operations | `/admin` | Eligible Owners and Admins with verified MFA access role-gated customer and audit tools. Staff management and full catalog management are Owner-only. An explicit grant can allow draft editing at `/admin/products/drafts` without granting general operations access or publishing rights. |
 
 Guests opening a private page go to sign-in. Verified Admins and Owners visiting the shop go to Operations; staff who still need MFA go to `/account/security`.
@@ -37,7 +37,7 @@ Use [the example environment file](.env.example) as a reference for an ignored `
 
 Public signup and password recovery are closed in the app; there is no environment override. Keep native provider signup and anonymous sign-ins disabled. Use an already provisioned account to test sign-in.
 
-Prices and stock are simulated. The bag and storefront wishlist live in the browser. Checkout does not place an order, take payment, collect delivery details, or clear the bag. Saved addresses in Settings are separate from checkout.
+Prices and stock are simulated. The bag and guest wishlist live in the browser. With account saves off, hearts remain browser-only. Checkout does not place an order, take payment, collect delivery details, or clear the bag. Saved addresses in Settings are separate from checkout.
 
 ## Commands
 

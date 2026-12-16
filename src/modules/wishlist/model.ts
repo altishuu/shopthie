@@ -1,6 +1,16 @@
 export const wishlistPath = "/account/wishlist";
 export const importLimit = 20;
 
+export function importBatches(browser: readonly string[], choices: readonly string[]) {
+  const available = new Set(choices);
+  const ids = [...new Set(browser)].filter((id) => available.has(id));
+  // Removed items are intentionally indistinguishable from unsaved ones. Allow
+  // advancing past them without automatically submitting another batch.
+  const batches: string[][] = [];
+  for (let i = 0; i < ids.length; i += importLimit) batches.push(ids.slice(i, i + importLimit));
+  return batches;
+}
+
 export type WishlistSnapshot = { session: string; revision: number; ids: string[] };
 export type WishlistRead =
   | { status: "ready"; snapshot: WishlistSnapshot }

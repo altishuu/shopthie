@@ -16,6 +16,7 @@ export function SecurityManager({ initialContext }: { initialContext: MfaContext
   const inFlight = useRef(false);
   const mustReload = useRef(false);
   const locked = pending || reloadRequired;
+  const verifiedTotp = context.factors.some((factor) => factor.status === "verified");
 
   function lockUntilReload() {
     mustReload.current = true;
@@ -87,7 +88,22 @@ export function SecurityManager({ initialContext }: { initialContext: MfaContext
           Reload account security
         </a>
       )}
-      <p className="identity-description">Add an authenticator app for an extra sign-in check.</p>
+      <h2>
+        {verifiedTotp
+          ? context.aal === "aal1"
+            ? "Verify this session"
+            : "Authenticator enabled"
+          : context.factors.length
+            ? "Finish setup"
+            : "Two-step sign-in"}
+      </h2>
+      <p className="identity-description">
+        {verifiedTotp
+          ? context.aal === "aal1"
+            ? "Enter the current code from your authenticator to continue."
+            : "This session passed the extra sign-in check."
+          : "Add an authenticator app for an extra sign-in check."}
+      </p>
       {setup && (
         <section className="security-setup" aria-label="Private authenticator setup">
           <h2>Connect your authenticator</h2>

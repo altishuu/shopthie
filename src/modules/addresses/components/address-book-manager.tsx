@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useLayoutEffect, useRef, useState } from "react";
 import { mutateAddressAction } from "../actions";
 import { decodeAddressBook } from "../policy";
 import type { AddressBook, AddressFormState, SavedAddress } from "../types";
@@ -26,6 +26,10 @@ export function AddressBookManager({
   const [book, setBook] = useState(initialBook);
   const [editor, setEditor] = useState<Editor>(null);
   const [feedback, setFeedback] = useState(idle);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const response = useRef<HTMLParagraphElement>(null);
+  const label = useRef<HTMLInputElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
   const [, action, pending] = useActionState(
     async (previous: AddressFormState, data: FormData): Promise<AddressFormState> => {
       let result: AddressFormState;
@@ -68,8 +72,21 @@ export function AddressBookManager({
   const manualRegion =
     editor?.mode === "edit" && (editor.manualRegion || !country?.subdivisions.length);
 
-  function openEditor(address?: SavedAddress) {
+  const mode = editor?.mode;
+  useLayoutEffect(() => {
+    if (pending) return;
+    if (feedback !== idle) {
+      if (document.activeElement === document.body) response.current?.focus();
+      return;
+    }
+    if (mode === "edit") label.current?.focus();
+    else if (mode === "delete") keep.current?.focus();
+    else opener.current?.focus();
+  }, [mode, feedback, pending]);
+
+  function openEditor(trigger: HTMLButtonElement, address?: SavedAddress) {
     if (otherControlsDisabled) return;
+    opener.current = trigger;
     setFeedback(idle);
     setEditor({
       mode: "edit",
@@ -101,6 +118,8 @@ export function AddressBookManager({
     <div className="address-book" aria-busy={pending}>
       {feedback.message && (
         <p
+          ref={response}
+          tabIndex={-1}
           className={feedback.status === "success" ? "address-saved" : "identity-error"}
           role={feedback.status === "success" ? "status" : "alert"}
         >
@@ -120,7 +139,7 @@ export function AddressBookManager({
           className="identity-button"
           type="button"
           disabled={otherControlsDisabled || book.addresses.length >= 10}
-          onClick={() => openEditor()}
+          onClick={(event) => openEditor(event.currentTarget)}
         >
           Add address
         </button>
@@ -137,6 +156,9 @@ export function AddressBookManager({
         <form
           className="identity-form address-editor"
           action={action}
+          // React resets native selects after even a rejected form action. The
+          // draft owns these fields; only Cancel or a confirmed save clears it.
+          onReset={(event) => event.preventDefault()}
           aria-label={draft.id ? "Edit address" : "Add address"}
           aria-busy={pending}
         >
@@ -159,6 +181,7 @@ export function AddressBookManager({
                 </label>
                 <input
                   id={`address-${field.key}`}
+                  ref={field.key === "label" ? label : undefined}
                   name={field.key}
                   type="text"
                   required={field.required}
@@ -378,7 +401,7 @@ export function AddressBookManager({
                     type="button"
                     disabled={otherControlsDisabled}
                     aria-label={`Edit address ${index + 1}`}
-                    onClick={() => openEditor(address)}
+                    onClick={(event) => openEditor(event.currentTarget, address)}
                   >
                     Edit
                   </button>
@@ -387,8 +410,9 @@ export function AddressBookManager({
                     type="button"
                     disabled={otherControlsDisabled}
                     aria-label={`Delete address ${index + 1}`}
-                    onClick={() => {
+                    onClick={(event) => {
                       if (otherControlsDisabled) return;
+                      opener.current = event.currentTarget;
                       setFeedback(idle);
                       setEditor({ mode: "delete", id: address.id, revision: book.revision });
                     }}
@@ -418,7 +442,12 @@ export function AddressBookManager({
                         <button className="identity-button" type="submit">
                           {pending ? "Deleting…" : "Confirm delete"}
                         </button>
-                        <button className="address-secondary" type="button" onClick={cancel}>
+                        <button
+                          ref={keep}
+                          className="address-secondary"
+                          type="button"
+                          onClick={cancel}
+                        >
                           Keep address
                         </button>
                       </div>

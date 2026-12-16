@@ -10,6 +10,46 @@
   list-style: none;
 }
 
+.account-wishlist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.account-wishlist li a {
+  font-weight: 700;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.wishlist-import {
+  background: var(--paper);
+  padding: clamp(14px, 3vw, 24px);
+  margin: 24px 0 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.wishlist-import h2 {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.wishlist-import p {
+  margin-bottom: 16px;
+}
+.wishlist-import select {
+  margin-block: 8px 16px;
+}
+.account-wishlist [role="status"]:not(:empty) {
+  margin-bottom: 14px;
+}
+@media (min-width: 600px) {
+  .account-wishlist form {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+}
 .account-wishlist .identity-field {
   margin: 0;
 }

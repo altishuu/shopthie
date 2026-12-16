@@ -1,12 +1,25 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useLayoutEffect } from "react";
+import { notifySessionChange } from "../session-events";
 import { loginAction } from "@/modules/identity/actions";
 import type { LoginState } from "@/modules/identity/types";
 
 const initialState: LoginState = { status: "idle", message: "" };
 
 export function LoginForm({ next }: { next: string }) {
+  // Both logout and sign-in replace the page. Ask other open tabs to verify
+  // their own session after entering or leaving this boundary.
+  useLayoutEffect(() => {
+    // Cache Components may keep entire previous workspaces in hidden Activities.
+    // At the sign-in boundary discard that document, including retained RSC data.
+    if (location.pathname === "/login" && document.querySelector(".account-workspace")) {
+      location.reload();
+      return;
+    }
+    notifySessionChange();
+    return notifySessionChange;
+  }, []);
   const [state, formAction, pending] = useActionState(loginAction, initialState);
   const hasError = state.status === "error";
 

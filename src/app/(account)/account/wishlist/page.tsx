@@ -20,7 +20,9 @@ export default function AccountWishlistPage() {
       <h1 id="identity-heading" tabIndex={-1}>
         Account wishlist.
       </h1>
-      <div className="settings-card"><AccountWishlist /></div>
+      <div className="settings-card">
+        <AccountWishlist />
+      </div>
       <noscript>
         <p className="identity-description">Enable JavaScript to manage your account wishlist.</p>
       </noscript>
@@ -28,7 +30,8 @@ export default function AccountWishlistPage() {
         <Link href="/account" prefetch={false}>
           Back to account
         </Link>
-        <Link href="/wishlist">Browser wishlist</Link>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/wishlist">View in the shop</a>
       </div>
       <RouteMotionReady />
     </IdentityShell>

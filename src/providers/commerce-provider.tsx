@@ -333,7 +333,8 @@ export function CommerceProvider({
       </div>
       {!store.storageAvailable && (
         <p className="storage-warning" role="status">
-          Your browser is blocking saved state. Your bag and wishlist will work for this visit only.
+          Your browser is blocking saved state. Your bag and browser wishlist will work for this
+          visit only.
         </p>
       )}
     </CommerceContext>

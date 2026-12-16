@@ -20,20 +20,31 @@ export async function proxy(request: NextRequest) {
       },
     );
   }
-  const storefront = /^\/(?:$|(?:shop|about|collections|products|compare|cart|checkout|wishlist)(?:\/|$))/.test(path);
-  const privateView = /^\/(?:account|admin)(?:\/|$)/.test(path) && path !== "/account/wishlist/state";
+  const storefront =
+    /^\/(?:$|(?:shop|about|collections|products|compare|cart|checkout|wishlist)(?:\/|$))/.test(
+      path,
+    );
+  const privateView =
+    /^\/(?:account|admin)(?:\/|$)/.test(path) && path !== "/account/wishlist/state";
   const pageRequest = request.method === "GET" || request.method === "HEAD";
-  const sessionCookie = request.cookies.getAll().some(({ name }) =>
-    isIdentityCookieName(name) && !name.includes("-code-verifier"),
-  );
+  const sessionCookie = request.cookies
+    .getAll()
+    .some(({ name }) => isIdentityCookieName(name) && !name.includes("-code-verifier"));
   if (storefront && !sessionCookie) return NextResponse.next();
   let response = NextResponse.next({ request });
   let destination: string | undefined;
   const login = new URL("/login", request.url);
   const next = safeLoginReturnPath(path);
   if (next !== "/account") login.searchParams.set("next", next);
-  if (privateView && pageRequest && !sessionCookie) destination = login.pathname + login.search;
   const configuration = readBackendConfig(process.env);
+  // In a browser-only installation a leftover cookie cannot establish a settings
+  // session. A configured provider outage still gets the normal unavailable UI.
+  const settingsWithoutProvider =
+    configuration.status === "unconfigured" &&
+    path.startsWith("/account") &&
+    path !== "/account/owner-setup";
+  if (privateView && pageRequest && (!sessionCookie || settingsWithoutProvider))
+    destination = login.pathname + login.search;
   // Closed public entry pages do not need a session lookup, even with an auth cookie.
   if (sessionCookie && configuration.status === "configured" && !isClosedEntry(path)) {
     try {

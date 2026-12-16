@@ -3,10 +3,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
-import { IdentityShell } from "@/modules/identity/components/identity-shell";
+import {
+  IdentityShell,
+  PrivateSettings,
+  SettingsUnavailable,
+} from "@/modules/identity/components/identity-shell";
 import { SecurityManager } from "@/modules/identity/mfa/components/security-manager";
 import { getMfaPageState } from "@/modules/identity/mfa/server";
-import { logoutAction } from "@/modules/identity/actions";
+
 import "@/app/security.css";
 
 export const metadata: Metadata = {
@@ -22,19 +26,15 @@ async function SecurityContent() {
       <p className="eyebrow">Settings / Sign-in</p>
       <h1 id="identity-heading">Account security.</h1>
       {state.status === "ready" ? (
-        <div className="settings-card">
-          <SecurityManager key={state.subject} initialContext={state} />
-        </div>
+        <PrivateSettings subject={state.subject} security>
+          <div className="settings-card">
+            <SecurityManager key={state.subject} initialContext={state} />
+          </div>
+        </PrivateSettings>
       ) : (
-        <p className="identity-description" role="alert">
-          {state.message}
-        </p>
+        <SettingsUnavailable section="security" message={state.message} />
       )}
-      <form action={logoutAction}>
-        <button className="identity-button" type="submit">
-          Sign out
-        </button>
-      </form>
+
       <Link className="identity-text-link" href="/account" prefetch={false}>
         Back to account
       </Link>

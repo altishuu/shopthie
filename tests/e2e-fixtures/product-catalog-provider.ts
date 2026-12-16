@@ -21,6 +21,8 @@ const customer = "00000000-0000-4000-8000-000000000099";
 const wishlistFixture = process.env.SHOPTHIE_WISHLIST_BROWSER_TEST === "1";
 const workspaceFixture = process.env.SHOPTHIE_WORKSPACE_BROWSER_TEST === "1";
 const wishlistOther = "00000000-0000-4000-8000-000000000098";
+const pendingShopper = "00000000-0000-4000-8000-000000000097";
+const pendingFactor = "00000000-0000-4000-8000-000000000096";
 await provision(db, customer);
 if (workspaceFixture) {
   await db.query("update auth.users set email_confirmed_at=now() where id=$1", [customer]);
@@ -41,6 +43,12 @@ await db.exec(
 );
 await db.exec("update shopthie_private.app_modules set enabled=true where id='product_catalog'");
 if (wishlistFixture) {
+  await provision(db, pendingShopper);
+  await db.query("update auth.users set email_confirmed_at=now() where id=$1", [pendingShopper]);
+  await db.query("insert into auth.mfa_factors(id,user_id,status) values ($1,$2,'verified')", [
+    pendingFactor,
+    pendingShopper,
+  ]);
   await provision(db, wishlistOther);
   await db.query("update auth.users set email_confirmed_at=now() where id in ($1,$2)", [
     customer,
@@ -62,10 +70,16 @@ const sessions = Object.entries({
   admin: target,
   customer,
   ...(workspaceFixture ? { "owner-stale": owner } : {}),
-  ...(wishlistFixture ? { "customer-new-session": customer, "wishlist-other": wishlistOther } : {}),
+  ...(wishlistFixture
+    ? {
+        "customer-new-session": customer,
+        "wishlist-other": wishlistOther,
+        "pending-shopper": pendingShopper,
+      }
+    : {}),
 }).map(([role, id], index) => {
   const customerSession = id === customer || id === wishlistOther;
-  const aal = customerSession || role === "owner-aal1" ? "aal1" : "aal2";
+  const aal = customerSession || id === pendingShopper || role === "owner-aal1" ? "aal1" : "aal2";
   const now = Math.floor(Date.now() / 1000);
   const exp = now + 3600;
   const claims = {
@@ -88,7 +102,7 @@ const sessions = Object.entries({
       ? []
       : [
           {
-            id: id === owner ? factor : targetFactor,
+            id: id === owner ? factor : id === pendingShopper ? pendingFactor : targetFactor,
             status: "verified",
             factor_type: "totp",
           },
@@ -170,6 +184,7 @@ const workspaceRpc = new Map<string, string[]>([
 ]);
 const revoked = new Set<string>();
 let staffToolsAvailable = true;
+let settingsAvailable = true;
 let publicAvailable = true;
 let editorAvailable = true;
 let featuredAvailable = true;
@@ -203,6 +218,7 @@ createServer(async (req, res) => {
       editorAvailable = true;
       featuredAvailable = true;
       staffToolsAvailable = true;
+      settingsAvailable = true;
       revoked.clear();
       return send(200, true);
     } catch {
@@ -219,6 +235,10 @@ createServer(async (req, res) => {
   }
   if (req.method === "POST" && path === "/test/featured/off") {
     featuredAvailable = false;
+    return send(200, true);
+  }
+  if (workspaceFixture && req.method === "POST" && path === "/test/settings/off") {
+    settingsAvailable = false;
     return send(200, true);
   }
   if (workspaceFixture && req.method === "POST" && path === "/test/staff-tools/off") {
@@ -261,6 +281,11 @@ createServer(async (req, res) => {
   }
   const name = path.split("/").at(-1) ?? "";
   const workspaceKeys = workspaceFixture ? workspaceRpc.get(name) : undefined;
+  if (
+    !settingsAvailable &&
+    ["shopthie_profile_read", "shopthie_addresses_read", "shopthie_wishlist_read"].includes(name)
+  )
+    return send(503, { message: "TEST: private settings unavailable" });
   const sql = workspaceKeys
     ? `select public.${name}(${workspaceKeys.map((_, i) => `$${i + 1}`).join(",")}) result`
     : rpc.get(name);
