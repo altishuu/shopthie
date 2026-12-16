@@ -8,9 +8,11 @@ import { watchSession } from "../session-events";
 // failed verification or a history snapshot must go through a fresh page read.
 export function SettingsPrivacy({
   checkAction,
+  verifyOnMount = false,
   children,
 }: {
   checkAction: () => Promise<boolean>;
+  verifyOnMount?: boolean;
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -42,6 +44,14 @@ export function SettingsPrivacy({
       if (event.persisted) location.reload();
     };
 
+    // Back can restore a cached RSC tree without a document pageshow. Work
+    // permissions can change without a session change, so renew on activation.
+    if (verifyOnMount) {
+      target.hidden = true;
+      queueMicrotask(() => {
+        if (!generation) void recheck();
+      });
+    }
     const stop = watchSession(recheck);
     window.addEventListener("focus", recheck);
     document.addEventListener("visibilitychange", recheck);
@@ -56,7 +66,7 @@ export function SettingsPrivacy({
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("pageshow", restore);
     };
-  }, []);
+  }, [verifyOnMount]);
   return <div ref={panel}>{!left && children}</div>;
 }
 

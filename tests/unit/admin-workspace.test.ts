@@ -47,6 +47,20 @@ test("only Owners probe Owner-only management and catalog readiness", async () =
   ]);
 });
 
+test("scoped Products requires a same-subject grant, never probes the Owner editor", async () => {
+  const checks = readers();
+  assert.deepEqual(await hrefs(admin, { ...checks, scoped: async () => ready }), [
+    "/admin/customers",
+    "/admin/audit",
+    "/admin/products",
+  ]);
+  assert.deepEqual(
+    await hrefs(admin, { ...checks, scoped: async () => ({ ...ready, subject: "staff-b" }) }),
+    ["/admin/customers", "/admin/audit"],
+  );
+  assert.ok(!checks.calls.includes("catalog"));
+});
+
 test("restricted task availability fails independently on wrong subject, rejection, or unavailable catalog", async () => {
   assert.deepEqual(
     await hrefs(owner, {

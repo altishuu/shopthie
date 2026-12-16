@@ -24,7 +24,8 @@ export type StaffManagementTransport = {
   enabledModules?: readonly string[];
 };
 const modules = ["profiles", "staff"] as const;
-function eligible(identity: IdentityState, port: StaffManagementTransport): boolean {
+type ReadinessTransport = Pick<StaffManagementTransport, "identity" | "ready" | "enabledModules">;
+function eligible(identity: IdentityState, port: ReadinessTransport): boolean {
   if (
     identity.status !== "active" ||
     identity.actor.role !== "owner" ||
@@ -52,7 +53,7 @@ export function staffManagementUnavailable(): StaffManagementPageState {
   };
 }
 export async function readStaffManagementPage(
-  port: StaffManagementTransport,
+  port: ReadinessTransport,
 ): Promise<StaffManagementPageState> {
   try {
     const identity = await port.identity();

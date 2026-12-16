@@ -10,6 +10,7 @@ import {
 } from "@/modules/identity/components/identity-shell";
 import { SecurityManager } from "@/modules/identity/mfa/components/security-manager";
 import { getMfaPageState } from "@/modules/identity/mfa/server";
+import { getWorkPageState } from "@/modules/work/server";
 
 import "@/app/security.css";
 
@@ -18,9 +19,17 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-async function SecurityContent() {
+type SecurityProps = { searchParams: Promise<{ next?: string | string[] }> };
+async function SecurityContent(props: SecurityProps) {
   const state = await getMfaPageState();
   if (state.status === "guest") redirect("/login");
+  const work =
+    state.status === "ready" &&
+    state.role === "customer" &&
+    state.aal === "aal2" &&
+    (await props.searchParams).next === "/staff"
+      ? await getWorkPageState()
+      : null;
   return (
     <>
       <p className="eyebrow">Settings / Sign-in</p>
@@ -29,6 +38,13 @@ async function SecurityContent() {
         <PrivateSettings subject={state.subject} security>
           <div className="settings-card">
             <SecurityManager key={state.subject} initialContext={state} />
+            {work?.status === "ready" &&
+              work.entry.role === "customer" &&
+              work.entry.subject === state.subject && (
+                <Link className="identity-text-link" href="/staff" prefetch={false}>
+                  Return to Staff workspace
+                </Link>
+              )}
           </div>
         </PrivateSettings>
       ) : (
@@ -42,7 +58,7 @@ async function SecurityContent() {
   );
 }
 
-export default function SecurityPage() {
+export default function SecurityPage(props: SecurityProps) {
   return (
     <IdentityShell workspace={{ kind: "account", path: "/account/security" }}>
       <Suspense
@@ -55,7 +71,7 @@ export default function SecurityPage() {
           </>
         }
       >
-        <SecurityContent />
+        <SecurityContent searchParams={props.searchParams} />
         <RouteMotionReady />
       </Suspense>
     </IdentityShell>

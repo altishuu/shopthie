@@ -33,7 +33,7 @@ function load(
     require: (id: string) => (id in mocks ? mocks[id] : require(id)),
   });
   return exports as {
-    default: () => Tree;
+    default: (props?: { searchParams: Promise<{ next?: string }> }) => Tree;
     metadata: { robots: { index: boolean; follow: boolean } };
     SecurityManager: (props: { initialContext: unknown }) => Tree;
     confirmMfaResult: (...args: unknown[]) => boolean;
@@ -42,6 +42,7 @@ function load(
 
 function securityPage(state: unknown) {
   return load("src/app/(account)/account/security/page.tsx", {
+    "@/modules/work/server": { getWorkPageState: async () => ({ status: "denied" }) },
     "@/modules/identity/mfa/server": { getMfaPageState: async () => state },
     "@/modules/identity/actions": { logoutAction: async () => {} },
     "@/modules/identity/mfa/components/security-manager": { SecurityManager: () => null },
@@ -625,6 +626,7 @@ test("customer enrollment explains lockout risk and requires explicit backup ack
 test("account MFA-required state redirects to security without private details", async () => {
   function account(state: unknown) {
     return load("src/app/(account)/account/page.tsx", {
+      "@/modules/work/server": { getWorkPageState: async () => ({ status: "denied" }) },
       "@/modules/identity/server": { getIdentity: async () => state },
       "@/modules/wishlist/server": { accountWishlistEnabled: () => false },
       "@/modules/product-catalog/drafts": { draftsPath: "/admin/products/drafts" },
@@ -693,7 +695,7 @@ test("guest security content redirects before returning private controls inside 
   const route = securityPage({ status: "guest" });
   assert.equal(route.metadata.robots.index, false);
   assert.equal(route.metadata.robots.follow, false);
-  const shell = route.default();
+  const shell = route.default({ searchParams: Promise.resolve({}) });
   assert.equal(shell.type, "shell");
   const boundary = shell.props.children as Tree;
   assert.equal(boundary.type, Symbol.for("react.suspense"));
@@ -720,7 +722,7 @@ test("MFA-restricted and unavailable security pages always offer direct sign out
     { ...ready, factors: [{ id: "fixture-factor", status: "verified" }] },
     { status: "unavailable", message: "Reload security" },
   ]) {
-    const page = securityPage(state).default();
+    const page = securityPage(state).default({ searchParams: Promise.resolve({}) });
     const rendered = IdentityShell({
       ...page.props,
       children: await content(page.props.children as Tree),

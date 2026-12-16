@@ -25,6 +25,8 @@ const pendingShopper = "00000000-0000-4000-8000-000000000097";
 const pendingFactor = "00000000-0000-4000-8000-000000000096";
 const manager = "00000000-0000-4000-8000-000000000095";
 const managerFactor = "00000000-0000-4000-8000-000000000094";
+const employee = "00000000-0000-4000-8000-000000000091";
+const employeeFactor = "00000000-0000-4000-8000-000000000090";
 await provision(db, customer);
 if (workspaceFixture) {
   // Dedicated write targets keep a failed role or status test from locking out later sessions.
@@ -81,6 +83,19 @@ if (workspaceFixture) {
   await db.exec(
     await readFile(new URL("20261213093100_catalog_draft_delegation.sql", directory), "utf8"),
   );
+  for (const file of ["20261216153000_work_access.sql", "20261216153100_work_catalog.sql"]) {
+    await db.exec(await readFile(new URL(file, directory), "utf8"));
+  }
+  await provision(db, employee);
+  await db.query("update auth.users set email_confirmed_at=now() where id=$1", [employee]);
+  await db.query("insert into auth.mfa_factors(id,user_id,status) values ($1,$2,'verified')", [
+    employeeFactor,
+    employee,
+  ]);
+  await db.query(
+    "insert into shopthie_private.profiles(user_id,username) values ($1,'Fixture_Employee')",
+    [employee],
+  );
   await provision(db, manager);
   await db.query("update auth.users set email_confirmed_at=now() where id=$1", [manager]);
   await db.query("insert into auth.mfa_factors(id,user_id,status) values ($1,$2,'verified')", [
@@ -102,7 +117,15 @@ const sessions = Object.entries({
   "owner-aal1": owner,
   admin: target,
   customer,
-  ...(workspaceFixture ? { "owner-stale": owner, manager } : {}),
+  ...(workspaceFixture
+    ? {
+        "owner-stale": owner,
+        manager,
+        employee,
+        "employee-aal1": employee,
+        "employee-phone": employee,
+      }
+    : {}),
   ...(wishlistFixture
     ? {
         "customer-new-session": customer,
@@ -112,7 +135,7 @@ const sessions = Object.entries({
     : {}),
 }).map(([role, id], index) => {
   const customerSession = id === customer || id === wishlistOther;
-  const aal = customerSession || id === pendingShopper || role === "owner-aal1" ? "aal1" : "aal2";
+  const aal = customerSession || id === pendingShopper || role.endsWith("-aal1") ? "aal1" : "aal2";
   const now = Math.floor(Date.now() / 1000);
   const exp = now + 3600;
   const claims = {
@@ -123,7 +146,7 @@ const sessions = Object.entries({
       ? { amr: [{ method: "totp", timestamp: now - (role === "owner-stale" ? 600 : 0) }] }
       : {}),
     role: "authenticated",
-    session_id: `00000000-0000-4000-8000-00000000004${index}`,
+    session_id: `00000000-0000-4000-8000-${String(40 + index).padStart(12, "0")}`,
   };
   const unsigned = `${encode({ alg: "HS256", typ: "JWT" })}.${encode(claims)}`;
   const token = `${unsigned}.${createHmac("sha256", "local test provider only").update(unsigned).digest("base64url")}`;
@@ -140,11 +163,14 @@ const sessions = Object.entries({
                 ? factor
                 : id === manager
                   ? managerFactor
-                  : id === pendingShopper
-                    ? pendingFactor
-                    : targetFactor,
+                  : id === employee
+                    ? employeeFactor
+                    : id === pendingShopper
+                      ? pendingFactor
+                      : targetFactor,
             status: "verified",
-            factor_type: "totp",
+            // Deliberate provider/DB mismatch: SQL alone would accept this session.
+            factor_type: role === "employee-phone" ? "phone" : "totp",
           },
         ],
   };
@@ -209,6 +235,28 @@ const rpc = new Map([
 ]);
 let queue: Promise<unknown> = Promise.resolve();
 const workspaceRpc = new Map<string, string[]>([
+  ["shopthie_work_access", []],
+  ["shopthie_work_target", ["p_username", "p_reason"]],
+  [
+    "shopthie_work_change",
+    [
+      "p_target",
+      "p_username",
+      "p_scope",
+      "p_grant",
+      "p_revision",
+      "p_status_revision",
+      "p_generation",
+      "p_reason",
+    ],
+  ],
+  ["shopthie_work_catalog", ["p_session", "p_scope", "p_generation"]],
+  [
+    "shopthie_work_copy",
+    ["p_session", "p_generation", "p_id", "p_revision", "p_name", "p_description"],
+  ],
+  ["shopthie_work_price", ["p_session", "p_generation", "p_id", "p_revision", "p_price_minor"]],
+  ["shopthie_work_publish", ["p_session", "p_generation", "p_id", "p_revision"]],
   ["shopthie_customer_lookup_ready", []],
   ["shopthie_customer_status_ready", []],
   ["shopthie_profile_support_ready", []],
@@ -250,6 +298,7 @@ createServer(async (req, res) => {
         truncate shopthie_private.catalog_product_entries${workspaceFixture ? ", shopthie_private.catalog_draft_audit" : ""};
         delete from shopthie_private.catalog_products p where not exists (select 1 from pg_temp.catalog_seed s where s.id = p.id);
         ${wishlistFixture ? "truncate shopthie_private.account_wishlists;" : ""}
+        ${workspaceFixture ? "truncate shopthie_private.work_grants;" : ""}
         update shopthie_private.featured_collections set slugs = default, revision = default;
         update shopthie_private.catalog_products p
           set name = s.name, description = s.description, price_minor = s.price_minor, revision = s.revision

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
@@ -31,6 +32,14 @@ async function StaffManagementContent() {
         Assign or remove Admin access by exact username. You cannot change your own role or transfer
         Owner access.
       </p>
+      {state.status === "ready" && (
+        <p className="identity-description">
+          <Link className="identity-text-link" href="/admin/staff/work" prefetch={false}>
+            Work assignments
+          </Link>{" "}
+          — manage Staff access and individual Admin permissions.
+        </p>
+      )}
       {state.status === "ready" ? (
         <StaffManagementManager
           key={state.subject}

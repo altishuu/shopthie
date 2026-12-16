@@ -1,4 +1,5 @@
 /* Account settings and operations use their own chrome and controls, not store styles. */
+.workspace-surface.staff-workspace,
 .workspace-surface.account-workspace,
 .workspace-surface.admin-workspace {
   display: block;
@@ -180,6 +181,7 @@
 .account-workspace .workspace-content > .identity-links { margin-block: 18px 8px; }
 
 /* Admin: dark command bar, compact task rail, and a neutral working surface. */
+.staff-workspace,
 .admin-workspace {
   --paper: #f2f5fa;
   --surface: #fff;
@@ -198,6 +200,14 @@
   --workspace-spacing: clamp(16px, 2vw, 28px);
   --workspace-radius: 4px;
 }
+.staff-workspace {
+  --workspace-active: #d2f3eb;
+  --workspace-active-ink: #125045;
+  --workspace-width: 1040px;
+}
+.staff-workspace .workspace-topbar { background: #12483f; color: white; }
+.staff-workspace .workspace-mark { background: #d2f3eb; color: #12483f; border-radius: 50%; }
+.staff-workspace .operations-session > div { flex-wrap: wrap; }
 .admin-workspace .workspace-topbar {
   background: #14233c;
   color: #f6f8fc;
@@ -206,6 +216,7 @@
 .admin-workspace .workspace-topbar :focus-visible { outline-color: #b9d2ff; }
 .admin-workspace .workspace-mark { color: #14233c; background: #bcd3fa; border-radius: 5px; }
 .admin-workspace .workspace-channel { color: #b8c8e0; }
+.staff-workspace .workspace-utilities,
 .admin-workspace .workspace-utilities {
   margin: 0;
   border: 0;

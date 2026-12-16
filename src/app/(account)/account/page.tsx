@@ -11,6 +11,18 @@ import type { IdentityState } from "@/modules/identity/types";
 import { draftsPath } from "@/modules/product-catalog/drafts";
 import { getProductDraftAccess } from "@/modules/product-catalog/drafts.server";
 import { accountWishlistEnabled } from "@/modules/wishlist/server";
+import { getWorkPageState } from "@/modules/work/server";
+
+async function StaffLink({ subject }: { subject: string }) {
+  const work = await getWorkPageState();
+  if (work.status !== "ready" || work.entry.role !== "customer" || work.entry.subject !== subject)
+    return null;
+  return (
+    <Link className="identity-text-link" href="/staff" prefetch={false}>
+      Staff workspace
+    </Link>
+  );
+}
 
 export const metadata: Metadata = {
   title: "Your account",
@@ -114,6 +126,9 @@ async function AccountContent() {
                   </Link>
                 </>
               )}
+            {identity.actor.role === "customer" && identity.actor.aal === "aal2" && (
+              <StaffLink subject={identity.actor.userId} />
+            )}
             {delegatedDrafts && (
               <Link className="identity-text-link" href={draftsPath} prefetch={false}>
                 Product drafts
