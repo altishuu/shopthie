@@ -53,7 +53,7 @@ export function AdminWorkspace({ path, children }: { path: string; children: Rea
 }
 
 export async function AdminOverviewTasks() {
-  const { tasks } = await getAdminWorkspace();
+  const { staff, tasks } = await getAdminWorkspace();
   const detail: Record<string, { group: string; description: string }> = {
     "/admin/customers": {
       group: "Support",
@@ -65,11 +65,14 @@ export async function AdminOverviewTasks() {
     },
     "/admin/staff": {
       group: "Access",
-      description: "Review an account before assigning or removing Admin access.",
+      description: "Manage Staff assignments, Admin access and individual permissions.",
     },
     "/admin/products": {
       group: "Catalog",
-      description: "Review prices, edit product details and manage visibility.",
+      description:
+        staff.status === "ready" && staff.entry.role === "owner"
+          ? "Review prices, edit product details and manage visibility."
+          : "Open the product tools assigned to your account.",
     },
     "/admin/products/drafts": {
       group: "Catalog",
@@ -136,7 +139,12 @@ export function CatalogTools({ path }: { path: string }) {
 }
 
 export async function AdminProductsReturn({ path }: { path: string }) {
-  const { tasks } = await getAdminWorkspace();
-  if (!tasks.some(({ href }) => href === "/admin/products")) return null;
+  const { staff, tasks } = await getAdminWorkspace();
+  if (
+    staff.status !== "ready" ||
+    staff.entry.role !== "owner" ||
+    !tasks.some(({ href }) => href === "/admin/products")
+  )
+    return null;
   return <CatalogTools path={path} />;
 }

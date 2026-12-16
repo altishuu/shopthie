@@ -32,6 +32,7 @@ const accountNavigation = [
 type AccountPath = (typeof accountNavigation)[number]["href"] | "/account/wishlist";
 type Workspace =
   | { kind: "admin"; path: string; sidebar: ReactNode; utilities: ReactNode }
+  | { kind: "staff"; path: "/staff"; sidebar: ReactNode; utilities: ReactNode }
   | { kind: "account"; path: AccountPath };
 type WorkspaceLink = { href: string; label: string; current?: "page" | "location" };
 
@@ -161,6 +162,7 @@ export function IdentityShell({
 }) {
   if (workspace) {
     const admin = workspace.kind === "admin";
+    const staff = workspace.kind === "staff";
     return (
       <main
         id="main"
@@ -172,15 +174,19 @@ export function IdentityShell({
           <div className="workspace-topbar-inner">
             <div
               className="workspace-brand"
-              aria-label={admin ? "Shopthie operations" : "Shopthie settings"}
+              aria-label={
+                admin ? "Shopthie operations" : staff ? "Shopthie staff" : "Shopthie settings"
+              }
             >
               <span className="workspace-mark" aria-hidden="true">
                 S
               </span>
               <span>shopthie</span>
-              <span className="workspace-channel">{admin ? "Operations" : "Settings"}</span>
+              <span className="workspace-channel">
+                {admin ? "Operations" : staff ? "Staff" : "Settings"}
+              </span>
             </div>
-            {admin ? (
+            {workspace.kind !== "account" ? (
               workspace.utilities
             ) : (
               <div className="settings-actions">
@@ -197,12 +203,12 @@ export function IdentityShell({
         <div className="workspace-grid">
           <aside
             className="workspace-sidebar"
-            aria-label={admin ? "Shopthie Admin" : "Account workspace"}
+            aria-label={admin ? "Shopthie Admin" : staff ? "Staff workspace" : "Account workspace"}
           >
             <h2 className="workspace-navigation-title">
-              {admin ? "Shopthie Admin" : "Personal settings"}
+              {admin ? "Shopthie Admin" : staff ? "Shopthie Staff" : "Personal settings"}
             </h2>
-            {admin ? (
+            {workspace.kind !== "account" ? (
               workspace.sidebar
             ) : (
               <WorkspaceNavigation

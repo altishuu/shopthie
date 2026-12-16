@@ -7,6 +7,7 @@ import { AdminWorkspace } from "@/modules/staff/admin-workspace";
 import { readWorkspaceStaff, readWorkspaceCatalog } from "@/modules/staff/workspace.server";
 import { CatalogEditor } from "@/modules/product-catalog/catalog-editor";
 import { CatalogOverview } from "@/modules/product-catalog/catalog-overview";
+import { ScopedProducts } from "@/modules/work/scoped-products";
 
 export const metadata: Metadata = { title: "Products", robots: { index: false, follow: false } };
 
@@ -16,6 +17,7 @@ async function ProductEditorContent() {
   if (staff.status === "mfa_required") redirect("/account/security");
   if (staff.status === "unavailable")
     return <p role="alert">Catalog editing is temporarily unavailable.</p>;
+  if (staff.status === "ready" && staff.entry.role === "admin") return <ScopedProducts />;
   if (staff.status !== "ready" || staff.entry.role !== "owner")
     return <p role="alert">Catalog editing is not available to this account.</p>;
   const products = await readWorkspaceCatalog(staff);
@@ -39,7 +41,7 @@ async function ProductEditorContent() {
 export default function AdminProductsPage() {
   return (
     <AdminWorkspace path="/admin/products">
-      <p className="eyebrow">Owner tools</p>
+      <p className="eyebrow">Operations / Catalog</p>
       <h1 id="identity-heading">Products</h1>
       <Suspense fallback={<p role="status">Checking catalog access…</p>}>
         <ProductEditorContent />

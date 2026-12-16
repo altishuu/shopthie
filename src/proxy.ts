@@ -25,7 +25,7 @@ export async function proxy(request: NextRequest) {
       path,
     );
   const privateView =
-    /^\/(?:account|admin)(?:\/|$)/.test(path) && path !== "/account/wishlist/state";
+    /^\/(?:account|admin|staff)(?:\/|$)/.test(path) && path !== "/account/wishlist/state";
   const pageRequest = request.method === "GET" || request.method === "HEAD";
   const sessionCookie = request.cookies
     .getAll()
@@ -98,6 +98,7 @@ export const config = {
     "/forgot-password",
     "/password-setup",
     "/account/:path*",
+    "/staff",
     "/auth/:path*",
     "/admin/:path*",
     "/",

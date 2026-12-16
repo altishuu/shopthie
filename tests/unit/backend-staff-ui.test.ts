@@ -27,6 +27,7 @@ function load(relative: string, mocks: Record<string, unknown>) {
   return exports;
 }
 const commonMocks = {
+  "@/modules/work/server": { getWorkPageState: async () => ({ status: "denied" }) },
   "./sign-out-button": { SignOutButton: "sign-out" },
   "./settings-privacy": {},
   "@/modules/identity/mfa/server": {},
@@ -48,6 +49,7 @@ function pages(staff: unknown) {
   const readWorkspaceStaff = async () => (++calls, staff);
   const ready = { status: "ready", subject: "fixture-self-staff" } as const;
   const workspace = load("src/modules/staff/workspace.server.ts", {
+    "@/modules/work/server": commonMocks["@/modules/work/server"],
     "server-only": {},
     "@/modules/staff/server": { getStaffPageState: readWorkspaceStaff },
     "@/modules/customer-lookup/server": { getCustomerLookupPageState: async () => ready },

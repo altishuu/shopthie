@@ -6,6 +6,7 @@ import { getAuditViewPageState } from "@/modules/audit-view/server";
 import { getStaffManagementPageState } from "@/modules/staff-management/server";
 import { catalogMode, readCatalogEditor } from "@/modules/product-catalog/server";
 import { getProductDraftAccess } from "@/modules/product-catalog/drafts.server";
+import { getWorkPageState } from "@/modules/work/server";
 import { delegatedDraftTask, readAdminTasks } from "./workspace-tasks";
 
 // Render-time memoization only. Actions still use their own live authorization reads.
@@ -14,6 +15,17 @@ export const readWorkspaceLookup = cache(getCustomerLookupPageState);
 export const readWorkspaceAudit = cache(getAuditViewPageState);
 export const readWorkspaceManagement = cache(getStaffManagementPageState);
 export const readWorkspaceCatalog = cache(readCatalogEditor);
+export const readScopedCatalogAccess = cache(async () => {
+  const staff = await readWorkspaceStaff();
+  if (staff.status !== "ready" || staff.entry.role !== "admin" || catalogMode() !== "managed")
+    return null;
+  const state = await getWorkPageState();
+  return state.status === "ready" &&
+    state.entry.role === "admin" &&
+    state.entry.subject === staff.entry.subject
+    ? state.entry
+    : null;
+});
 
 export const getAdminWorkspace = cache(async () => {
   const staff = await readWorkspaceStaff();
@@ -21,10 +33,19 @@ export const getAdminWorkspace = cache(async () => {
     lookup: readWorkspaceLookup,
     audit: readWorkspaceAudit,
     management: readWorkspaceManagement,
+    scoped: async () => {
+      const access = await readScopedCatalogAccess();
+      return access ? { status: "ready", subject: access.subject } : { status: "denied" };
+    },
     catalog: async () =>
       catalogMode() === "managed" && (await readWorkspaceCatalog(staff)) !== null,
   });
-  if (staff.status === "ready" && staff.entry.role === "admin" && catalogMode() === "managed" &&
-    (await getProductDraftAccess()).status === "ready") tasks.push(delegatedDraftTask);
+  if (
+    staff.status === "ready" &&
+    staff.entry.role === "admin" &&
+    catalogMode() === "managed" &&
+    (await getProductDraftAccess()).status === "ready"
+  )
+    tasks.push(delegatedDraftTask);
   return { staff, tasks };
 });

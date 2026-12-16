@@ -10,6 +10,7 @@ export function safeAccountReturnPath(value: unknown): string {
 }
 
 export function safeLoginReturnPath(value: unknown): string {
+  if (value === "/staff") return value;
   return typeof value === "string" && /^\/admin(?:\/[a-z0-9-]+)*$/.test(value)
     ? value
     : safeAccountReturnPath(value);
@@ -97,10 +98,17 @@ export function identityFromVerifiedData(
 
 /** An enrolled AAL1 session must reach its challenge even when login supplied a private destination. */
 export function accountDestinationAfterLogin(identity: IdentityState, next: unknown): string {
-  if (identity.status === "mfa_required") return "/account/security";
+  if (identity.status === "mfa_required")
+    return identity.role === "customer" && next === "/staff"
+      ? "/account/security?next=/staff"
+      : "/account/security";
+  if (identity.status === "active" && identity.actor.role === "customer" && next === "/staff")
+    return "/staff";
   if (canEnterStaffWorkspace(identity)) {
     const path = safeLoginReturnPath(next);
-    return path === "/account/security" || path === "/account/owner-setup" || path.startsWith("/admin")
+    return path === "/account/security" ||
+      path === "/account/owner-setup" ||
+      path.startsWith("/admin")
       ? path
       : "/admin";
   }

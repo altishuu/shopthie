@@ -258,6 +258,8 @@ function loadRoute(path: string, state: unknown, identity?: unknown) {
     if (id === "@/modules/identity/server") return { getIdentity: async () => identity };
     if (id === "@/modules/wishlist/server") return { accountWishlistEnabled: () => false };
     if (id === "@/modules/product-catalog/drafts") return { draftsPath: "/admin/products/drafts" };
+    if (id === "@/modules/work/server")
+      return { getWorkPageState: async () => ({ status: "denied" }) };
     if (id === "@/modules/product-catalog/drafts.server")
       return { getProductDraftAccess: async () => ({ status: "denied" }) };
     if (id.endsWith("/actions")) return actions;
@@ -343,7 +345,8 @@ test("real 320px and desktop geometry keeps 44px/16px controls and UUID intent r
         await page.getByRole("button", { name: "Refresh setup status", exact: true }).click();
         await allow(page, state);
         for (const control of await page
-          .locator(".owner-setup-manager").locator("button,input:not([type=checkbox]),a,label:has(input[type=checkbox])")
+          .locator(".owner-setup-manager")
+          .locator("button,input:not([type=checkbox]),a,label:has(input[type=checkbox])")
           .all()) {
           const box = (await control.boundingBox())!;
           assert.ok(box.height >= 44, `${width}: control height ${box.height}`);

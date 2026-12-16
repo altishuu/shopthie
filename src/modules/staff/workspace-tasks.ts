@@ -8,7 +8,10 @@ const tasks = {
   products: { href: "/admin/products", label: "Products" },
 } as const;
 
-export const delegatedDraftTask = { href: "/admin/products/drafts", label: "Product drafts" } as const;
+export const delegatedDraftTask = {
+  href: "/admin/products/drafts",
+  label: "Product drafts",
+} as const;
 type Task = (typeof tasks)[keyof typeof tasks] | typeof delegatedDraftTask;
 type Readiness =
   { status: "ready"; subject: string } | { status: Exclude<StaffPageState["status"], "ready"> };
@@ -17,6 +20,7 @@ type Readers = {
   audit: () => Promise<Readiness>;
   management: () => Promise<Readiness>;
   catalog: () => Promise<boolean>;
+  scoped?: () => Promise<Readiness>;
 };
 
 /** Navigation uses the same readiness reads as the tools, never substitutes for their guards. */
@@ -35,7 +39,9 @@ export async function readAdminTasks(staff: StaffPageState, readers: Readers): P
     sameSubject(readers.lookup),
     sameSubject(readers.audit),
     role === "owner" && sameSubject(readers.management),
-    role === "owner" && readers.catalog().catch(() => false),
+    role === "owner"
+      ? readers.catalog().catch(() => false)
+      : role === "admin" && readers.scoped && sameSubject(readers.scoped),
   ]);
   return Object.values(tasks).filter((_, index) => ready[index]);
 }
@@ -46,7 +52,9 @@ export function adminTaskLinks(path: string, available: readonly Task[]) {
     current:
       path === task.href
         ? ("page" as const)
-        : task.href === tasks.products.href && path.startsWith(`${task.href}/`)
+        : (task.href === tasks.products.href || task.href === tasks.staff.href) &&
+            path.startsWith(`${task.href}/`) &&
+            !available.some((link) => link.href === path)
           ? ("location" as const)
           : undefined,
   }));
