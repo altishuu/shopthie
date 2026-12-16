@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import { getWorkPageState } from "@/modules/work/server";
 import { StaffWorkspace } from "@/modules/work/workspace";
+import { Schedule } from "@/modules/shifts/schedule";
 import { StaffWorkspaceFocus } from "@/modules/work/workspace-focus";
 import { SettingsPrivacy } from "@/modules/identity/components/settings-privacy";
 import "@/app/workspaces.css";
@@ -63,9 +64,10 @@ async function StaffContent() {
           <dd>Authenticator verified</dd>
         </div>
       </dl>
-      <p className="identity-description">
-        You can review your own assignment here. This does not give you Admin access.
-      </p>
+      <Schedule
+        actor={{ subject: employee.subject, role: "customer" }}
+        employment={{ p_session: employee.session, p_generation: employee.grants.employment! }}
+      />
     </SettingsPrivacy>
   );
 }

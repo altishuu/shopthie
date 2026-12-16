@@ -17,6 +17,7 @@ const adminRoutes = [
   ["/admin/products/featured-collections", "Featured collections", "Products"],
   ["/admin/products/history", "Catalog change history", "Products"],
   ["/admin/products/bulk", "Catalog CSV", "Products"],
+  ["/admin/shifts", "Shift calendar", "Shift calendar"],
 ] as const;
 const accountRoutes = [
   ["/account", "Your account.", "Overview"],
@@ -61,17 +62,32 @@ test("guest Profile navigation never mounts a private workspace", async ({ page 
   });
   const direct = await page.request.get("/account/profile", { maxRedirects: 0 });
   expect(direct.status()).toBe(307);
-  expect(new URL(direct.headers().location, direct.url()).searchParams.get("next")).toBe("/account/profile");
+  expect(new URL(direct.headers().location, direct.url()).searchParams.get("next")).toBe(
+    "/account/profile",
+  );
   await page.goto("/shop");
   await page.getByRole("button", { name: "Open navigation" }).click();
-  await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "Account" }).click();
+  await page
+    .getByRole("navigation", { name: "Mobile navigation" })
+    .getByRole("link", { name: "Account" })
+    .click();
   await expect(page).toHaveURL(/\/login(?:\?|$)/);
   await expect(page.locator("html")).not.toHaveAttribute("data-private-workspace-seen");
 });
 
 test("active staff are routed away from every storefront view", async ({ page, baseURL }) => {
   await signIn(page, baseURL!, "admin");
-  for (const path of ["/", "/shop?sort=price", "/about", "/collections/headphones", "/products/fixture-product", "/compare", "/cart", "/checkout", "/wishlist"]) {
+  for (const path of [
+    "/",
+    "/shop?sort=price",
+    "/about",
+    "/collections/headphones",
+    "/products/fixture-product",
+    "/compare",
+    "/cart",
+    "/checkout",
+    "/wishlist",
+  ]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/admin$/);
     await expect(page.locator(".site-header, .site-footer, #shopthie-boot-style")).toHaveCount(0);
@@ -182,7 +198,7 @@ test("an Admin never gets Owner task links, including on nested Products deep li
     await expect(
       page.locator('main a[href="/admin/staff"], main a[href="/admin/products"]'),
     ).toHaveCount(0);
-    if (path === "/admin/staff" || path.startsWith("/admin/products"))
+    if (path === "/admin/staff" || path === "/admin/shifts" || path.startsWith("/admin/products"))
       await expect(denied(page)).toBeVisible();
   }
 });
@@ -526,6 +542,7 @@ test("an eligible Owner sees every current task and guarded catalog return at 32
       "Audit history",
       "Staff management",
       "Products",
+      "Shift calendar",
     ]);
     const nested = path.startsWith("/admin/products/");
     await expect(tasks(page).getByRole("link", { name: label, exact: true })).toHaveAttribute(

@@ -130,6 +130,228 @@ test("Staff workspace: employee keeps shopping, not Admin, same-session revoke",
   }
 });
 
+test("Shift calendar: scheduling permission, keyboard assignment, staff punches and audited correction", async ({
+  page,
+  browser,
+}) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  const owner = await browser.newPage();
+  const adminContext = await browser.newContext({
+    viewport: { width: 1366, height: 850 },
+    reducedMotion: "no-preference",
+  });
+  const admin = await adminContext.newPage();
+  const time = (n: number) => new Date(Date.now() + 60000 * n).toISOString().slice(0, 16);
+  try {
+    await signIn(owner, "owner");
+    await signIn(admin, "admin");
+    await signIn(page, "employee");
+    await admin.goto("/admin/shifts");
+    await expect(admin.getByText(/Shift calendar is not available/)).toBeVisible();
+    await assign(owner, "Staff workspace", true);
+    await assign(owner, "Scheduling", true);
+    await admin.bringToFront();
+    await admin.goto("/admin");
+    await expect(admin.getByRole("link", { name: "Products", exact: true })).toHaveCount(0);
+    await admin
+      .getByRole("navigation", { name: "Admin tasks" })
+      .getByRole("link", { name: "Shift calendar" })
+      .press("Enter");
+    const worker = admin.getByLabel("Staff member");
+    await worker.selectOption({ label: "Fixture_Employee" });
+    await admin.getByLabel("Shift start").fill(time(-60));
+    await admin.getByLabel("Shift end").fill(time(60));
+    await admin.getByRole("button", { name: "Schedule shift" }).press("Enter");
+    const card = admin.getByRole("article");
+    await expect(card).toHaveCount(1);
+    await card.getByText("Edit or cancel shift").press("Enter");
+    const draftEndAfterTask = time(90);
+    await card.getByLabel("Revised end").fill(draftEndAfterTask);
+    await card.getByLabel("Task title").fill("Receive deliveries");
+    await admin.keyboard.press("Tab");
+    await expect(card.getByRole("button", { name: "Assign task" })).toBeFocused();
+    await admin.keyboard.press("Enter");
+    await expect(card.getByText("Receive deliveries", { exact: true })).toBeVisible();
+    await expect(card.getByLabel("Revised end")).toHaveValue(draftEndAfterTask);
+    const draftTaskAfterTimes = "Unsaved second task";
+    await card.getByLabel("Task title").fill(draftTaskAfterTimes);
+    const draftEndAfterTimes = time(120);
+    await card.getByLabel("Revised end").fill(draftEndAfterTimes);
+    await card.getByRole("button", { name: "Save times" }).press("Enter");
+    await expect(card.getByLabel("Task title")).toHaveValue(draftTaskAfterTimes);
+    await expect(card.getByLabel("Revised end")).toHaveValue(draftEndAfterTimes);
+    await fits(admin);
+    expect(
+      (await new AxeBuilder({ page: admin }).include(".shift-calendar").analyze()).violations.map(
+        (v) => v.id,
+      ),
+    ).toEqual([]);
+    await page.bringToFront();
+    await page.goto("/staff");
+    await expect(page.getByLabel("Staff member")).toHaveCount(0);
+    const punch = page.getByRole("button", { name: "Clock in", exact: true });
+    await punch.press("Enter");
+    await page.getByRole("button", { name: "Complete Receive deliveries" }).press("Enter");
+    await expect(page.getByText(/Completed at/)).toBeVisible();
+    await fits(page);
+    expect(
+      (await new AxeBuilder({ page }).include(".shift-calendar").analyze()).violations.map(
+        (v) => v.id,
+      ),
+    ).toEqual([]);
+    await page.getByRole("button", { name: "Clock out", exact: true }).press("Enter");
+    await expect(page.getByText("Clocked out", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Clocked out", { exact: true })).toBeVisible();
+    await admin.bringToFront();
+    await card.getByLabel("Task title").fill("Stale task");
+    await card.getByRole("button", { name: "Assign task" }).press("Enter");
+    await expect(admin.getByText(/shift or assignment changed/)).toBeVisible();
+    await admin.reload();
+    await expect(card).not.toContainText("Stale task");
+    await expect(card.getByText(/Completed at/)).toBeVisible();
+    await card.getByText("Correct attendance", { exact: true }).press("Enter");
+    await card.getByLabel("Actual start").fill(time(-50));
+    await card.getByLabel("Actual end").fill(time(-1));
+    await card.getByLabel("Reason").selectOption("wrong_time");
+    await card.getByLabel("Confirm correction").check();
+    await page.bringToFront();
+    await page.goto("/account/profile");
+    await page.getByLabel("Username", { exact: true }).fill("Fixture_Employee_Renamed");
+    await page.getByRole("button", { name: "Save profile" }).press("Enter");
+    await expect(page.getByRole("status").filter({ hasText: /saved/i })).toBeVisible();
+    await admin.bringToFront();
+    await admin.getByRole("button", { name: "Save correction" }).press("Enter");
+    await expect(admin.getByText(/shift or assignment changed/)).toBeVisible();
+    await admin.getByRole("button", { name: "Refresh week" }).press("Enter");
+    await expect(card).toContainText("Fixture_Employee_Renamed");
+    await expect(card.getByLabel("Confirm correction")).not.toBeChecked();
+    await card.getByLabel("Confirm correction").check();
+    await card.getByRole("button", { name: "Save correction" }).press("Enter");
+    await expect(admin.getByText("Attendance corrected and audited.")).toBeVisible();
+    await page.bringToFront();
+    await page.goto("/account/profile");
+    await page.getByLabel("Username", { exact: true }).fill("Fixture_Employee");
+    await page.getByRole("button", { name: "Save profile" }).press("Enter");
+    await expect(page.getByRole("status").filter({ hasText: /saved/i })).toBeVisible();
+    await assign(owner, "Scheduling", false);
+    await admin.bringToFront();
+    await admin.reload();
+    await expect(admin.getByText(/Shift calendar is not available/)).toBeVisible();
+    await page.bringToFront();
+    await page.goto("/admin/shifts");
+    await expect(page.getByText(/Shift calendar is not available/)).toBeVisible();
+  } finally {
+    await adminContext.close();
+    await owner.close();
+  }
+});
+test("Shift calendar: Owner overnight edit, UTC readback, overlap and cancellation at 320px", async ({
+  page,
+  browser,
+}) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await signIn(page, "owner");
+  await assign(page, "Staff workspace", true);
+  await page.goto("/admin/shifts");
+  const choose = async (zone: string) => {
+    await page.getByLabel("Week starting").fill("2032-05-06");
+    await page.getByLabel("Time zone").selectOption(zone);
+    await page.getByRole("button", { name: "Show week" }).press("Enter");
+    await expect(
+      page.getByRole("group", { name: `2032-05-06 – 2032-05-12 · ${zone}` }),
+    ).toBeEnabled();
+  };
+  await page.getByLabel("Time zone").selectOption("Asia/Manila");
+  await expect(page.getByRole("button", { name: "Schedule shift" })).toBeDisabled({
+    timeout: 2000,
+  });
+  await choose("Asia/Manila");
+  const schedule = async () => {
+    await page.getByLabel("Staff member").selectOption({ label: "Fixture_Employee" });
+    await page.getByLabel("Shift start").fill("2032-05-06T23:30");
+    await page.getByLabel("Shift end").fill("2032-05-07T06:30");
+    await page.getByRole("button", { name: "Schedule shift" }).press("Enter");
+  };
+  await schedule();
+  const shift = page.getByRole("article");
+  await expect(shift).toContainText("23:30");
+  await schedule();
+  await expect(page.getByText(/already has a shift/)).toBeVisible();
+  await shift.getByText("Edit or cancel shift").press("Enter");
+  await shift.getByLabel("Revised end").fill("2032-05-07T08:00");
+  await fits(page);
+  await shift.getByRole("button", { name: "Save times" }).press("Enter");
+  await expect(shift).toContainText("08:00");
+  await page.reload();
+  await choose("UTC");
+  await expect(shift).toContainText("15:30");
+  await expect(shift).toContainText("00:00");
+  await shift.getByText("Edit or cancel shift").press("Enter");
+  await shift.getByLabel("Confirm cancellation").check();
+  await shift.getByRole("button", { name: "Cancel shift" }).press("Enter");
+  await expect(shift).toContainText("Cancelled");
+  await expect(shift.getByLabel("Task title")).toHaveCount(0);
+  await fits(page);
+  const plain = await browser.newPage({ javaScriptEnabled: false });
+  try {
+    await signIn(plain, "owner");
+    await plain.goto("/admin/shifts");
+    // Streamed HTML may be in a hidden Suspense segment with scripting disabled.
+    await expect(
+      plain.locator(".shift-calendar button").filter({ hasText: "Schedule shift" }),
+    ).toBeDisabled({ timeout: 2000 });
+  } finally {
+    await plain.close();
+  }
+});
+test("Shift calendar: delayed task submission cannot cross scheduling revocation and reissue", async ({
+  page,
+  browser,
+}) => {
+  const owner = await browser.newPage();
+  const release = Promise.withResolvers<void>();
+  try {
+    await signIn(owner, "owner");
+    await signIn(page, "admin");
+    await assign(owner, "Staff workspace", true);
+    await assign(owner, "Scheduling", true);
+    await page.bringToFront();
+    await page.goto("/admin/shifts");
+    await page.getByLabel("Staff member").selectOption({ label: "Fixture_Employee" });
+    const time = (n: number) => new Date(Date.now() + 60000 * n).toISOString().slice(0, 16);
+    await page.getByLabel("Shift start").fill(time(90));
+    await page.getByLabel("Shift end").fill(time(180));
+    await page.getByRole("button", { name: "Schedule shift" }).press("Enter");
+    await page.getByLabel("Task title").fill("Old permission");
+    let held = false;
+    await page.route("**/admin/shifts", async (route) => {
+      if (
+        route.request().method() === "POST" &&
+        route.request().postData()?.includes("Old permission")
+      ) {
+        held = true;
+        await release.promise;
+      }
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Assign task" }).press("Enter");
+    await expect.poll(() => held).toBe(true);
+    await assign(owner, "Scheduling", false);
+    await assign(owner, "Scheduling", true);
+    release.resolve();
+    await owner.goto("/admin/shifts");
+    await expect(owner.getByRole("article")).toHaveCount(1);
+    await page.bringToFront();
+    await expect(page.getByText(/Access changed|Shift calendar is not available/)).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("article")).toHaveCount(1);
+    await expect(page.getByText("Old permission")).toHaveCount(0);
+  } finally {
+    release.resolve();
+    await owner.close();
+  }
+});
 const scopes = ["Product copy", "Pricing", "Publishing", "Inventory"] as const;
 test.describe("Desktop assignment lifecycle", () => {
   test.use({

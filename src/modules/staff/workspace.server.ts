@@ -15,14 +15,16 @@ export const readWorkspaceLookup = cache(getCustomerLookupPageState);
 export const readWorkspaceAudit = cache(getAuditViewPageState);
 export const readWorkspaceManagement = cache(getStaffManagementPageState);
 export const readWorkspaceCatalog = cache(readCatalogEditor);
+const readWork = cache(getWorkPageState);
 export const readScopedCatalogAccess = cache(async () => {
   const staff = await readWorkspaceStaff();
   if (staff.status !== "ready" || staff.entry.role !== "admin" || catalogMode() !== "managed")
     return null;
-  const state = await getWorkPageState();
+  const state = await readWork();
   return state.status === "ready" &&
     state.entry.role === "admin" &&
-    state.entry.subject === staff.entry.subject
+    state.entry.subject === staff.entry.subject &&
+    Object.keys(state.entry.grants).some((scope) => scope !== "scheduling")
     ? state.entry
     : null;
 });
@@ -33,6 +35,16 @@ export const getAdminWorkspace = cache(async () => {
     lookup: readWorkspaceLookup,
     audit: readWorkspaceAudit,
     management: readWorkspaceManagement,
+    scheduling: async () => {
+      if (staff.status === "ready" && staff.entry.role === "owner")
+        return readWorkspaceManagement();
+      const state = await readWork();
+      return state.status === "ready" &&
+        state.entry.role === "admin" &&
+        state.entry.grants.scheduling
+        ? { status: "ready", subject: state.entry.subject }
+        : { status: "denied" };
+    },
     scoped: async () => {
       const access = await readScopedCatalogAccess();
       return access ? { status: "ready", subject: access.subject } : { status: "denied" };

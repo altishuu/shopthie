@@ -215,7 +215,7 @@ test("ready staff overview shows the own role and honest tools notice, shares ta
       [
         "/admin/customers",
         "/admin/audit",
-        ...(role === "owner" ? ["/admin/staff", "/admin/products"] : []),
+        ...(role === "owner" ? ["/admin/staff", "/admin/products", "/admin/shifts"] : []),
       ],
     );
     assert.ok(links.every(({ props }) => props.prefetch === false));

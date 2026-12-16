@@ -83,7 +83,12 @@ if (workspaceFixture) {
   await db.exec(
     await readFile(new URL("20261213093100_catalog_draft_delegation.sql", directory), "utf8"),
   );
-  for (const file of ["20261216153000_work_access.sql", "20261216153100_work_catalog.sql"]) {
+  for (const file of [
+    "20261216153000_work_access.sql",
+    "20261216153100_work_catalog.sql",
+    "20261217055900_shift_access.sql",
+    "20261217060000_shifts.sql",
+  ]) {
     await db.exec(await readFile(new URL(file, directory), "utf8"));
   }
   await provision(db, employee);
@@ -236,6 +241,8 @@ const rpc = new Map([
 let queue: Promise<unknown> = Promise.resolve();
 const workspaceRpc = new Map<string, string[]>([
   ["shopthie_work_access", []],
+  ["shopthie_shift_week", ["p_session", "p_generation", "p_day"]],
+  ["shopthie_shift_change", ["p_session", "p_generation", "p_command"]],
   ["shopthie_work_target", ["p_username", "p_reason"]],
   [
     "shopthie_work_change",
@@ -298,7 +305,7 @@ createServer(async (req, res) => {
         truncate shopthie_private.catalog_product_entries${workspaceFixture ? ", shopthie_private.catalog_draft_audit" : ""};
         delete from shopthie_private.catalog_products p where not exists (select 1 from pg_temp.catalog_seed s where s.id = p.id);
         ${wishlistFixture ? "truncate shopthie_private.account_wishlists;" : ""}
-        ${workspaceFixture ? "truncate shopthie_private.work_grants;" : ""}
+        ${workspaceFixture ? "truncate shopthie_private.work_grants,shopthie_private.shifts,shopthie_private.shift_audit;" : ""}
         update shopthie_private.featured_collections set slugs = default, revision = default;
         update shopthie_private.catalog_products p
           set name = s.name, description = s.description, price_minor = s.price_minor, revision = s.revision
