@@ -6,12 +6,13 @@ import type { WorkManagementResult, WorkTarget } from "../types";
 const permissions: Record<Scope, [string, string]> = {
   employment: [
     "Staff workspace",
-    "Review your own assignment. Shopping and saved items stay separate.",
+    "See assigned shifts, clock in and out, and complete tasks. Shopping and saved items stay separate.",
   ],
   copy: ["Product copy", "Edit names and descriptions of existing products."],
   pricing: ["Pricing", "Change display prices in USD."],
   publish: ["Publishing", "Publish complete, saved drafts without editing their contents."],
   inventory: ["Inventory", "Authorize inventory management. Stock controls are not available yet."],
+  scheduling: ["Scheduling", "Schedule Staff, assign tasks and review or correct attendance."],
 };
 export function WorkAssignmentManager({
   subject,

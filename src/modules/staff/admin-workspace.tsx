@@ -74,6 +74,10 @@ export async function AdminOverviewTasks() {
           ? "Review prices, edit product details and manage visibility."
           : "Open the product tools assigned to your account.",
     },
+    "/admin/shifts": {
+      group: "Team",
+      description: "Schedule shifts, assign tasks and review attendance.",
+    },
     "/admin/products/drafts": {
       group: "Catalog",
       description: "Prepare private drafts for Owner review.",

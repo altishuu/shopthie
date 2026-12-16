@@ -1,0 +1,126 @@
+.shift-calendar {
+  margin-block: 24px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.shift-calendar fieldset {
+  border: 0;
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+}
+.shift-calendar legend,
+.shift-calendar h2 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-top: 22px;
+}
+.shift-calendar h3 {
+  font-size: 16px;
+  font-weight: 700;
+}
+.shift-calendar p {
+  margin: 8px 0 14px;
+}
+.shift-calendar article {
+  margin: 12px 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.shift-calendar :is(form, header, li, .shift-navigation) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.shift-calendar :is(header, li) {
+  justify-content: space-between;
+}
+.shift-calendar :is(li, details) {
+  border-top: 1px solid var(--line);
+  padding-block: 10px;
+  list-style: none;
+}
+.shift-calendar ul {
+  padding: 0;
+  margin-block: 10px;
+}
+.shift-calendar strong {
+  font-size: 13px;
+  background: #e6efff;
+  color: #233e6c;
+  padding: 4px 10px;
+  border-radius: 18px;
+}
+.shift-calendar form {
+  margin: 14px 0;
+  align-items: end;
+}
+.shift-calendar label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 210px;
+  font-weight: 600;
+}
+.shift-calendar .shift-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.shift-calendar :is(input:not([type="checkbox"]), select, button) {
+  font: inherit;
+  font-size: 16px;
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #728097;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.shift-calendar input:not([type="checkbox"]),
+.shift-calendar select {
+  width: 100%;
+}
+.shift-calendar input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+.shift-calendar button,
+.shift-calendar summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+}
+.shift-calendar form button {
+  background: #173864;
+  color: white;
+  border-color: #173864;
+  padding-inline: 16px;
+}
+.shift-calendar summary {
+  padding-block: 10px;
+}
+.shift-calendar :focus-visible {
+  outline: 3px solid #2760ac;
+  outline-offset: 3px;
+}
+.shift-calendar [role="status"] {
+  scroll-margin-block: 100px;
+}
+.shift-calendar [role="status"]:not(:empty) {
+  background: #e6efff;
+  color: #173864;
+  padding: 12px;
+  border-radius: 8px;
+}

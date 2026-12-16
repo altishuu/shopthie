@@ -35,6 +35,17 @@ test("pending, guest, MFA, unavailable and denied never probe restricted tasks",
   assert.deepEqual(checks.calls, []);
 });
 
+test("shift calendar requires a same-subject scheduling check for Admin or Owner", async () => {
+  for (const actor of [admin, owner]) {
+    const checks = { ...readers(), scheduling: async () => ready };
+    assert.ok((await hrefs(actor, checks)).includes("/admin/shifts"));
+    assert.ok(
+      !(
+        await hrefs(actor, { ...checks, scheduling: async () => ({ ...ready, subject: "other" }) })
+      ).includes("/admin/shifts"),
+    );
+  }
+});
 test("only Owners probe Owner-only management and catalog readiness", async () => {
   const checks = readers();
   assert.deepEqual(await hrefs(admin, checks), ["/admin/customers", "/admin/audit"]);

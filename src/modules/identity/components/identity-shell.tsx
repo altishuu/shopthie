@@ -4,6 +4,7 @@ import Link from "next/link";
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import {
   ArrowUpRight,
+  CalendarDays,
   ClipboardList,
   Heart,
   LayoutGrid,
@@ -103,6 +104,7 @@ const navigationIcons: Record<string, typeof LayoutGrid> = {
   "/admin/customers": Users,
   "/admin/audit": ClipboardList,
   "/admin/staff": Shield,
+  "/admin/shifts": CalendarDays,
   "/admin/products": Package,
   "/admin/products/drafts": Package,
 };

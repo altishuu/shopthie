@@ -6,6 +6,7 @@ const tasks = {
   audit: { href: "/admin/audit", label: "Audit history" },
   staff: { href: "/admin/staff", label: "Staff management" },
   products: { href: "/admin/products", label: "Products" },
+  shifts: { href: "/admin/shifts", label: "Shift calendar" },
 } as const;
 
 export const delegatedDraftTask = {
@@ -21,6 +22,7 @@ type Readers = {
   management: () => Promise<Readiness>;
   catalog: () => Promise<boolean>;
   scoped?: () => Promise<Readiness>;
+  scheduling?: () => Promise<Readiness>;
 };
 
 /** Navigation uses the same readiness reads as the tools, never substitutes for their guards. */
@@ -42,6 +44,7 @@ export async function readAdminTasks(staff: StaffPageState, readers: Readers): P
     role === "owner"
       ? readers.catalog().catch(() => false)
       : role === "admin" && readers.scoped && sameSubject(readers.scoped),
+    readers.scheduling && sameSubject(readers.scheduling),
   ]);
   return Object.values(tasks).filter((_, index) => ready[index]);
 }
