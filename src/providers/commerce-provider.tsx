@@ -17,6 +17,7 @@ import {
   initialCommerceState,
   projectBag,
   type BagLine,
+  type CartLine,
   type CommerceAction,
   type CommerceProduct,
   type CommerceState,
@@ -54,6 +55,8 @@ function reducer(store: Store, action: Action): Store {
 }
 
 type CommerceContextValue = Store & {
+  orders: boolean;
+  prepareOrder: (lines: CartLine[]) => Promise<string | null>;
   products: Product[];
   catalogAvailable: boolean;
   retainedBag: boolean;
@@ -114,12 +117,14 @@ export function CommerceProvider({
   commerceProducts: initialCommerceProducts,
   managed = false,
   live = false,
+  orders = false,
   children,
 }: {
   catalog: Product[] | null;
   commerceProducts: CommerceProduct[];
   managed?: boolean;
   live?: boolean;
+  orders?: boolean;
   children: React.ReactNode;
 }) {
   const [catalog, setCatalog] = useState(initialCatalog);
@@ -301,7 +306,7 @@ export function CommerceProvider({
           );
           return;
         }
-        notify(`${product.name} added to your demo bag.`);
+        notify(`${product.name} added to your ${orders ? "" : "demo "}bag.`);
         // Do not expose quantity controls until the add transaction has committed.
         cancelUI();
         const animateCount = window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches;
@@ -318,7 +323,10 @@ export function CommerceProvider({
     <CommerceContext
       value={{
         ...store,
-        state: { cart, wishlist },
+        state: { cart, wishlist, checkoutKey: store.state.checkoutKey },
+        orders,
+        prepareOrder: async (lines) =>
+          persistence.current?.prepareOrder(lines, crypto.randomUUID()) ?? null,
         products,
         catalogAvailable: catalog !== null,
         bagLines,

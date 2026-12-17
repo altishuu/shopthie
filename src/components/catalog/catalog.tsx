@@ -344,8 +344,7 @@ function CatalogListing({
       )}
       <noscript>
         <p className="option-note">
-          Browse the documented demo models below. Interactive filters and shopping require
-          JavaScript.
+          Browse the documented models below. Interactive filters and shopping require JavaScript.
         </p>
       </noscript>
       <SearchForm

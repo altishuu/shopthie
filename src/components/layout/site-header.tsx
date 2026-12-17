@@ -20,7 +20,7 @@ export function SiteHeader() {
   const toggle = useRef<HTMLButtonElement>(null);
   const mobileNav = useRef<HTMLElement>(null);
 
-  const { state, ready: storeReady, openCart, catalogAvailable } = useCommerce();
+  const { state, ready: storeReady, openCart, catalogAvailable, orders } = useCommerce();
   const motionReady = useMotionReady();
   const ready = storeReady && motionReady;
   const bagCount = cartCount(state.cart);
@@ -130,7 +130,7 @@ export function SiteHeader() {
           </button>
           <span id="bag-count" className="visually-hidden">
             {catalogAvailable
-              ? `${bagCount} ${bagCount === 1 ? "item" : "items"} in your demo bag`
+              ? `${bagCount} ${bagCount === 1 ? "item" : "items"} in your ${orders ? "" : "demo "}bag`
               : "Bag count unavailable"}
           </span>
           <button

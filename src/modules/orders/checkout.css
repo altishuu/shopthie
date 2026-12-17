@@ -1,0 +1,60 @@
+.customer-checkout {
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.customer-checkout .checkout-layout {
+  margin-block: 2rem;
+  gap: clamp(1rem, 5vw, 5rem);
+}
+.customer-checkout :is(.delivery-options, .checkout-summary, fieldset) {
+  min-width: 0;
+}
+.customer-checkout fieldset {
+  padding: 0;
+  margin: 1.25rem 0;
+  border: none;
+}
+.customer-checkout label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem 0;
+  cursor: pointer;
+  border-block-start: 1px solid var(--line);
+}
+.customer-checkout input {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  accent-color: var(--ink);
+}
+.customer-checkout :is(.pill-link, .text-link) {
+  margin: 0.6rem 0.5rem 0.6rem 0;
+  max-width: 100%;
+  white-space: normal;
+}
+.customer-checkout button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.customer-checkout .order-note {
+  background: #ebece5;
+  padding: 1rem;
+  scroll-margin-top: 110px;
+}
+.customer-checkout .order-history {
+  margin-block: 3rem;
+  max-width: 44rem;
+}
+.order-history details {
+  border-bottom: 1px solid var(--line);
+  padding-block: 1rem;
+}
+.order-history summary {
+  padding: 0.75rem 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.customer-checkout .checkout-summary dl > div {
+  flex-wrap: wrap;
+}

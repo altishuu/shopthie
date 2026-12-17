@@ -12,7 +12,7 @@ import { useCommerce } from "@/providers/commerce-provider";
 import { useMotionReady } from "@/providers/motion-ready";
 
 export function ProductOptions({ product }: { product: Product }) {
-  const { state, ready: storeReady, addItem } = useCommerce();
+  const { state, ready: storeReady, addItem, orders } = useCommerce();
   const motionReady = useMotionReady();
   const ready = storeReady && motionReady;
   const [variantId, setVariantId] = useState(product.variants[0].id);
@@ -63,7 +63,9 @@ export function ProductOptions({ product }: { product: Product }) {
     <div className="product-options" aria-busy={!ready}>
       <p className="detail-price" data-unit-price={product.priceMinor}>
         {formatMoney(product.priceMinor)}
-        <span>Demo price · {product.currency}</span>
+        <span>
+          {orders ? "Price" : "Demo price"} · {product.currency}
+        </span>
       </p>
       <label className="field-label" htmlFor={`option-${product.id}`}>
         Choose your option
@@ -126,7 +128,9 @@ export function ProductOptions({ product }: { product: Product }) {
         {live
           ? "Availability can change. Adding an item does not reserve it."
           : "Prices and stock are simulated, including older models."}{" "}
-        No order or payment will be processed. Demo price is the same across the listed options.
+        {orders
+          ? "Confirm the price at checkout and pay on delivery."
+          : "No order or payment will be processed. Demo price is the same across the listed options."}
       </p>
     </div>
   );

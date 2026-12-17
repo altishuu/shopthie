@@ -233,7 +233,7 @@ export function CatalogEditor({ products }: { products: CatalogEditorRow[] }) {
         >
           {proposed === null
             ? "Use 0 to 99999.99 with up to two decimal places. No symbols or commas."
-            : "Demo price only. Save product updates the name, description and price together."}
+            : "Save product updates the name, description and price together. When orders are enabled, this sets the checkout price."}
         </p>
         <div
           role="group"

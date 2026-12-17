@@ -15,6 +15,7 @@ type Story = {
   poster: ProductAsset;
   photoCount: number;
   priceMinor: number;
+  orders: boolean;
   specs: HeadphoneSpecifications;
 };
 
@@ -363,7 +364,15 @@ function observeModel(
   };
 }
 
-export function HeadphoneStory({ name, href, poster, photoCount, priceMinor, specs }: Story) {
+export function HeadphoneStory({
+  name,
+  href,
+  poster,
+  photoCount,
+  priceMinor,
+  specs,
+  orders,
+}: Story) {
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const previousScene = useRef<Scene | null>(null);
@@ -434,7 +443,7 @@ export function HeadphoneStory({ name, href, poster, photoCount, priceMinor, spe
             </div>
             <div data-scene-stat key={scene}>
               <strong>{scene === "detail" ? photoCount : formatMoney(priceMinor)}</strong>
-              {scene === "detail" ? "Product photos" : "Demo price"}
+              {scene === "detail" ? "Product photos" : orders ? "USD" : "Demo price"}
             </div>
           </div>
           <div className="headphone-story-meta">

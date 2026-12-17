@@ -3,6 +3,7 @@ import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
 import { readStorefrontCatalog } from "@/modules/product-catalog/server";
+import { ordersEnabled } from "@/modules/orders/server";
 import { readStorefrontFeaturedCollections } from "@/modules/product-catalog/featured-collections.server";
 import {
   ConsideredEdit,
@@ -60,6 +61,7 @@ const categories = [
 ];
 
 export default async function Home() {
+  const orders = ordersEnabled();
   const [catalog, order] = await Promise.all([
     readStorefrontCatalog(),
     readStorefrontFeaturedCollections(),
@@ -114,6 +116,7 @@ export default async function Home() {
               poster={flagship.images[0]}
               photoCount={flagship.images.length}
               priceMinor={flagship.priceMinor}
+              orders={orders}
               specs={flagship.headphoneSpecifications}
             />
           )}
@@ -122,7 +125,11 @@ export default async function Home() {
           <a className="hero-scroll" href="#introduction">
             <ArrowDown size={14} aria-hidden="true" /> A little further. A little better.
           </a>
-          <span>Demo store · No purchases or payments</span>
+          <span>
+            {orders
+              ? "Sign in to order · Pay on delivery"
+              : "Demo store · No purchases or payments"}
+          </span>
         </div>
       </section>
 
@@ -229,7 +236,9 @@ export default async function Home() {
             <Link className="text-link" href="/collections/speakers">
               The speaker edit <ArrowRight size={16} aria-hidden="true" />
             </Link>
-            <span className="demo-label">An earlier-model editorial selection. No live offer.</span>
+            <span className="demo-label">
+              An earlier-model editorial selection. {!orders && "No live offer."}
+            </span>
           </div>
           <figure className="editorial-feature-figure">
             <div className="editorial-feature-photo">
@@ -297,7 +306,11 @@ export default async function Home() {
                   <p className="card-model">{category.model}</p>
                   <details>
                     <summary>About this selection</summary>
-                    <p>{category.note}</p>
+                    <p>
+                      {orders && category.slug === "speakers"
+                        ? "The photographed Flip 3 is an older model."
+                        : category.note}
+                    </p>
                     <a href={`#credit-${category.credit}`}>Photograph source and license</a>
                   </details>
                 </>
@@ -311,8 +324,9 @@ export default async function Home() {
           </Link>
         )}
         <p className="collection-disclaimer">
-          A working frontend demonstration using photographed example models, including older
-          products. Prices are for display only; no purchases or payments are processed.
+          {orders
+            ? "Our collection includes older models. Review availability and prices at checkout."
+            : "A working frontend demonstration using photographed example models, including older products. Prices are for display only; no purchases or payments are processed."}
         </p>
       </section>
 

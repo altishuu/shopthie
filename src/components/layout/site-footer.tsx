@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { assetCredits } from "@/data/asset-credits";
+import { ordersEnabled } from "@/modules/orders/server";
 
 export function SiteFooter() {
   return (
@@ -18,8 +19,8 @@ export function SiteFooter() {
           <p>
             Technology, thoughtfully chosen.
             <br />
-            An independent frontend demonstration. No manufacturer affiliation or authorized
-            reseller status is claimed.
+            {ordersEnabled() ? "Independent store." : "An independent frontend demonstration."} No
+            manufacturer affiliation or authorized reseller status is claimed.
           </p>
         </div>
         <details id="credits" className="credits">
@@ -47,7 +48,10 @@ export function SiteFooter() {
         <div className="footer-bottom">
           <span>© Shopthie. A considered collection.</span>
           <span>
-            Demo prices. No purchases or payments. <a href="#credits">Image and font credits</a>
+            {ordersEnabled()
+              ? "Pay on delivery. No online payment."
+              : "Demo prices. No purchases or payments."}{" "}
+            <a href="#credits">Image and font credits</a>
           </span>
         </div>
       </div>

@@ -18,7 +18,17 @@ function reason(value: unknown): value is Reason {
   return typeof value === "string" && Object.hasOwn(reasons, value);
 }
 const maxCount = 999999;
-type Entry = { revision: number; quantity: number; reason: Reason; time: string };
+export const historyReasons = {
+  ...reasons,
+  order_placed: "Customer order",
+  order_cancelled: "Customer cancellation",
+};
+type Entry = {
+  revision: number;
+  quantity: number;
+  reason: keyof typeof historyReasons;
+  time: string;
+};
 export type InventoryRow = {
   id: string;
   variant: string;
@@ -63,7 +73,11 @@ export function decodeInventory(input: unknown): InventoryRow[] | null {
     for (const event of history) {
       if (
         !record(event, ["quantity", "revision", "reason", "recorded_at"]) ||
-        !reason(event.reason) ||
+        !(
+          reason(event.reason) ||
+          event.reason === "order_placed" ||
+          event.reason === "order_cancelled"
+        ) ||
         !safeInteger(event.quantity, maxCount) ||
         event.revision !== revision - entries.length ||
         (!entries.length && event.quantity !== quantity) ||

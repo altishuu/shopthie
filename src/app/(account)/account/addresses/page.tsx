@@ -41,7 +41,7 @@ async function AddressesContent() {
             <p className="address-help">
               Country and region choices are reference data, not address verification. Coverage may
               be incomplete. Saving an address does not confirm deliverability or shipping
-              availability; demo checkout is not connected to these addresses.
+              availability. Where ordering is enabled, confirm your address at checkout.
             </p>
             <p className="address-help address-credits">
               Geography: <a href="https://www.geonames.org/">GeoNames</a> and{" "}

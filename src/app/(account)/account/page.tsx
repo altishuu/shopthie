@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Heart, MapPin, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowUpRight, Heart, MapPin, Package, ShieldCheck, UserRound } from "lucide-react";
+import { ordersEnabled } from "@/modules/orders/server";
 import { redirect } from "next/navigation";
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import { IdentityShell, PrivateSettings } from "@/modules/identity/components/identity-shell";
@@ -95,6 +96,16 @@ async function AccountContent() {
             <h2 id="personal-controls">Personal details &amp; privacy</h2>
             {[
               ...personalControls,
+              ...(identity.actor.role === "customer" && ordersEnabled()
+                ? [
+                    {
+                      href: "/checkout",
+                      label: "Your orders",
+                      detail: "View receipts or cancel an order.",
+                      icon: Package,
+                    },
+                  ]
+                : []),
               ...(identity.actor.role === "customer" && accountWishlistEnabled()
                 ? [
                     {
