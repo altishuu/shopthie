@@ -109,4 +109,11 @@ test("current task distinguishes the page from nested Products sections and neve
     adminTaskLinks("/admin/products/drafts", []).map((entry) => entry.current),
     [undefined],
   );
+  const orders = { href: "/admin/orders", label: "Order fulfillment" } as const;
+  assert.deepEqual(
+    adminTaskLinks("/admin/orders/00000000-0000-4000-8000-000000000001", [orders]).map(
+      (entry) => entry.current,
+    ),
+    [undefined, "location"],
+  );
 });

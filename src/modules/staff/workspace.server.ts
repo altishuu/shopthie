@@ -4,7 +4,7 @@ import { getStaffPageState } from "@/modules/staff/server";
 import { getCustomerLookupPageState } from "@/modules/customer-lookup/server";
 import { getAuditViewPageState } from "@/modules/audit-view/server";
 import { getStaffManagementPageState } from "@/modules/staff-management/server";
-import { catalogMode, readCatalogEditor } from "@/modules/product-catalog/server";
+import { catalogMode, liveInventory, readCatalogEditor } from "@/modules/product-catalog/server";
 import { getProductDraftAccess } from "@/modules/product-catalog/drafts.server";
 import { getWorkPageState } from "@/modules/work/server";
 import { delegatedDraftTask, readAdminTasks } from "./workspace-tasks";
@@ -24,7 +24,9 @@ export const readScopedCatalogAccess = cache(async () => {
   return state.status === "ready" &&
     state.entry.role === "admin" &&
     state.entry.subject === staff.entry.subject &&
-    Object.keys(state.entry.grants).some((scope) => scope !== "scheduling")
+    Object.keys(state.entry.grants).some(
+      (scope) => scope !== "scheduling" && scope !== "fulfillment",
+    )
     ? state.entry
     : null;
 });
@@ -42,6 +44,17 @@ export const getAdminWorkspace = cache(async () => {
       return state.status === "ready" &&
         state.entry.role === "admin" &&
         state.entry.grants.scheduling
+        ? { status: "ready", subject: state.entry.subject }
+        : { status: "denied" };
+    },
+    fulfillment: async () => {
+      if (!liveInventory() || process.env.SHOPTHIE_ORDERS !== "1") return { status: "denied" };
+      if (staff.status === "ready" && staff.entry.role === "owner")
+        return readWorkspaceManagement();
+      const state = await readWork();
+      return state.status === "ready" &&
+        state.entry.role === "admin" &&
+        state.entry.grants.fulfillment
         ? { status: "ready", subject: state.entry.subject }
         : { status: "denied" };
     },

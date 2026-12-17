@@ -18,12 +18,23 @@ export type Place = {
 };
 export type Cancel = { session: string; id: string };
 type Destination = { id: string; text: string };
+export type OrderStatus =
+  "placed" | "processing" | "packed" | "out_for_delivery" | "delivered" | "cancelled" | "returned";
+const orderStatuses = [
+  "placed",
+  "processing",
+  "packed",
+  "out_for_delivery",
+  "delivered",
+  "cancelled",
+  "returned",
+] as const;
 export type Receipt = {
   id: string;
   key: string;
   placedAt: string;
   cancelledAt: string | null;
-  status: "placed" | "cancelled";
+  status: OrderStatus;
   delivery: Destination;
   lines: OrderLine[];
   totalMinor: number;
@@ -48,7 +59,7 @@ export type OrderResult =
 export function uuid(v: unknown): v is string {
   return typeof v === "string" && staffSubjectPattern.test(v);
 }
-function validLines(lines: unknown): lines is OrderLine[] {
+export function validOrderLines(lines: unknown): lines is OrderLine[] {
   if (!Array.isArray(lines) || lines.length < 1 || lines.length > 100) return false;
   const seen = new Set<string>();
   for (const l of lines) {
@@ -79,7 +90,7 @@ export function validCommand(v: unknown): v is Place | Cancel {
     revision(v.revision) &&
     v.revision > 0 &&
     v.payment === "pay_on_delivery" &&
-    validLines(v.lines)
+    validOrderLines(v.lines)
   );
 }
 function destination(a: SavedAddress, getCountry: GeographyLookup): Destination {
@@ -130,10 +141,10 @@ export function validSnapshot(data: unknown): data is Orders {
       keys.has(row.key) ||
       !date(row.placedAt) ||
       !validDestination(row.delivery) ||
-      (row.status === "placed"
-        ? row.cancelledAt !== null
-        : row.status !== "cancelled" || !date(row.cancelledAt)) ||
-      !validLines(row.lines) ||
+      typeof row.status !== "string" ||
+      !orderStatuses.includes(row.status as OrderStatus) ||
+      (row.status === "cancelled" ? !date(row.cancelledAt) : row.cancelledAt !== null) ||
+      !validOrderLines(row.lines) ||
       row.totalMinor !== row.lines.reduce((n, l) => n + l.quantity * l.unitMinor, 0)
     )
       return false;
@@ -180,7 +191,7 @@ export function decodeOrders(data: unknown, getCountry: GeographyLookup): Orders
     orders.push({
       id: row.id,
       key: row.key,
-      status: row.status,
+      status: row.status as OrderStatus,
       placedAt: row.placedAt,
       cancelledAt: row.cancelledAt,
       delivery: destination(ship.book.addresses[0], getCountry),

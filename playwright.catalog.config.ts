@@ -11,6 +11,7 @@ export default defineConfig({
     "live-inventory.spec.ts",
     "procurement.spec.ts",
     "orders.spec.ts",
+    "fulfillment.spec.ts",
     "settings.spec.ts",
   ],
   outputDir: "playwright/.cache/catalog-managed",

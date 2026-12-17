@@ -22,6 +22,7 @@ export const historyReasons = {
   ...reasons,
   order_placed: "Customer order",
   order_cancelled: "Customer cancellation",
+  order_returned: "Customer return",
 };
 type Entry = {
   revision: number;
@@ -76,7 +77,8 @@ export function decodeInventory(input: unknown): InventoryRow[] | null {
         !(
           reason(event.reason) ||
           event.reason === "order_placed" ||
-          event.reason === "order_cancelled"
+          event.reason === "order_cancelled" ||
+          event.reason === "order_returned"
         ) ||
         !safeInteger(event.quantity, maxCount) ||
         event.revision !== revision - entries.length ||

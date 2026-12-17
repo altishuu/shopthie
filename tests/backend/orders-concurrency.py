@@ -63,6 +63,33 @@ def experiment():
     r.check('no rollback residue', r.ok('select array_agg(quantity order by revision) from shopthie_private.inventory_adjustments') == '{1,0,1,0}')
     r.check('no duplicate audit', r.ok("select count(*) from shopthie_private.audit_events where event_type like 'order.%'") == '3')
 
+    r.ok("update shopthie_private.app_modules set enabled=true where id='fulfillment'")
+
+    def prepare():
+        oid = r.ok("select id from shopthie_private.customer_orders where status='placed'")
+        task = r.ok(f"select id from shopthie_private.order_fulfillment_tasks where order_id='{oid}'")
+        args = f"'{r.uid(2001)}',0,'{oid}','{task}'"
+        r.ok(staff.owner_call(f"select public.shopthie_fulfillment_claim('{r.uid(2001)}',0,'{task}','claim');"))
+        for step in ('processing', 'packed'):
+            r.ok(staff.owner_call(f"select public.shopthie_fulfillment_transition({args},'{step}','{step}');"))
+        return args, staff.bootstrap.actor() + f"select coalesce(result->>'status',result#>>'{{}}') from (select public.shopthie_fulfillment_transition({args},'out_for_delivery','ship') result) q;"
+
+    args, dispatch = prepare()
+    oid = r.ok("select id from shopthie_private.customer_orders where status='packed'")
+    cancel = staff.bootstrap.actor(92, 'aal1') + f"select public.shopthie_order_cancel('{r.uid(2092)}','{oid}')#>>'{{}}';"
+    race(cancel, dispatch, 'conflict')
+    r.check('cancel wins once', r.ok(f"select count(*) from shopthie_private.inventory_adjustments where order_id='{oid}' and reason='order_cancelled'") == '1')
+    r.ok('begin; ' + place(92, 904) + ' commit;')
+    args, dispatch = prepare()
+    new_oid = r.ok("select id from shopthie_private.customer_orders where status='packed'")
+    race(dispatch, cancel.replace(oid, new_oid), 'unavailable')
+    for operation, expected in [('fulfillment_collect', 'delivered'), ('order_return_refund', 'returned')]:
+        retry = staff.bootstrap.actor() + f"select public.shopthie_{operation}({args},'retry')->>'status';"
+        race(retry, retry, expected)
+    r.check('one collection, return and refund', r.ok(f"select array_agg(kind order by kind) from shopthie_private.order_transactions where order_id='{new_oid}'") == '{collection,refund,return,sale}')
+    r.check('exactly one restock, no cancellation', r.ok(f"select array_agg(reason order by revision) from shopthie_private.inventory_adjustments where order_id='{new_oid}'") == '{order_placed,order_returned}')
+    r.check('no repeated audit', r.ok(f"select count(*) from shopthie_private.audit_events where target_id='{new_oid}' and event_type in ('order.collect','order.return','order.refund')") == '3')
+
 
 if __name__ == '__main__':
     r.FIXTURE_ROOT = 'supabase_admin'

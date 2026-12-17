@@ -10,6 +10,7 @@ export const adminScopes = [
   "inventory",
   "procurement",
   "scheduling",
+  "fulfillment",
 ] as const;
 export type Scope = "employment" | (typeof adminScopes)[number];
 export type WorkAccess = {

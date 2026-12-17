@@ -193,12 +193,9 @@ function Panel({ initial, onDenied }: { initial: Orders; onDenied: () => void })
       }
       setSnapshot(next.snapshot);
       setOpened(receipt.id);
-      if ("key" in command && receipt.status === "placed") settle(receipt);
-      setMessage(
-        receipt.status === "placed"
-          ? "Order placed. Pay on delivery."
-          : "Order cancelled. Nothing is due.",
-      );
+      // Fulfillment can advance between placement and this verified read.
+      if ("key" in command && receipt.status !== "cancelled") settle(receipt);
+      setMessage(receiptMessage[receipt.status]);
       router.refresh();
     } catch {
       if (!signal.aborted) setMessage(failed.unknown);
@@ -384,6 +381,24 @@ function Summary({ lines }: { lines: OrderLine[] }) {
     </div>
   );
 }
+const receiptMessage: Record<Receipt["status"], string> = {
+  placed: "Order placed. Pay on delivery.",
+  processing: "Order is processing. Pay on delivery.",
+  packed: "Order packed. Pay on delivery.",
+  out_for_delivery: "Order out for delivery. Pay on delivery.",
+  delivered: "Order delivered. Payment collected on delivery.",
+  returned: "Order returned. Refund recorded; no online transfer was made.",
+  cancelled: "Order cancelled. Nothing is due.",
+};
+const statusLabel: Record<Receipt["status"], string> = {
+  placed: "Placed",
+  processing: "Processing",
+  packed: "Packed",
+  out_for_delivery: "Out for delivery",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+  returned: "Returned",
+};
 function OrderDetail({
   order,
   open,
@@ -410,7 +425,7 @@ function OrderDetail({
       }}
     >
       <summary>
-        {order.status === "placed" ? "Placed" : "Cancelled"} · {order.placedAt.slice(0, 10)} ·{" "}
+        {statusLabel[order.status]} · {order.placedAt.slice(0, 10)} ·{" "}
         {formatMoney(order.totalMinor)}
       </summary>
       <p>Order {order.id}</p>
@@ -418,10 +433,14 @@ function OrderDetail({
       <p>
         {order.cancelledAt
           ? `Cancelled ${order.cancelledAt.slice(0, 10)} · Nothing due`
-          : "Pay on delivery · No online payment taken"}
+          : order.status === "returned"
+            ? "Returned · Refund recorded; no online transfer was made"
+            : order.status === "delivered"
+              ? "Delivered · Pay on delivery collection recorded"
+              : "Pay on delivery · No online payment taken"}
       </p>
       <Summary lines={order.lines} />
-      {order.status === "placed" &&
+      {["placed", "processing", "packed"].includes(order.status) &&
         (confirm ? (
           <>
             <button ref={confirmButton} className="pill-link" disabled={disabled} onClick={cancel}>

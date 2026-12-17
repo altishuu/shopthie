@@ -79,6 +79,10 @@ export async function AdminOverviewTasks() {
       group: "Team",
       description: "Schedule shifts, assign tasks and review attendance.",
     },
+    "/admin/orders": {
+      group: "Fulfillment",
+      description: "Work assigned orders through delivery and record pay-on-delivery outcomes.",
+    },
     "/admin/products/drafts": {
       group: "Catalog",
       description: "Prepare private drafts for Owner review.",

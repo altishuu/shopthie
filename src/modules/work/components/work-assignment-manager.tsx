@@ -20,6 +20,10 @@ const permissions: Record<Scope, [string, string]> = {
     "Manage private supplier records, sourcing, purchase orders and receipts.",
   ],
   scheduling: ["Scheduling", "Schedule Staff, assign tasks and review or correct attendance."],
+  fulfillment: [
+    "Order fulfillment",
+    "Work only the customer orders assigned to you, record delivery and handle returns.",
+  ],
 };
 export function WorkAssignmentManager({
   subject,
