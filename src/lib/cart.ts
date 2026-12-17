@@ -6,8 +6,27 @@ export type CartLine = { productId: string; variantId: string; quantity: number 
 export type CommerceState = { cart: CartLine[]; wishlist: string[] };
 export type CommerceProduct = {
   id: string;
-  variants: Pick<Product["variants"][number], "id" | "demoStock">[];
+  variants: Pick<Product["variants"][number], "id" | "demoStock" | "availableStock">[];
 };
+export function optionLimit(option: CommerceProduct["variants"][number] | undefined) {
+  return option?.availableStock ?? option?.demoStock ?? 0;
+}
+export type BagLine = CartLine & { savedQuantity: number };
+export function projectBag(saved: CartLine[], products: readonly CommerceProduct[]) {
+  const lines: BagLine[] = [];
+  for (const line of saved) {
+    const option = products
+      .find((p) => p.id === line.productId)
+      ?.variants.find((v) => v.id === line.variantId);
+    if (!option) continue;
+    lines.push({
+      ...line,
+      savedQuantity: line.quantity,
+      quantity: Math.min(line.quantity, optionLimit(option)),
+    });
+  }
+  return lines;
+}
 export type CommerceAction =
   | ({ type: "add" } & CartLine)
   | ({ type: "quantity" } & CartLine)
@@ -110,8 +129,7 @@ export function parseCommerce(
 export function cartSubtotal(cart: CartLine[], products: Product[]): number {
   return cart.reduce((total, line) => {
     const product = products.find((product) => product.id === line.productId);
-    const stock =
-      product?.variants.find((variant) => variant.id === line.variantId)?.demoStock ?? 0;
+    const stock = optionLimit(product?.variants.find((variant) => variant.id === line.variantId));
     if (
       !product ||
       !Number.isSafeInteger(stock) ||
@@ -160,16 +178,17 @@ export function commerceReducer(
     const existing = state.cart.find(
       (line) => line.productId === action.productId && line.variantId === action.variantId,
     );
-    const stock = products
-      .find((product) => product.id === action.productId)
-      ?.variants.find((variant) => variant.id === action.variantId)?.demoStock;
+    const stock = optionLimit(
+      products
+        .find((product) => product.id === action.productId)
+        ?.variants.find((variant) => variant.id === action.variantId),
+    );
     if (
       !existing ||
       !Number.isSafeInteger(existing.quantity) ||
       existing.quantity < 1 ||
       !Number.isSafeInteger(action.delta) ||
       action.delta === 0 ||
-      stock === undefined ||
       !Number.isSafeInteger(stock) ||
       stock < 1
     )
@@ -181,6 +200,9 @@ export function commerceReducer(
       action.delta > 0
         ? current + Math.min(action.delta, stock - current)
         : Math.max(1, current + action.delta);
+    // A queued step can become a no-op after a stock refresh. It must not
+    // replace a larger saved intent with the newly clipped display value.
+    if (quantity === current) return state;
     return commerceReducer(
       state,
       { type: "quantity", productId: action.productId, variantId: action.variantId, quantity },
@@ -188,10 +210,11 @@ export function commerceReducer(
     );
   }
   if (action.type === "add" || action.type === "quantity") {
-    const stock =
+    const stock = optionLimit(
       products
         .find((product) => product.id === action.productId)
-        ?.variants.find((variant) => variant.id === action.variantId)?.demoStock ?? 0;
+        ?.variants.find((variant) => variant.id === action.variantId),
+    );
     if (
       !Number.isSafeInteger(action.quantity) ||
       action.quantity < 1 ||
@@ -203,6 +226,7 @@ export function commerceReducer(
       (line) => line.productId === action.productId && line.variantId === action.variantId,
     );
     if (action.type === "quantity" && !existing) return state;
+    if (action.type === "add" && existing && existing.quantity >= stock) return state;
     const next = {
       productId: action.productId,
       variantId: action.variantId,

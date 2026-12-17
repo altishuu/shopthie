@@ -10,7 +10,11 @@ import { CommerceOverlays } from "@/components/cart/commerce-overlays";
 import { MotionExperience } from "@/providers/motion-experience";
 import { bootVeilCss, noScriptBootFallback } from "@/lib/boot-veil";
 import { products } from "@/data/products";
-import { catalogMode, readStorefrontCatalog } from "@/modules/product-catalog/server";
+import {
+  catalogMode,
+  liveInventory,
+  readStorefrontCatalog,
+} from "@/modules/product-catalog/server";
 import "lenis/dist/lenis.css";
 import "./commerce.css";
 import "./motion.css";
@@ -49,7 +53,12 @@ export default async function StoreLayout({
     <>
       <style id="shopthie-boot-style">{bootVeilCss}</style>
       <noscript dangerouslySetInnerHTML={noScriptBootFallback} />
-      <CommerceProvider catalog={catalog} commerceProducts={commerceProducts} managed={managed}>
+      <CommerceProvider
+        catalog={catalog}
+        commerceProducts={commerceProducts}
+        managed={managed}
+        live={liveInventory()}
+      >
         {catalogUpdate}
         {managed && <ManagedCatalogHistory />}
         {enabled ? <StoreWishlist initialGuest={initialGuest}>{store}</StoreWishlist> : store}

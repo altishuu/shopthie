@@ -19,7 +19,8 @@ await change(db);
 await db.exec("reset role");
 const customer = "00000000-0000-4000-8000-000000000099";
 const wishlistFixture = process.env.SHOPTHIE_WISHLIST_BROWSER_TEST === "1";
-const workspaceFixture = process.env.SHOPTHIE_WORKSPACE_BROWSER_TEST === "1";
+const inventoryFixture = process.env.SHOPTHIE_INVENTORY_BROWSER_TEST === "1";
+const workspaceFixture = inventoryFixture || process.env.SHOPTHIE_WORKSPACE_BROWSER_TEST === "1";
 const wishlistOther = "00000000-0000-4000-8000-000000000098";
 const pendingShopper = "00000000-0000-4000-8000-000000000097";
 const pendingFactor = "00000000-0000-4000-8000-000000000096";
@@ -88,9 +89,12 @@ if (workspaceFixture) {
     "20261216153100_work_catalog.sql",
     "20261217055900_shift_access.sql",
     "20261217060000_shifts.sql",
+    "20261217081000_inventory.sql",
   ]) {
     await db.exec(await readFile(new URL(file, directory), "utf8"));
   }
+  if (inventoryFixture)
+    await db.exec("update shopthie_private.app_modules set enabled=true where id='inventory'");
   await provision(db, employee);
   await db.query("update auth.users set email_confirmed_at=now() where id=$1", [employee]);
   await db.query("insert into auth.mfa_factors(id,user_id,status) values ($1,$2,'verified')", [
@@ -241,6 +245,12 @@ const rpc = new Map([
 let queue: Promise<unknown> = Promise.resolve();
 const workspaceRpc = new Map<string, string[]>([
   ["shopthie_work_access", []],
+  ["shopthie_inventory_snapshot", []],
+  ["shopthie_inventory_editor", ["p_session", "p_generation"]],
+  [
+    "shopthie_inventory_adjust",
+    ["p_session", "p_generation", "p_id", "p_variant", "p_revision", "p_quantity", "p_reason"],
+  ],
   ["shopthie_shift_week", ["p_session", "p_generation", "p_day"]],
   ["shopthie_shift_change", ["p_session", "p_generation", "p_command"]],
   ["shopthie_work_target", ["p_username", "p_reason"]],
@@ -303,6 +313,7 @@ createServer(async (req, res) => {
         truncate shopthie_private.catalog_audit, shopthie_private.catalog_hidden_products, shopthie_private.catalog_spec_omissions;
         truncate shopthie_private.catalog_product_images;
         truncate shopthie_private.catalog_product_entries${workspaceFixture ? ", shopthie_private.catalog_draft_audit" : ""};
+        ${workspaceFixture ? "truncate shopthie_private.inventory_adjustments;" : ""}
         delete from shopthie_private.catalog_products p where not exists (select 1 from pg_temp.catalog_seed s where s.id = p.id);
         ${wishlistFixture ? "truncate shopthie_private.account_wishlists;" : ""}
         ${workspaceFixture ? "truncate shopthie_private.work_grants,shopthie_private.shifts,shopthie_private.shift_audit;" : ""}
@@ -393,11 +404,15 @@ createServer(async (req, res) => {
     : rpc.get(name);
   if (!path.startsWith("/rest/v1/rpc/") || !sql)
     return send(404, { message: "TEST: unknown endpoint" });
-  const isSnapshot = name === "shopthie_catalog_snapshot_v3";
+  const isSnapshot =
+    name === "shopthie_catalog_snapshot_v3" || name === "shopthie_inventory_snapshot";
   const isFeaturedOrder = name === "shopthie_featured_collections";
   if (name.startsWith("shopthie_featured_collections") && !featuredAvailable)
     return send(503, { message: "TEST: featured provider detail must not render" });
-  if (name === "shopthie_catalog_editor_v3" && !editorAvailable)
+  if (
+    ["shopthie_catalog_editor_v3", "shopthie_inventory_editor"].includes(name) &&
+    !editorAvailable
+  )
     return send(503, { message: "TEST: private provider detail must not render" });
   if (
     !staffToolsAvailable &&

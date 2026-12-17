@@ -70,6 +70,7 @@ function pages(staff: unknown) {
   });
   const chrome = load("src/modules/staff/admin-workspace.tsx", {
     ...commonMocks,
+    "@/modules/product-catalog/server": { liveInventory: () => false },
     "@/modules/identity/components/identity-shell": shell,
     "./workspace-tasks": { adminTaskLinks },
     "./workspace.server": workspace,

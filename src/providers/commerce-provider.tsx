@@ -15,6 +15,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Product } from "@/types/product";
 import {
   initialCommerceState,
+  projectBag,
+  type BagLine,
   type CommerceAction,
   type CommerceProduct,
   type CommerceState,
@@ -55,6 +57,7 @@ type CommerceContextValue = Store & {
   products: Product[];
   catalogAvailable: boolean;
   retainedBag: boolean;
+  bagLines: BagLine[];
   retainedWishlist: boolean;
 
   // Mutations always commit; this optional UI continuation belongs only to the
@@ -110,11 +113,13 @@ export function CommerceProvider({
   catalog: initialCatalog,
   commerceProducts: initialCommerceProducts,
   managed = false,
+  live = false,
   children,
 }: {
   catalog: Product[] | null;
   commerceProducts: CommerceProduct[];
   managed?: boolean;
+  live?: boolean;
   children: React.ReactNode;
 }) {
   const [catalog, setCatalog] = useState(initialCatalog);
@@ -197,9 +202,13 @@ export function CommerceProvider({
     const controller = createCommercePersistence({
       // The original IDs are always known. Newly published products can
       // become available during navigation without replacing the controller.
-      products: managed
-        ? () => [...commerceProducts, ...(currentCatalog.current ?? [])]
-        : commerceProducts,
+      // In live mode decode Standard IDs through preserveAuthored's stable
+      // five-unit registry, even during an outage or a zero-stock snapshot.
+      products:
+        managed && !live
+          ? () => [...commerceProducts, ...(currentCatalog.current ?? [])]
+          : commerceProducts,
+      activeProducts: live ? () => currentCatalog.current ?? [] : undefined,
       preserveAuthored: managed,
       storage: {
         read: () => localStorage.getItem(COMMERCE_STORAGE_KEY),
@@ -227,7 +236,7 @@ export function CommerceProvider({
       window.removeEventListener("storage", sync);
       window.removeEventListener("popstate", closeOverlay);
     };
-  }, [closeOverlay, cancelUI, commerceProducts, managed]);
+  }, [closeOverlay, cancelUI, commerceProducts, managed, live]);
 
   const send = (action: CommerceAction, onCommit?: (change: Change) => void) => {
     const controller = persistence.current;
@@ -285,7 +294,11 @@ export function CommerceProvider({
           cart.find((line) => line.productId === productId && line.variantId === variantId)
             ?.quantity ?? 0;
         if (quantityOf(state.cart) <= quantityOf(before.cart)) {
-          notify("You’ve reached this option’s demo quantity limit.");
+          notify(
+            live
+              ? "No more units can be added for this option."
+              : "You’ve reached this option’s demo quantity limit.",
+          );
           return;
         }
         notify(`${product.name} added to your demo bag.`);
@@ -298,7 +311,8 @@ export function CommerceProvider({
 
   // Project display state only. The persistence controller always keeps the full saved IDs.
   const visibleIds = new Set(products.map(({ id }) => id));
-  const cart = store.state.cart.filter(({ productId }) => visibleIds.has(productId));
+  const bagLines = projectBag(store.state.cart, products);
+  const cart = bagLines.filter((line) => line.quantity > 0);
   const wishlist = store.state.wishlist.filter((id) => visibleIds.has(id));
   return (
     <CommerceContext
@@ -307,7 +321,8 @@ export function CommerceProvider({
         state: { cart, wishlist },
         products,
         catalogAvailable: catalog !== null,
-        retainedBag: catalog !== null && cart.length !== store.state.cart.length,
+        bagLines,
+        retainedBag: catalog !== null && bagLines.length !== store.state.cart.length,
         retainedWishlist: catalog !== null && wishlist.length !== store.state.wishlist.length,
 
         overlay,

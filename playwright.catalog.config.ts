@@ -8,6 +8,7 @@ export default defineConfig({
     "account-wishlist.spec.ts",
     "workspaces.spec.ts",
     "work-access.spec.ts",
+    "live-inventory.spec.ts",
     "settings.spec.ts",
   ],
   outputDir: "playwright/.cache/catalog-managed",
@@ -41,6 +42,8 @@ export default defineConfig({
             ? "fixture"
             : "managed",
         SHOPTHIE_ACCOUNT_WISHLIST: process.env.SHOPTHIE_WISHLIST_BROWSER_TEST ?? "0",
+        SHOPTHIE_INVENTORY_MODE:
+          process.env.SHOPTHIE_INVENTORY_BROWSER_TEST === "1" ? "live" : "demo",
       },
     },
   ],

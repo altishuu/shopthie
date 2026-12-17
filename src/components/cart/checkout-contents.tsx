@@ -11,7 +11,8 @@ import { useCommerce } from "@/providers/commerce-provider";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export function CheckoutContents() {
-  const { state, ready, products, catalogAvailable, retainedBag } = useCommerce();
+  const { state, ready, products, catalogAvailable, retainedBag, bagLines } = useCommerce();
+  const limited = bagLines.some((line) => line.savedQuantity > line.quantity);
   const [complete, setComplete] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -52,10 +53,14 @@ export function CheckoutContents() {
       ) : !state.cart.length ? (
         <EmptyState
           title="Nothing to preview yet."
+          action={limited ? "Return to your bag" : undefined}
+          href={limited ? "/cart" : undefined}
           description={
-            retainedBag
-              ? "Hidden items remain saved but cannot be included in this preview."
-              : "Choose a product for your bag to explore the checkout demonstration. No purchase will be made."
+            limited
+              ? "Out-of-stock items are still saved. Return to your bag to remove them."
+              : retainedBag
+                ? "Hidden items remain saved but cannot be included in this preview."
+                : "Choose a product for your bag to explore the checkout demonstration. No purchase will be made."
           }
         />
       ) : (
@@ -84,6 +89,11 @@ export function CheckoutContents() {
           </section>
           <section className="checkout-summary" aria-labelledby="checkout-summary-title">
             <h2 id="checkout-summary-title">Your demo collection</h2>
+            {limited && (
+              <p className="demo-notice">
+                Only available quantities are shown. The rest remain saved in your bag.
+              </p>
+            )}
             {retainedBag && (
               <p className="demo-notice">Hidden items remain saved but are not counted.</p>
             )}
@@ -115,7 +125,7 @@ export function CheckoutContents() {
               </div>
             </dl>
             <p className="demo-notice">
-              All values are simulated. This is not an invoice or an order confirmation.
+              Demo prices. No stock is reserved. This is not an invoice or an order confirmation.
             </p>
           </section>
         </div>

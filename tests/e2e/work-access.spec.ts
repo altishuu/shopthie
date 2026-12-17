@@ -457,6 +457,81 @@ test("two grants remain independent across saves and partial revocation (seed 50
     await owner.close();
   }
 });
+test("Live inventory: assigned Admin counts, reissue rejects a pending adjustment and Back renews access", async ({
+  page,
+  browser,
+}) => {
+  test.skip(
+    process.env.SHOPTHIE_INVENTORY_BROWSER_TEST !== "1",
+    "Requires opt-in inventory fixture",
+  );
+  const owner = await browser.newPage({ reducedMotion: "reduce" });
+  const release = Promise.withResolvers<void>();
+  const path = "/admin/products/inventory";
+  const quantity = page.getByLabel("Counted balance");
+  const choose = () =>
+    page.getByLabel("Product and option").selectOption("google-pixel-8:google-pixel-8-256gb");
+  try {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await signIn(owner, "owner");
+    await signIn(page, "admin");
+    await assign(owner, "Inventory", true);
+    await page.bringToFront();
+    await page.goto("/admin/products");
+    await page
+      .getByRole("region", { name: "Inventory", exact: true })
+      .getByRole("link", { name: "Manage inventory" })
+      .press("Enter");
+    await expect(page).toHaveURL(path);
+    await choose();
+    await expect(quantity).toHaveValue("0");
+    await quantity.fill("57");
+    await page.getByLabel("Adjustment reason").selectOption("received");
+    await page.getByRole("button", { name: "Save count" }).press("Enter");
+    await expect(page.getByText("Inventory saved.")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Recent adjustments" })).toContainText("57 units");
+    await fits(page);
+    await quantity.fill("762345");
+    await page.getByLabel("Adjustment reason").selectOption("correction");
+    let held = false;
+    await page.route("**/admin/products/inventory", async (route) => {
+      if (route.request().method() === "POST" && route.request().postData()?.includes("762345")) {
+        held = true;
+        await release.promise;
+      }
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Save count" }).press("Enter");
+    await expect.poll(() => held).toBe(true);
+    await assign(owner, "Inventory", false);
+    await assign(owner, "Inventory", true);
+    release.resolve();
+    await expect(
+      page.locator('main [role="alert"]').filter({ hasText: "Access changed" }),
+    ).toHaveCount(1);
+    await page.bringToFront();
+    await page.goto(path);
+    await choose();
+    await expect(quantity).toHaveValue("57");
+    await page
+      .getByRole("navigation", { name: "Admin tasks" })
+      .getByRole("link", { name: "Overview" })
+      .press("Enter");
+    await expect(page).toHaveURL(/\/admin$/);
+    await assign(owner, "Inventory", false);
+    await page.bringToFront();
+    await page.goBack();
+    await expect(page).toHaveURL(path);
+    await expect(
+      page.getByRole("region", { name: "Inventory", exact: true }).getByRole("alert"),
+    ).toContainText("not available");
+    await expect(quantity).toHaveCount(0);
+    await expect(page.getByText(/57 units/)).toHaveCount(0);
+  } finally {
+    release.resolve();
+    await owner.close();
+  }
+});
 test("A revoked assignment cannot be restored by browser Back", async ({ page, browser }) => {
   const owner = await browser.newPage({ reducedMotion: "reduce" });
   try {
@@ -789,6 +864,9 @@ for (const scope of scopes)
       await expect(page.getByRole("heading", { name: "Product editor" })).toHaveCount(0);
       if (scope === "Inventory") {
         await expect(panel).toContainText("Inventory permission active");
+        await expect(panel.getByRole("link", { name: "Manage inventory" })).toHaveCount(
+          process.env.SHOPTHIE_INVENTORY_BROWSER_TEST === "1" ? 1 : 0,
+        );
         await expect(panel.locator("button,input,select")).toHaveCount(0);
       } else {
         if (scope === "Publishing") {

@@ -194,6 +194,48 @@ export function applyCatalog(rows: CatalogSnapshotRow[]): Product[] {
   return effective;
 }
 
+// Keep the v3 display contract intact. An incomplete option map invalidates
+// the entire live read, rather than substituting any fixture or draft quantity.
+export function readInventorySnapshot(data: unknown): Product[] | null {
+  if (!Array.isArray(data)) return null;
+  const availability = new Map<string, Record<string, unknown>>();
+  const display = [];
+  for (const item of data as unknown[]) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    const { stock, ...row } = item as Record<string, unknown>;
+    if (!validProductSlug(row.id)) return null;
+    if (row.hidden === true) {
+      if ("stock" in item) return null;
+    } else {
+      if (!stock || typeof stock !== "object" || Array.isArray(stock)) return null;
+      availability.set(row.id, stock as Record<string, unknown>);
+    }
+    display.push(row);
+  }
+  const rows = readCatalogRows(display, false, true);
+  if (!rows) return null;
+  const catalog = applyCatalog(rows);
+  for (const product of catalog) {
+    const limits = availability.get(product.id);
+    if (!limits || Object.keys(limits).length !== product.variants.length) return null;
+    const variants = [];
+    for (const variant of product.variants) {
+      const availableStock = limits[variant.id];
+      if (!Object.hasOwn(limits, variant.id) || !safeInteger(availableStock, maxDemoStock))
+        return null;
+      variants.push({ ...variant, availableStock });
+    }
+    product.variants = variants;
+    // Remove only the original seed disclaimer, never rewrite authored copy.
+    if (product.description === productsById.get(product.id)?.description)
+      product.description = product.description.replace(
+        "Mock USD price and stock;",
+        "Demo USD price;",
+      );
+  }
+  return catalog;
+}
+
 export function readRevision(raw: string) {
   if (!/^(?:0|[1-9][0-9]{0,9})(?![\s\S])/.test(raw)) return null;
   const revision = Number(raw);

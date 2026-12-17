@@ -17,6 +17,8 @@ export type ProductVariant = {
   imageIndex: number;
   /** A simulated frontend stock limit, never a live inventory claim. */
   demoStock: number;
+  /** Capped storefront allowance, only on a validated live snapshot. */
+  availableStock?: number;
 };
 
 export type Product = {

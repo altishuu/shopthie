@@ -67,7 +67,7 @@ export function ProductStory({ product }: { product: Product }) {
           </dl>
           <p className="pd-story-note">
             Model specifications from our catalog. The photograph is a view of the model, not a
-            guarantee of a particular configuration. Prices and stock are simulated for this demo.
+            guarantee of a particular configuration. Prices are for display only.
           </p>
           <a className="pd-story-purchase" href="#product-purchase">
             <span>Choose your configuration</span>

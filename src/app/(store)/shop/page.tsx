@@ -22,7 +22,7 @@ export default function ShopPage() {
             <br />
             Find the things that fit your everyday.
           </p>
-          <span className="demo-label">Demo catalog · Prices &amp; stock simulated</span>
+          <span className="demo-label">Demo catalog · No purchases</span>
         </div>
         <Link className="text-link" href="/compare" prefetch={false}>
           Compare headphones

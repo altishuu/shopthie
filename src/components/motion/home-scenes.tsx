@@ -152,8 +152,7 @@ export function ConsideredEdit() {
         })}
       </div>
       <p className="hs-demo-note">
-        Editorial selections, including earlier models. Prices and stock are simulated—not live
-        offers.
+        Editorial selections, including earlier models. Display prices are not offers to sell.
       </p>
     </section>
   );

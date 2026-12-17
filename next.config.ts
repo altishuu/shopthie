@@ -4,13 +4,17 @@ import type { NextConfig } from "next";
 // A partially prerendered root would hide browseable content behind a JS reveal.
 const catalogMode = process.env.SHOPTHIE_CATALOG_MODE ?? "fixture";
 const fixtureRendering = catalogMode !== "managed";
+const inventoryMode = process.env.SHOPTHIE_INVENTORY_MODE ?? "demo";
+if (inventoryMode !== "demo" && (inventoryMode !== "live" || fixtureRendering)) {
+  throw new Error("Inventory must be demo, or live with a managed catalog.");
+}
 
 const nextConfig: NextConfig = {
   cacheComponents: fixtureRendering,
   partialPrefetching: fixtureRendering,
   // Freeze the non-secret mode into the artifact so a start-time env change
   // cannot silently switch a managed build back to the fixture catalog.
-  env: { SHOPTHIE_CATALOG_MODE: catalogMode },
+  env: { SHOPTHIE_CATALOG_MODE: catalogMode, SHOPTHIE_INVENTORY_MODE: inventoryMode },
   turbopack: {
     rules: {
       "*.css": {

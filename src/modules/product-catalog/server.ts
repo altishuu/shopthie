@@ -12,6 +12,7 @@ import {
   parseSpecificationEdit,
   parseVisibility,
   readCatalogRows,
+  readInventorySnapshot,
   type CatalogEditorRow,
   type CatalogSaveResult,
 } from "./service";
@@ -25,6 +26,10 @@ export function catalogMode() {
       : "invalid";
 }
 
+export function liveInventory() {
+  return catalogMode() === "managed" && process.env.SHOPTHIE_INVENTORY_MODE === "live";
+}
+
 // Share one snapshot per request across the layout, update slot, and page checks.
 export const readStorefrontCatalog = cache(async () => {
   const mode = catalogMode();
@@ -35,12 +40,14 @@ export const readStorefrontCatalog = cache(async () => {
   if (config.status !== "configured") return null;
   try {
     // No cookie, bearer session, staff call, or service credential is used for guest reads.
-    const response = await fetch(new URL("/rest/v1/rpc/shopthie_catalog_snapshot_v3", config.url), {
+    const rpc = liveInventory() ? "shopthie_inventory_snapshot" : "shopthie_catalog_snapshot_v3";
+    const response = await fetch(new URL(`/rest/v1/rpc/${rpc}`, config.url), {
       headers: { apikey: config.publishableKey, accept: "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(4000),
     });
     if (!response.ok) return null;
+    if (liveInventory()) return readInventorySnapshot(await response.json());
     const rows = readCatalogRows(await response.json(), false, true);
     return rows ? applyCatalog(rows) : null;
   } catch {

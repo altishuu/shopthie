@@ -22,6 +22,8 @@ export type CommerceLocks = {
 
 type Options = {
   products: readonly CommerceProduct[] | (() => readonly CommerceProduct[]);
+  /** Live availability constrains new intents, never decoding of previously saved lines. */
+  activeProducts?: () => readonly CommerceProduct[];
   preserveAuthored?: boolean;
   storage: { read: () => string | null; write: (value: string) => void };
   locks?: CommerceLocks;
@@ -72,7 +74,7 @@ export function createCommercePersistence(options: Options) {
   function commit(action: CommerceAction): Change {
     const products = registry();
     const before = read(products);
-    state = commerceReducer(before, action, products);
+    state = commerceReducer(before, action, options.activeProducts?.() ?? products);
     if (available && serializeCommerce(before) !== serializeCommerce(state)) {
       try {
         options.storage.write(serializeCommerce(state));

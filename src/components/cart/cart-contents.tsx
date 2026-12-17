@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { ArrowRight, Trash2 } from "lucide-react";
 import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
-import { cartCount, cartSubtotal, type CartLine } from "@/lib/cart";
+import { cartCount, cartSubtotal, optionLimit, type BagLine } from "@/lib/cart";
 import { formatMoney } from "@/lib/money";
 import { useCommerce } from "@/providers/commerce-provider";
 import { QuantityControl } from "@/components/ui/quantity-control";
 import { EmptyState } from "@/components/ui/empty-state";
 
-function CartLineRow({ line }: { line: CartLine }) {
+function CartLineRow({ line }: { line: BagLine }) {
   const { send, closeOverlay, products } = useCommerce();
   const product = products.find((item) => item.id === line.productId);
   const variant = product?.variants.find((item) => item.id === line.variantId);
@@ -34,17 +34,25 @@ function CartLineRow({ line }: { line: CartLine }) {
           </Link>
         </h3>
         <p className="cart-variant">{variant.label}</p>
-        <QuantityControl
-          label={`Quantity for ${product.name} (${variant.label})`}
-          value={line.quantity}
-          max={variant.demoStock}
-          onStep={(delta) =>
-            send({ type: "step-quantity", productId: product.id, variantId: variant.id, delta })
-          }
-          onChange={(quantity) =>
-            send({ type: "quantity", productId: product.id, variantId: variant.id, quantity })
-          }
-        />
+        {line.savedQuantity > line.quantity && (
+          <p className="demo-notice">
+            {line.quantity === 0 ? "Out of stock." : `Only ${line.quantity} available.`}{" "}
+            {line.savedQuantity} saved until you edit or remove this option.
+          </p>
+        )}
+        {line.quantity > 0 && (
+          <QuantityControl
+            label={`Quantity for ${product.name} (${variant.label})`}
+            value={line.quantity}
+            max={optionLimit(variant)}
+            onStep={(delta) =>
+              send({ type: "step-quantity", productId: product.id, variantId: variant.id, delta })
+            }
+            onChange={(quantity) =>
+              send({ type: "quantity", productId: product.id, variantId: variant.id, quantity })
+            }
+          />
+        )}
       </div>
       <div className="cart-line-end">
         <strong>{formatMoney(product.priceMinor * line.quantity)}</strong>
@@ -108,7 +116,8 @@ export function CartContents({
     badge.addEventListener("animationcancel", cancel);
     return () => badge.removeEventListener("animationcancel", cancel);
   }, []);
-  const { state, ready, closeOverlay, products, catalogAvailable, retainedBag } = useCommerce();
+  const { state, ready, closeOverlay, products, catalogAvailable, retainedBag, bagLines } =
+    useCommerce();
   if (!catalogAvailable) return <CatalogUnavailable />;
   if (!ready)
     return (
@@ -116,7 +125,7 @@ export function CartContents({
         Restoring your saved bag…
       </p>
     );
-  if (!state.cart.length)
+  if (!bagLines.length)
     return (
       <EmptyState
         title="A little room for something good."
@@ -146,7 +155,7 @@ export function CartContents({
         {retainedBag && (
           <p className="demo-notice">Hidden items remain saved but are not counted.</p>
         )}
-        {state.cart.map((line) => (
+        {bagLines.map((line) => (
           <CartLineRow key={`${line.productId}:${line.variantId}`} line={line} />
         ))}
       </div>
@@ -164,23 +173,23 @@ export function CartContents({
             <dd>Not calculated in this demo</dd>
           </div>
         </dl>
-        <p className="demo-notice">
-          Simulated prices and stock. No purchase, payment, or real order will be submitted.
-        </p>
+        <p className="demo-notice">Demo prices. Nothing is reserved, purchased or paid for here.</p>
         {drawer && (
           <Link className="pill-link" href="/cart" onClick={closeOverlay}>
             View your bag
             <ArrowRight size={16} aria-hidden="true" />
           </Link>
         )}
-        <Link
-          className={`pill-link ${drawer ? "secondary-button" : "accent"}`}
-          href="/checkout"
-          onClick={closeOverlay}
-        >
-          Continue to demo checkout
-          <ArrowRight size={16} aria-hidden="true" />
-        </Link>
+        {count > 0 && (
+          <Link
+            className={`pill-link ${drawer ? "secondary-button" : "accent"}`}
+            href="/checkout"
+            onClick={closeOverlay}
+          >
+            Continue to demo checkout
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        )}
         <Link className="text-link" href="/shop" onClick={closeOverlay}>
           Keep exploring
         </Link>

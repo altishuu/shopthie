@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
+import { liveInventory } from "@/modules/product-catalog/server";
 import "./about.css";
 
 export const metadata: Metadata = {
@@ -124,9 +125,10 @@ export default function AboutPage() {
             A store to explore. Not a place to purchase.
           </p>
           <p>
-            The photographs depict real models, including older examples. All displayed prices and
-            quantities are simulated. This site has no live inventory, payment processing, or
-            manufacturer affiliation.
+            The photographs depict real models, including older examples.{" "}
+            {liveInventory()
+              ? "Prices are for display only. Availability can change and your bag does not reserve stock. This site has no payment processing or manufacturer affiliation."
+              : "All displayed prices and quantities are simulated. This site has no live inventory, payment processing, or manufacturer affiliation."}
           </p>
           <p>
             Your bag and guest wishlist stay in your browser. Eligible shoppers can save favorites

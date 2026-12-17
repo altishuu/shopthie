@@ -122,7 +122,7 @@ export default async function Home() {
           <a className="hero-scroll" href="#introduction">
             <ArrowDown size={14} aria-hidden="true" /> A little further. A little better.
           </a>
-          <span>Demo store · Prices &amp; stock simulated</span>
+          <span>Demo store · No purchases or payments</span>
         </div>
       </section>
 
@@ -312,7 +312,7 @@ export default async function Home() {
         )}
         <p className="collection-disclaimer">
           A working frontend demonstration using photographed example models, including older
-          products. Prices and stock are simulated; no purchases or payments are processed.
+          products. Prices are for display only; no purchases or payments are processed.
         </p>
       </section>
 

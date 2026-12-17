@@ -11,7 +11,10 @@ const permissions: Record<Scope, [string, string]> = {
   copy: ["Product copy", "Edit names and descriptions of existing products."],
   pricing: ["Pricing", "Change display prices in USD."],
   publish: ["Publishing", "Publish complete, saved drafts without editing their contents."],
-  inventory: ["Inventory", "Authorize inventory management. Stock controls are not available yet."],
+  inventory: [
+    "Inventory",
+    "Read exact counts and record adjustments when live inventory is enabled.",
+  ],
   scheduling: ["Scheduling", "Schedule Staff, assign tasks and review or correct attendance."],
 };
 export function WorkAssignmentManager({
