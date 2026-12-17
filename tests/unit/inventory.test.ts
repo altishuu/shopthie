@@ -32,6 +32,12 @@ test("a count and its history are bound to a published option, not forged fields
   const first = { ...data[0], quantity: 9, revision: 1, history: [event] };
   const decode = (row: unknown) => decodeInventory([row, ...data.slice(1)]);
   assert.equal(decode(first)?.[0].history[0].quantity, 9);
+  for (const reason of ["order_placed", "order_cancelled"]) {
+    assert.equal(
+      decode({ ...first, history: [{ ...event, reason }] })?.[0].history[0].reason,
+      reason,
+    );
+  }
   for (const bad of [
     { ...first, actor_id: "unneeded" },
     { ...first, history: [] },
@@ -58,6 +64,8 @@ test("a count and its history are bound to a published option, not forged fields
     ["quantity", "2\n"],
     ["variant", "standard"],
     ["reason", "constructor"],
+    ["reason", "order_placed"],
+    ["reason", "order_cancelled"],
     ["quantity", "01"],
     ["revision", "-1"],
     ["role", "owner"],
@@ -97,6 +105,9 @@ test("live projection rejects missing, extraneous or uncapped data and never dec
   assert.equal(parsed.at(-1)?.variants[0].availableStock, 4);
   assert.equal(parsed[0].variants[0].availableStock, 0);
   assert.doesNotMatch(parsed[0].description, /mock USD price and stock/i);
+  const orderable = service.readInventorySnapshot([...rows, published], true)!;
+  for (const p of orderable) assert.doesNotMatch(p.description, /demo |not a live offer/i);
+  assert.equal(orderable.at(-1)?.description, published.description);
   assert.equal(parsed.at(-1)?.description, published.description);
   assert.equal(
     service.readInventorySnapshot([{ id: rows[0].id, hidden: true }, ...rows.slice(1)])?.length,

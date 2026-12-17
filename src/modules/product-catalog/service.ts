@@ -196,7 +196,7 @@ export function applyCatalog(rows: CatalogSnapshotRow[]): Product[] {
 
 // Keep the v3 display contract intact. An incomplete option map invalidates
 // the entire live read, rather than substituting any fixture or draft quantity.
-export function readInventorySnapshot(data: unknown): Product[] | null {
+export function readInventorySnapshot(data: unknown, orders = false): Product[] | null {
   if (!Array.isArray(data)) return null;
   const availability = new Map<string, Record<string, unknown>>();
   const display = [];
@@ -228,10 +228,11 @@ export function readInventorySnapshot(data: unknown): Product[] | null {
     product.variants = variants;
     // Remove only the original seed disclaimer, never rewrite authored copy.
     if (product.description === productsById.get(product.id)?.description)
-      product.description = product.description.replace(
-        "Mock USD price and stock;",
-        "Demo USD price;",
-      );
+      product.description = orders
+        ? product.description
+            .replace(" Mock USD price and stock; not a live offer.", "")
+            .replace("demo ", "")
+        : product.description.replace("Mock USD price and stock;", "Demo USD price;");
   }
   return catalog;
 }

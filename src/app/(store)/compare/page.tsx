@@ -9,6 +9,7 @@ import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
 import { catalogMode, readStorefrontCatalog } from "@/modules/product-catalog/server";
 import type { Product } from "@/types/product";
 import { ComparisonForm } from "./comparison-form";
+import { ordersEnabled } from "@/modules/orders/server";
 import "./comparison.css";
 
 export const metadata: Metadata = { title: "Compare headphones" };
@@ -29,7 +30,8 @@ export default function ComparePage({ searchParams }: { searchParams: Promise<Se
         </Link>
         <h1>Compare headphones</h1>
         <p>
-          Compare model-level prices and published specifications. Display prices are simulated.
+          Compare model-level prices and published specifications.{" "}
+          {ordersEnabled() ? "Confirm prices at checkout." : "Display prices are simulated."}
         </p>
       </header>
       {/* Only the fixture build needs a streaming boundary for request-time selections. */}

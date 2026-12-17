@@ -629,6 +629,7 @@ test("account MFA-required state redirects to security without private details",
       "@/modules/work/server": { getWorkPageState: async () => ({ status: "denied" }) },
       "@/modules/identity/server": { getIdentity: async () => state },
       "@/modules/wishlist/server": { accountWishlistEnabled: () => false },
+      "@/modules/orders/server": { ordersEnabled: () => false },
       "@/modules/product-catalog/drafts": { draftsPath: "/admin/products/drafts" },
       "@/modules/product-catalog/drafts.server": {
         getProductDraftAccess: async () => ({ status: "denied" }),

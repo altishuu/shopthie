@@ -257,6 +257,7 @@ function loadRoute(path: string, state: unknown, identity?: unknown) {
     if (id === "@/modules/owner-setup/server") return { getOwnerSetupPageState: async () => state };
     if (id === "@/modules/identity/server") return { getIdentity: async () => identity };
     if (id === "@/modules/wishlist/server") return { accountWishlistEnabled: () => false };
+    if (id === "@/modules/orders/server") return { ordersEnabled: () => false };
     if (id === "@/modules/product-catalog/drafts") return { draftsPath: "/admin/products/drafts" };
     if (id === "@/modules/work/server")
       return { getWorkPageState: async () => ({ status: "denied" }) };

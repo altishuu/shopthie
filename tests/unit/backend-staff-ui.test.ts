@@ -36,6 +36,7 @@ const commonMocks = {
   "@/modules/identity/server": { getIdentity: async () => ({ status: "guest" }) },
   "@/modules/identity/policy": { canEnterStaffWorkspace: () => false },
   "@/modules/wishlist/server": { accountWishlistEnabled: () => false },
+  "@/modules/orders/server": { ordersEnabled: () => false },
   "next/link": { default: "a" },
   "next/navigation": {
     redirect: (url: string) => {
@@ -168,6 +169,7 @@ test("account navigation only adds saved items after a current customer check", 
 
   const account = load("src/app/(account)/account/page.tsx", {
     ...commonMocks,
+    "@/modules/orders/server": { ordersEnabled: () => true },
     "@/modules/product-catalog/drafts": { draftsPath: "/admin/products/drafts" },
     "@/modules/product-catalog/drafts.server": {
       getProductDraftAccess: async () => ({ status: "denied" }),
@@ -187,6 +189,11 @@ test("account navigation only adds saved items after a current customer check", 
       ({ props }) => props.href === "/account/wishlist",
     ),
     true,
+  );
+  assert.ok(
+    elements(await body(overviewPage(account)), "a").some(
+      ({ props }) => props.href === "/checkout",
+    ),
   );
 });
 

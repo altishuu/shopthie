@@ -116,7 +116,7 @@ export function CartContents({
     badge.addEventListener("animationcancel", cancel);
     return () => badge.removeEventListener("animationcancel", cancel);
   }, []);
-  const { state, ready, closeOverlay, products, catalogAvailable, retainedBag, bagLines } =
+  const { state, ready, closeOverlay, products, catalogAvailable, retainedBag, bagLines, orders } =
     useCommerce();
   if (!catalogAvailable) return <CatalogUnavailable />;
   if (!ready)
@@ -150,7 +150,7 @@ export function CartContents({
           >
             {count}
           </span>{" "}
-          {count === 1 ? "item" : "items"} in your demo bag
+          {count === 1 ? "item" : "items"} in your {orders ? "bag" : "demo bag"}
         </p>
         {retainedBag && (
           <p className="demo-notice">Hidden items remain saved but are not counted.</p>
@@ -170,10 +170,14 @@ export function CartContents({
           </div>
           <div>
             <dt>Delivery &amp; tax</dt>
-            <dd>Not calculated in this demo</dd>
+            <dd>{orders ? formatMoney(0) : "Not calculated in this demo"}</dd>
           </div>
         </dl>
-        <p className="demo-notice">Demo prices. Nothing is reserved, purchased or paid for here.</p>
+        <p className="demo-notice">
+          {orders
+            ? "Stock is not reserved. Sign in to order and pay on delivery."
+            : "Demo prices. Nothing is reserved, purchased or paid for here."}
+        </p>
         {drawer && (
           <Link className="pill-link" href="/cart" onClick={closeOverlay}>
             View your bag
@@ -186,7 +190,7 @@ export function CartContents({
             href="/checkout"
             onClick={closeOverlay}
           >
-            Continue to demo checkout
+            {orders ? "Continue to checkout" : "Continue to demo checkout"}
             <ArrowRight size={16} aria-hidden="true" />
           </Link>
         )}

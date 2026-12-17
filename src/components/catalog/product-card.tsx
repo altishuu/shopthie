@@ -16,7 +16,7 @@ export function ProductCard({
   product: Product;
   onWishlistRemoved?: () => void;
 }) {
-  const { ready: storeReady, openQuickView } = useCommerce();
+  const { ready: storeReady, openQuickView, orders } = useCommerce();
   const motionReady = useMotionReady();
   const ready = storeReady && motionReady;
   const image = product.images[0];
@@ -58,7 +58,7 @@ export function ProductCard({
         </div>
         <div className="product-price" data-price-minor={product.priceMinor}>
           {formatMoney(product.priceMinor)}
-          <span>Demo price</span>
+          <span>{orders ? "USD" : "Demo price"}</span>
         </div>
       </div>
     </article>

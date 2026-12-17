@@ -20,6 +20,7 @@ await db.exec("reset role");
 const customer = "00000000-0000-4000-8000-000000000099";
 const wishlistFixture = process.env.SHOPTHIE_WISHLIST_BROWSER_TEST === "1";
 const inventoryFixture = process.env.SHOPTHIE_INVENTORY_BROWSER_TEST === "1";
+const ordersFixture = inventoryFixture && process.env.SHOPTHIE_ORDERS_BROWSER_TEST === "1";
 const workspaceFixture = inventoryFixture || process.env.SHOPTHIE_WORKSPACE_BROWSER_TEST === "1";
 const wishlistOther = "00000000-0000-4000-8000-000000000098";
 const pendingShopper = "00000000-0000-4000-8000-000000000097";
@@ -93,6 +94,10 @@ if (workspaceFixture) {
     "20261217090000_procurement.sql",
   ]) {
     await db.exec(await readFile(new URL(file, directory), "utf8"));
+  }
+  if (ordersFixture) {
+    await db.exec(await readFile(new URL("20261218010000_orders.sql", directory), "utf8"));
+    await db.exec("update shopthie_private.app_modules set enabled=true where id='orders'");
   }
   if (inventoryFixture)
     await db.exec(
@@ -249,6 +254,12 @@ let queue: Promise<unknown> = Promise.resolve();
 const workspaceRpc = new Map<string, string[]>([
   ["shopthie_work_access", []],
   ["shopthie_inventory_snapshot", []],
+  ["shopthie_orders_read", []],
+  [
+    "shopthie_order_place",
+    ["p_session", "p_key", "p_address", "p_revision", "p_payment", "p_lines"],
+  ],
+  ["shopthie_order_cancel", ["p_session", "p_id"]],
   ["shopthie_inventory_editor", ["p_session", "p_generation"]],
   ["shopthie_procurement_editor", ["p_session", "p_generation"]],
   [
@@ -355,7 +366,7 @@ createServer(async (req, res) => {
         truncate shopthie_private.catalog_product_entries${workspaceFixture ? ", shopthie_private.catalog_draft_audit" : ""};
         ${
           workspaceFixture
-            ? `truncate shopthie_private.inventory_adjustments, shopthie_private.purchase_order_receipt_lines,
+            ? `truncate ${ordersFixture ? "shopthie_private.customer_orders, shopthie_private.addresses, shopthie_private.address_books," : ""} shopthie_private.inventory_adjustments, shopthie_private.purchase_order_receipt_lines,
         shopthie_private.purchase_order_receipts, shopthie_private.purchase_order_lines, shopthie_private.purchase_orders,
         shopthie_private.procurement_sources, shopthie_private.procurement_suppliers;`
             : ""
@@ -367,6 +378,15 @@ createServer(async (req, res) => {
         update shopthie_private.catalog_products p
           set name = s.name, description = s.description, price_minor = s.price_minor, revision = s.revision
           from pg_temp.catalog_seed s where p.id = s.id;
+        ${
+          ordersFixture
+            ? `insert into shopthie_private.address_books values ('${customer}',1);
+        insert into shopthie_private.addresses(user_id,recipient,line1,country_code,subdivision_text,locality,postal_code)
+        values ('${customer}','Test Buyer','12 Test Lane','US','California','Test City','90001');
+        insert into shopthie_private.inventory_adjustments(product_id,variant_id,revision,quantity,reason,actor_id,recorded_at)
+        values ('google-pixel-8','google-pixel-8-128gb',1,2,'initial_count','${owner}',now());`
+            : ""
+        }
       `);
       }),
     );
@@ -383,6 +403,16 @@ createServer(async (req, res) => {
     } catch {
       return send(500, { message: "TEST: catalog reset failed" });
     }
+  }
+  if (ordersFixture && req.method === "POST" && path === "/test/order-price") {
+    const price = queue.then(() =>
+      db.exec(
+        "update shopthie_private.catalog_products set price_minor=60123,revision=revision+1 where id='google-pixel-8'",
+      ),
+    );
+    queue = price.catch(() => undefined);
+    await price;
+    return send(200, true);
   }
   if (req.method === "POST" && ["/test/public/off", "/test/public/on"].includes(path)) {
     publicAvailable = path.endsWith("/on");

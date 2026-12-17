@@ -2,6 +2,8 @@ import {
   commerceReducer,
   initialCommerceState,
   parseCommerce,
+  projectBag,
+  type CartLine,
   serializeCommerce,
   type CommerceAction,
   type CommerceProduct,
@@ -31,7 +33,7 @@ type Options = {
   onState: (state: CommerceState) => void;
   onStorageError: () => void;
 };
-export type Change = { before: CommerceState; state: CommerceState };
+export type Change = { before: CommerceState; state: CommerceState; prepared?: string };
 
 /** Only local intents write. Remote events are hints to read current storage,
  * never snapshots to echo. Each tab queues its own intents; cooperating tabs
@@ -74,7 +76,25 @@ export function createCommercePersistence(options: Options) {
   function commit(action: CommerceAction): Change {
     const products = registry();
     const before = read(products);
-    state = commerceReducer(before, action, options.activeProducts?.() ?? products);
+    const active = options.activeProducts?.() ?? products;
+    if (action.type === "prepare-order") {
+      const current = projectBag(before.cart, active).filter((l) => l.quantity > 0);
+      if (
+        !available ||
+        !locks ||
+        !current.length ||
+        current.length !== action.lines.length ||
+        current.some(
+          (l, i) =>
+            l.productId !== action.lines[i].productId ||
+            l.variantId !== action.lines[i].variantId ||
+            l.quantity !== action.lines[i].quantity,
+        )
+      ) {
+        return { before, state };
+      }
+    }
+    state = commerceReducer(before, action, active);
     if (available && serializeCommerce(before) !== serializeCommerce(state)) {
       try {
         options.storage.write(serializeCommerce(state));
@@ -82,6 +102,18 @@ export function createCommercePersistence(options: Options) {
         // Keep the reduced state, including this intent, for this visit.
         storageError();
       }
+    }
+    if (action.type === "prepare-order" && available && locks) {
+      // Read back inside the exclusive transaction, including silent write failures.
+      const expected = serializeCommerce(state);
+      const saved = read(products);
+      options.onState(saved);
+      return {
+        before,
+        state: saved,
+        prepared:
+          available && serializeCommerce(saved) === expected ? saved.checkoutKey : undefined,
+      };
     }
     options.onState(state);
     return { before, state };
@@ -139,5 +171,12 @@ export function createCommercePersistence(options: Options) {
     });
   }
 
-  return { sync, send };
+  // Only the opaque key joins tabs and survives a lost response. No customer,
+  // price, address or receipt goes into browser persistence.
+  async function prepareOrder(lines: CartLine[], key: string) {
+    if (!available || !locks || !lines.length) return null;
+    const change = await send({ type: "prepare-order", key, lines });
+    return available && locks ? (change.prepared ?? null) : null;
+  }
+  return { sync, send, prepareOrder };
 }

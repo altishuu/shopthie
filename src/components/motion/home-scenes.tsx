@@ -75,6 +75,7 @@ function useEditorialReveals(scope: RefObject<HTMLElement | null>) {
 }
 
 function ProductSignature({ product }: { product: Product }) {
+  const { orders } = useCommerce();
   return (
     <div className="hs-product-signature">
       <div>
@@ -88,14 +89,14 @@ function ProductSignature({ product }: { product: Product }) {
       </div>
       <p className="hs-product-price" data-price-minor={product.priceMinor}>
         {formatMoney(product.priceMinor)}
-        <span>Demo price</span>
+        <span>{orders ? "USD" : "Demo price"}</span>
       </p>
     </div>
   );
 }
 
 export function ConsideredEdit() {
-  const { products, catalogAvailable } = useCommerce();
+  const { products, catalogAvailable, orders } = useCommerce();
   const editRef = useRef<HTMLElement>(null);
   useEditorialReveals(editRef);
   return (
@@ -152,7 +153,8 @@ export function ConsideredEdit() {
         })}
       </div>
       <p className="hs-demo-note">
-        Editorial selections, including earlier models. Display prices are not offers to sell.
+        Editorial selections, including earlier models.{" "}
+        {orders ? "Confirm prices at checkout." : "Display prices are not offers to sell."}
       </p>
     </section>
   );
@@ -288,7 +290,7 @@ export function ListeningInterlude() {
 }
 
 export function NewPerspective() {
-  const { products } = useCommerce();
+  const { products, orders } = useCommerce();
   const perspectivesRef = useRef<HTMLElement>(null);
   useEditorialReveals(perspectivesRef);
   const selections = matchSelections(perspectives, products);
@@ -355,7 +357,8 @@ export function NewPerspective() {
         })}
       </div>
       <p className="hs-demo-note">
-        Demo prices shown. Explore each product for the photographed model and details.
+        {!orders && "Demo prices shown."} Explore each product for the photographed model and
+        details.
       </p>
     </section>
   );

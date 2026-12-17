@@ -5,6 +5,7 @@ import { getCollection } from "@/lib/catalog";
 import { validProductSlug } from "@/lib/catalog-product-identity";
 import { CatalogBreadcrumbs } from "@/components/catalog/catalog-breadcrumbs";
 import { ProductDetails } from "@/components/product/product-details";
+import { ordersEnabled } from "@/modules/orders/server";
 import { readStorefrontCatalog } from "@/modules/product-catalog/server";
 import { CatalogUnavailable } from "@/modules/product-catalog/catalog-notice";
 
@@ -24,7 +25,7 @@ export async function generateMetadata({
   if (!product) return { title: "Product not found" };
   return {
     title: `${product.brand} ${product.name}`,
-    description: `Demo catalog: ${product.description}`,
+    description: ordersEnabled() ? product.description : `Demo catalog: ${product.description}`,
   };
 }
 

@@ -3,7 +3,7 @@ import type { Product } from "../types/product.ts";
 import { maxDemoStock, standardVariantId, validProductSlug } from "./catalog-product-identity.ts";
 
 export type CartLine = { productId: string; variantId: string; quantity: number };
-export type CommerceState = { cart: CartLine[]; wishlist: string[] };
+export type CommerceState = { cart: CartLine[]; wishlist: string[]; checkoutKey?: string };
 export type CommerceProduct = {
   id: string;
   variants: Pick<Product["variants"][number], "id" | "demoStock" | "availableStock">[];
@@ -34,6 +34,7 @@ export type CommerceAction =
   | { type: "remove"; productId: string; variantId: string }
   | { type: "wishlist"; productId: string }
   | { type: "clear-cart" }
+  | { type: "prepare-order" | "settle-order"; key: string; lines: CartLine[] }
   | { type: "hydrate"; state: CommerceState };
 
 export const initialCommerceState: CommerceState = { cart: [], wishlist: [] };
@@ -48,6 +49,7 @@ export function serializeCommerce(state: CommerceState): string {
       quantity,
     })),
     wishlist: state.wishlist,
+    checkoutKey: state.checkoutKey,
   });
 }
 
@@ -120,7 +122,15 @@ export function parseCommerce(
     ) {
       return { cart: [], wishlist: [] };
     }
-    return sanitizeCommerce(parsed, products, preserveAuthored);
+    const saved = sanitizeCommerce(parsed, products, preserveAuthored);
+    if (
+      saved.cart.length &&
+      typeof parsed.checkoutKey === "string" &&
+      parsed.checkoutKey.length === 36 &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(parsed.checkoutKey)
+    )
+      saved.checkoutKey = parsed.checkoutKey;
+    return saved;
   } catch {
     return { cart: [], wishlist: [] };
   }
@@ -164,6 +174,29 @@ export function commerceReducer(
   action: CommerceAction,
   products: readonly CommerceProduct[],
 ): CommerceState {
+  if (action.type === "prepare-order") {
+    return state.checkoutKey ? state : { ...state, checkoutKey: action.key };
+  }
+  if (action.type === "settle-order") {
+    if (!state.checkoutKey || action.key !== state.checkoutKey) return state;
+    const cart = state.cart.flatMap((saved) => {
+      const paid = action.lines.find(
+        (l) => l.productId === saved.productId && l.variantId === saved.variantId,
+      );
+      if (!paid || paid.quantity > saved.quantity) return [saved];
+      return paid.quantity === saved.quantity
+        ? []
+        : [{ ...saved, quantity: saved.quantity - paid.quantity }];
+    });
+    return { cart, wishlist: state.wishlist };
+  }
+  // A changed bag is a new intent. No-op steps and wishlist changes are not.
+  if (state.checkoutKey) {
+    const next = commerceReducer({ cart: state.cart, wishlist: state.wishlist }, action, products);
+    return JSON.stringify(next.cart) === JSON.stringify(state.cart)
+      ? { ...next, checkoutKey: state.checkoutKey }
+      : next;
+  }
   if (action.type === "hydrate") return sanitizeCommerce(action.state, products);
   if (action.type === "clear-cart") return { ...state, cart: [] };
   if (action.type === "remove" || (action.type === "quantity" && action.quantity === 0)) {

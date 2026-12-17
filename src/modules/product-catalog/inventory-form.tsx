@@ -1,6 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { reasons, type InventoryRow } from "./inventory";
+import { historyReasons, reasons, type InventoryRow } from "./inventory";
 import type { CatalogSaveResult } from "./service";
 import "@/app/staff-management.css";
 
@@ -131,7 +131,7 @@ export function InventoryForm({
                 Revision {event.revision} · {event.quantity} units
               </strong>
               <p>
-                {reasons[event.reason]} ·{" "}
+                {historyReasons[event.reason]} ·{" "}
                 <time dateTime={event.time}>{event.time.slice(0, 16).replace("T", " ")} UTC</time>
               </p>
             </li>

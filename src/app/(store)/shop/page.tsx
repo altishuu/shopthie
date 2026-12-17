@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Catalog } from "@/components/catalog/catalog";
+import { ordersEnabled } from "@/modules/orders/server";
 import { CatalogBreadcrumbs } from "@/components/catalog/catalog-breadcrumbs";
 
 export const metadata: Metadata = {
   title: "The collection",
   description:
-    "Explore Shopthie’s considered edit of headphones, earbuds, smartphones, and speakers. Frontend demonstration with simulated prices.",
+    "Explore Shopthie’s considered edit of headphones, earbuds, smartphones, and speakers.",
 };
 
 export default function ShopPage() {
@@ -22,7 +23,9 @@ export default function ShopPage() {
             <br />
             Find the things that fit your everyday.
           </p>
-          <span className="demo-label">Demo catalog · No purchases</span>
+          <span className="demo-label">
+            {ordersEnabled() ? "Pay on delivery" : "Demo catalog · No purchases"}
+          </span>
         </div>
         <Link className="text-link" href="/compare" prefetch={false}>
           Compare headphones

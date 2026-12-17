@@ -47,7 +47,8 @@ export const readStorefrontCatalog = cache(async () => {
       signal: AbortSignal.timeout(4000),
     });
     if (!response.ok) return null;
-    if (liveInventory()) return readInventorySnapshot(await response.json());
+    if (liveInventory())
+      return readInventorySnapshot(await response.json(), process.env.SHOPTHIE_ORDERS === "1");
     const rows = readCatalogRows(await response.json(), false, true);
     return rows ? applyCatalog(rows) : null;
   } catch {

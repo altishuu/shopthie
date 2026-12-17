@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { isIdentityCookieName } from "@/platform/supabase/client";
 import { accountWishlistEnabled } from "@/modules/wishlist/server";
 import { StoreWishlist } from "@/modules/wishlist/store-wishlist";
+import { ordersEnabled } from "@/modules/orders/server";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { CommerceProvider, ManagedCatalogHistory } from "@/providers/commerce-provider";
@@ -58,6 +59,7 @@ export default async function StoreLayout({
         commerceProducts={commerceProducts}
         managed={managed}
         live={liveInventory()}
+        orders={ordersEnabled()}
       >
         {catalogUpdate}
         {managed && <ManagedCatalogHistory />}

@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { RouteMotionReady } from "@/components/motion/route-motion-ready";
 import { liveInventory } from "@/modules/product-catalog/server";
+import { ordersEnabled } from "@/modules/orders/server";
 import "./about.css";
 
 export const metadata: Metadata = {
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default function AboutPage() {
+  const orders = ordersEnabled();
   return (
     <main id="main" className="interior-page container about-page" tabIndex={-1}>
       <header className="page-heading about-editorial-heading">
@@ -23,7 +25,9 @@ export default function AboutPage() {
         </h1>
         <div className="about-editorial-intro">
           <p>Not another endless wall of products. A little space for the things that matter.</p>
-          <span className="demo-label">An independent design demonstration</span>
+          <span className="demo-label">
+            {orders ? "An independent store" : "An independent design demonstration"}
+          </span>
         </div>
       </header>
 
@@ -117,23 +121,31 @@ export default function AboutPage() {
           <h2 id="about-demo-boundary">
             Real products.
             <br />
-            An honest demonstration.
+            {orders ? "Pay on delivery." : "An honest demonstration."}
           </h2>
         </div>
         <div className="about-editorial-boundary-copy">
           <p className="about-editorial-boundary-lead">
-            A store to explore. Not a place to purchase.
+            {orders
+              ? "Confirm your order at checkout."
+              : "A store to explore. Not a place to purchase."}
           </p>
           <p>
             The photographs depict real models, including older examples.{" "}
-            {liveInventory()
-              ? "Prices are for display only. Availability can change and your bag does not reserve stock. This site has no payment processing or manufacturer affiliation."
-              : "All displayed prices and quantities are simulated. This site has no live inventory, payment processing, or manufacturer affiliation."}
+            {orders
+              ? "Review the current price and delivery address before placing an order. Your bag does not reserve stock. We do not collect payment online."
+              : liveInventory()
+                ? "Prices are for display only. Availability can change and your bag does not reserve stock. This site has no payment processing or manufacturer affiliation."
+                : "All displayed prices and quantities are simulated. This site has no live inventory, payment processing, or manufacturer affiliation."}
           </p>
           <p>
             Your bag and guest wishlist stay in your browser. Eligible shoppers can save favorites
-            to their account. No order is placed when you try the checkout demo. The editorial
-            presentation is not evidence of materials, durability, or environmental impact.
+            to their account.{" "}
+            {orders
+              ? "View your orders in your account."
+              : "No order is placed when you try the checkout demo."}{" "}
+            The editorial presentation is not evidence of materials, durability, or environmental
+            impact.
           </p>
         </div>
       </section>

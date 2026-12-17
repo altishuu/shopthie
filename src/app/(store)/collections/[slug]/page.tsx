@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { categoryDefinitions } from "@/data/products";
 import { Catalog } from "@/components/catalog/catalog";
+import { ordersEnabled } from "@/modules/orders/server";
 import { CatalogBreadcrumbs } from "@/components/catalog/catalog-breadcrumbs";
 
 export function generateStaticParams() {
@@ -15,7 +16,12 @@ export async function generateMetadata({
   const { slug } = await params;
   const category = categoryDefinitions.find((item) => item.slug === slug);
   return category
-    ? { title: category.label, description: `Demo catalog: ${category.description}` }
+    ? {
+        title: category.label,
+        description: ordersEnabled()
+          ? category.description
+          : `Demo catalog: ${category.description}`,
+      }
     : { title: "Collection not found" };
 }
 export default async function CollectionPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -39,7 +45,9 @@ async function CollectionContent({ params }: { params: Promise<{ slug: string }>
         <h1>{category.label}.</h1>
         <div className="page-heading-bottom">
           <p>{category.description}</p>
-          <span className="demo-label">Demo catalog · No purchases</span>
+          <span className="demo-label">
+            {ordersEnabled() ? "Pay on delivery" : "Demo catalog · No purchases"}
+          </span>
         </div>
       </header>
       <Catalog initialCategory={category.slug} />
