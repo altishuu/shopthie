@@ -40,6 +40,16 @@ Publishing requires a name, brand, description, one existing category, an explic
 
 Publication atomically creates the public catalog entry and its private `published` history record. Use the existing product editor to change display fields or hide and restore a published product at the same URL. New IDs work with guest saved items and the existing account wishlist visibility gate; saved browser data still contains only IDs and quantities.
 
+## Variant inventory (off by default)
+
+`20261217081000_inventory.sql` creates a disabled `inventory` module. It grants no assignments and seeds no counts. Activation is a separate decision: it requires enabled `product_catalog` and `inventory` database modules plus a build with `SHOPTHIE_CATALOG_MODE=managed` and `SHOPTHIE_INVENTORY_MODE=live`. Unset inventory mode means `demo`. The build rejects unknown inventory modes and live + fixture. A live build with missing or disabled inventory shows an outage, not demo allowances. A demo build ignores live counts; don't mix modes once relying on them. Disabling inventory stops the RPCs without deleting history.
+
+**Products → Inventory** (`/admin/products/inventory`) shows one stock pool per product and option, including hidden products. The Owner needs catalog access and a recent authenticator check; an Admin needs the independent Inventory assignment and a current verified session. Employment, draft access, publication and pricing never confer this access. Counts start at zero, including the Standard option on publication. A draft's demo quantity has no effect here.
+
+Enter a whole **balance**, not a delta (0–999,999), and choose initial count, received, correction or damaged. Each changed count appends a revision under the product lock. The private ledger records actor, time and reason; the editor shows the five latest changes for the selected option without actor IDs. Stale or unchanged submissions append nothing. Reload after conflict or an uncertain result rather than retrying blindly.
+
+The public snapshot caps each visible option at five and omits stock on tombstones. Excess or unavailable quantities remain saved until edited or removed and don't contribute to preview totals. Saving a favorite does not depend on stock. Neither a bag nor demo checkout reserves or deducts units. An idle page may be stale. Any future order writer must recheck publication, visibility and uncapped balances under the same product locks, in stable order, and commit its deductions and idempotent order together.
+
 ## Transition (not a deployment approval)
 
 1. Existing installs and offline previews use `SHOPTHIE_CATALOG_MODE=fixture` (also the unset default). They keep the read-only fixture storefront and cannot save catalog edits through the app.
@@ -53,6 +63,9 @@ Managed HTML and ordinary storefront links read an uncached snapshot on each rou
 
 ```sh
 node --test tests/unit/product-catalog.test.ts tests/backend/database-product-catalog.test.ts
+node --test tests/unit/inventory.test.ts tests/backend/database-inventory.test.ts
+python3 -B tests/backend/inventory-concurrency.py # signed packages as in work-access-concurrency.py
+SHOPTHIE_INVENTORY_BROWSER_TEST=1 SHOPTHIE_WORKSPACE_BROWSER_TEST=1 SHOPTHIE_WISHLIST_BROWSER_TEST=1 npx --no-install playwright test -c playwright.catalog.config.ts tests/e2e/live-inventory.spec.ts tests/e2e/work-access.spec.ts -g 'live-inventory|Live inventory|isolated Inventory'
 SHOPTHIE_CATALOG_BROWSER_TEST=1 npx --no-install playwright test --config playwright.catalog.config.ts
 ```
 

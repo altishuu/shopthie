@@ -101,8 +101,8 @@ export function DraftFieldsForm({
       {canSetCommerce && (
         <p id="draft-commerce-help" className="identity-description">
           Enter 0 to 99999.99 USD with up to two decimals and a whole demo quantity from 0 to{" "}
-          {maxDemoStock}. Zero quantity means unavailable in the demo. No real stock or orders are
-          involved.
+          {maxDemoStock}. This limit is for demo mode only. Live inventory starts at zero after
+          publication.
         </p>
       )}
       <div className="identity-field catalog-editor-field">

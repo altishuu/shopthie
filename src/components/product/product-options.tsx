@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import type { Product } from "@/types/product";
 import { formatMoney } from "@/lib/money";
+import { optionLimit } from "@/lib/cart";
 import { gsap, useGSAP, motion } from "@/lib/gsap";
 import { QuantityControl } from "@/components/ui/quantity-control";
 import { WishlistButton } from "@/components/product/wishlist-button";
@@ -22,7 +23,8 @@ export function ProductOptions({ product }: { product: Product }) {
   const inBag =
     state.cart.find((line) => line.productId === product.id && line.variantId === variantId)
       ?.quantity || 0;
-  const remaining = Math.max(0, variant.demoStock - inBag);
+  const live = variant.availableStock !== undefined;
+  const remaining = Math.max(0, optionLimit(variant) - inBag);
 
   const resetFeedback = () => {
     feedback.current?.kill();
@@ -80,14 +82,14 @@ export function ProductOptions({ product }: { product: Product }) {
         {product.variants.map((item) => (
           <option key={item.id} value={item.id}>
             {item.label}
-            {item.demoStock === 0 ? " — unavailable in demo" : ""}
+            {optionLimit(item) === 0 ? (live ? " — out of stock" : " — unavailable in demo") : ""}
           </option>
         ))}
       </select>
       <p className="option-note">
         {product.specificationSources.length > 0
           ? "Options are limited to verified configurations. Photographs show the documented finish; storage does not change the exterior image."
-          : "Standard is the single simulated option for this product."}
+          : "Standard is the only option for this product."}
       </p>
       <div className="purchase-row">
         <QuantityControl
@@ -102,17 +104,29 @@ export function ProductOptions({ product }: { product: Product }) {
           onClick={() => addItem(product.id, variant.id, Math.min(quantity, remaining))}
         >
           {" "}
-          {remaining === 0 ? "Demo limit reached" : "Add to bag"}
+          {remaining > 0
+            ? "Add to bag"
+            : !live
+              ? "Demo limit reached"
+              : variant.availableStock === 0
+                ? "Out of stock"
+                : "Bag limit reached"}
           <ArrowRight size={17} aria-hidden="true" />
         </button>
       </div>
       <WishlistButton product={product} />
       <p className="demo-stock">
-        {ready ? `${remaining} remaining in this demo option` : "Restoring your saved bag…"}
+        {ready
+          ? live
+            ? `You can add up to ${remaining} more. Limit five per option.`
+            : `${remaining} remaining in this demo option`
+          : "Restoring your saved bag…"}
       </p>
       <p className="demo-notice">
-        Frontend demonstration. Prices and stock are simulated, including older models. No order or
-        payment will be processed. Demo price is the same across the listed options.
+        {live
+          ? "Availability can change. Adding an item does not reserve it."
+          : "Prices and stock are simulated, including older models."}{" "}
+        No order or payment will be processed. Demo price is the same across the listed options.
       </p>
     </div>
   );

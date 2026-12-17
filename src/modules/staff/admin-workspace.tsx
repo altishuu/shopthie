@@ -6,6 +6,7 @@ import { logoutAction } from "@/modules/identity/actions";
 import { IdentityShell, WorkspaceNavigation } from "@/modules/identity/components/identity-shell";
 import { adminTaskLinks } from "./workspace-tasks";
 import { getAdminWorkspace } from "./workspace.server";
+import { liveInventory } from "@/modules/product-catalog/server";
 
 async function AdminNavigation({ path }: { path: string }) {
   const { staff, tasks } = await getAdminWorkspace();
@@ -125,6 +126,7 @@ export function CatalogTools({ path }: { path: string }) {
         ["featured-collections", "Featured collections"],
         ["bulk", "Catalog CSV"],
         ["history", "Catalog change history"],
+        ...(liveInventory() ? [["inventory", "Inventory"]] : []),
       ].map(([slug, label]) => {
         const href = `/admin/products/${slug}`;
         return (

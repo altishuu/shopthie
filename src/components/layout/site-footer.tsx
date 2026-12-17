@@ -47,8 +47,7 @@ export function SiteFooter() {
         <div className="footer-bottom">
           <span>© Shopthie. A considered collection.</span>
           <span>
-            Demo prices and stock. No purchases, payments, or accounts.{" "}
-            <a href="#credits">Image and font credits</a>
+            Demo prices. No purchases or payments. <a href="#credits">Image and font credits</a>
           </span>
         </div>
       </div>

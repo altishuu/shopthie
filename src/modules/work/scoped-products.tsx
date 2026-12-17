@@ -1,5 +1,7 @@
 import "server-only";
 import { refresh } from "next/cache";
+import Link from "next/link";
+import { liveInventory } from "@/modules/product-catalog/server";
 import { SettingsPrivacy } from "@/modules/identity/components/settings-privacy";
 import { readScopedCatalogAccess } from "@/modules/staff/workspace.server";
 import { createIdentityClient } from "@/platform/supabase/server";
@@ -87,7 +89,14 @@ export async function ScopedProducts() {
       {entry.grants.inventory && (
         <section className="identity-form" aria-label="Inventory">
           <h2>Inventory</h2>
-          <p>Inventory permission active. Stock controls are not available yet.</p>
+          <p>Inventory permission active.</p>
+          {liveInventory() ? (
+            <Link className="text-link" href="/admin/products/inventory" prefetch={false}>
+              Manage inventory
+            </Link>
+          ) : (
+            <p>Stock controls are off in demo mode.</p>
+          )}
         </section>
       )}
     </SettingsPrivacy>

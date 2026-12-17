@@ -54,8 +54,8 @@ export function ProductDetails({ slug }: { slug: string }) {
                 ))}
               </dl>
               <p>
-                Technical details are source-checked. Prices and stock are simulated. The
-                photographed finish does not imply every configuration is pictured.
+                Technical details are source-checked. Prices are for display only. The photographed
+                finish does not imply every configuration is pictured.
               </p>
               <ul>
                 {product.specificationSources.map((source, index) => (

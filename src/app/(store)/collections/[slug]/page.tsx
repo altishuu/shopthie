@@ -39,7 +39,7 @@ async function CollectionContent({ params }: { params: Promise<{ slug: string }>
         <h1>{category.label}.</h1>
         <div className="page-heading-bottom">
           <p>{category.description}</p>
-          <span className="demo-label">Demo catalog · Not live inventory</span>
+          <span className="demo-label">Demo catalog · No purchases</span>
         </div>
       </header>
       <Catalog initialCategory={category.slug} />
