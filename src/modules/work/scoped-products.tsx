@@ -99,6 +99,15 @@ export async function ScopedProducts() {
           )}
         </section>
       )}
+      {entry.grants.procurement && liveInventory() && (
+        <section className="identity-form" aria-label="Procurement">
+          <h2>Suppliers and receiving</h2>
+          <p>Manage private sourcing, purchase orders and receipts.</p>
+          <Link className="text-link" href="/admin/procurement" prefetch={false}>
+            Manage suppliers and receiving
+          </Link>
+        </section>
+      )}
     </SettingsPrivacy>
   );
 }

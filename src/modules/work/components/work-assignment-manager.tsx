@@ -15,6 +15,10 @@ const permissions: Record<Scope, [string, string]> = {
     "Inventory",
     "Read exact counts and record adjustments when live inventory is enabled.",
   ],
+  procurement: [
+    "Suppliers and receiving",
+    "Manage private supplier records, sourcing, purchase orders and receipts.",
+  ],
   scheduling: ["Scheduling", "Schedule Staff, assign tasks and review or correct attendance."],
 };
 export function WorkAssignmentManager({

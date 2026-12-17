@@ -9,6 +9,7 @@ export default defineConfig({
     "workspaces.spec.ts",
     "work-access.spec.ts",
     "live-inventory.spec.ts",
+    "procurement.spec.ts",
     "settings.spec.ts",
   ],
   outputDir: "playwright/.cache/catalog-managed",
