@@ -140,6 +140,11 @@ export function CatalogTools({ path }: { path: string }) {
           </Link>
         );
       })}
+      {liveInventory() && (
+        <Link href="/admin/procurement" prefetch={false}>
+          Suppliers and receiving
+        </Link>
+      )}
     </nav>
   );
 }

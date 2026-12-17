@@ -3,7 +3,14 @@ import { hasVerifiedTotpFactor } from "../identity/mfa/factors.ts";
 import type { ProviderUser, VerifiedIdentityClaims } from "../identity/types.ts";
 import { staffSubjectPattern } from "../staff-management/policy.ts";
 
-export const adminScopes = ["copy", "pricing", "publish", "inventory", "scheduling"] as const;
+export const adminScopes = [
+  "copy",
+  "pricing",
+  "publish",
+  "inventory",
+  "procurement",
+  "scheduling",
+] as const;
 export type Scope = "employment" | (typeof adminScopes)[number];
 export type WorkAccess = {
   subject: string;

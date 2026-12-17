@@ -90,11 +90,14 @@ if (workspaceFixture) {
     "20261217055900_shift_access.sql",
     "20261217060000_shifts.sql",
     "20261217081000_inventory.sql",
+    "20261217090000_procurement.sql",
   ]) {
     await db.exec(await readFile(new URL(file, directory), "utf8"));
   }
   if (inventoryFixture)
-    await db.exec("update shopthie_private.app_modules set enabled=true where id='inventory'");
+    await db.exec(
+      "update shopthie_private.app_modules set enabled=true where id in ('inventory','procurement')",
+    );
   await provision(db, employee);
   await db.query("update auth.users set email_confirmed_at=now() where id=$1", [employee]);
   await db.query("insert into auth.mfa_factors(id,user_id,status) values ($1,$2,'verified')", [
@@ -247,6 +250,43 @@ const workspaceRpc = new Map<string, string[]>([
   ["shopthie_work_access", []],
   ["shopthie_inventory_snapshot", []],
   ["shopthie_inventory_editor", ["p_session", "p_generation"]],
+  ["shopthie_procurement_editor", ["p_session", "p_generation"]],
+  [
+    "shopthie_supplier_save",
+    [
+      "p_session",
+      "p_generation",
+      "p_id",
+      "p_revision",
+      "p_name",
+      "p_contact",
+      "p_address",
+      "p_archived",
+    ],
+  ],
+  [
+    "shopthie_source_save",
+    [
+      "p_session",
+      "p_generation",
+      "p_product_id",
+      "p_variant_id",
+      "p_supplier_id",
+      "p_revision",
+      "p_supplier_sku",
+      "p_cost_minor",
+      "p_lead_days",
+      "p_minimum",
+    ],
+  ],
+  [
+    "shopthie_purchase_order_create",
+    ["p_session", "p_generation", "p_supplier_id", "p_reference", "p_lines"],
+  ],
+  [
+    "shopthie_purchase_order_receive",
+    ["p_session", "p_generation", "p_po_id", "p_receipt_key", "p_lines"],
+  ],
   [
     "shopthie_inventory_adjust",
     ["p_session", "p_generation", "p_id", "p_variant", "p_revision", "p_quantity", "p_reason"],
@@ -313,7 +353,13 @@ createServer(async (req, res) => {
         truncate shopthie_private.catalog_audit, shopthie_private.catalog_hidden_products, shopthie_private.catalog_spec_omissions;
         truncate shopthie_private.catalog_product_images;
         truncate shopthie_private.catalog_product_entries${workspaceFixture ? ", shopthie_private.catalog_draft_audit" : ""};
-        ${workspaceFixture ? "truncate shopthie_private.inventory_adjustments;" : ""}
+        ${
+          workspaceFixture
+            ? `truncate shopthie_private.inventory_adjustments, shopthie_private.purchase_order_receipt_lines,
+        shopthie_private.purchase_order_receipts, shopthie_private.purchase_order_lines, shopthie_private.purchase_orders,
+        shopthie_private.procurement_sources, shopthie_private.procurement_suppliers;`
+            : ""
+        }
         delete from shopthie_private.catalog_products p where not exists (select 1 from pg_temp.catalog_seed s where s.id = p.id);
         ${wishlistFixture ? "truncate shopthie_private.account_wishlists;" : ""}
         ${workspaceFixture ? "truncate shopthie_private.work_grants,shopthie_private.shifts,shopthie_private.shift_audit;" : ""}
@@ -410,7 +456,11 @@ createServer(async (req, res) => {
   if (name.startsWith("shopthie_featured_collections") && !featuredAvailable)
     return send(503, { message: "TEST: featured provider detail must not render" });
   if (
-    ["shopthie_catalog_editor_v3", "shopthie_inventory_editor"].includes(name) &&
+    [
+      "shopthie_catalog_editor_v3",
+      "shopthie_inventory_editor",
+      "shopthie_procurement_editor",
+    ].includes(name) &&
     !editorAvailable
   )
     return send(503, { message: "TEST: private provider detail must not render" });
@@ -457,7 +507,7 @@ createServer(async (req, res) => {
                         : []);
       const { rows } = await db.query<{ result: unknown }>(
         sql,
-        keys.map((key) => body[key]),
+        keys.map((key) => (key === "p_lines" ? JSON.stringify(body[key]) : body[key])),
       );
       await db.exec("commit");
       send(
