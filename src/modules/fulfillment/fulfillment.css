@@ -1,0 +1,60 @@
+.fulfillment {
+  display: grid;
+  gap: 2rem;
+  overflow-wrap: anywhere;
+}
+.fulfillment-task {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.fulfillment-task header,
+.fulfillment-actions,
+.fulfillment dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.fulfillment-task h3,
+.fulfillment-task p,
+.fulfillment-task ul {
+  margin: 0;
+}
+.fulfillment-task code {
+  overflow-wrap: anywhere;
+}
+.fulfillment-actions {
+  align-items: center;
+}
+.fulfillment-actions form {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.fulfillment-actions form,
+.fulfillment-actions input,
+.fulfillment-actions button {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+.fulfillment-actions input {
+  display: block;
+  border: 1px solid currentColor;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+}
+.fulfillment dl {
+  display: grid;
+  gap: 0.5rem;
+}
+.fulfillment dt,
+.fulfillment dd {
+  margin: 0;
+}
+.fulfillment dd {
+  font-variant-numeric: tabular-nums;
+}

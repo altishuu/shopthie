@@ -7,6 +7,7 @@ const tasks = {
   staff: { href: "/admin/staff", label: "Staff management" },
   products: { href: "/admin/products", label: "Products" },
   shifts: { href: "/admin/shifts", label: "Shift calendar" },
+  orders: { href: "/admin/orders", label: "Order fulfillment" },
 } as const;
 
 export const delegatedDraftTask = {
@@ -23,6 +24,7 @@ type Readers = {
   catalog: () => Promise<boolean>;
   scoped?: () => Promise<Readiness>;
   scheduling?: () => Promise<Readiness>;
+  fulfillment?: () => Promise<Readiness>;
 };
 
 /** Navigation uses the same readiness reads as the tools, never substitutes for their guards. */
@@ -45,6 +47,7 @@ export async function readAdminTasks(staff: StaffPageState, readers: Readers): P
       ? readers.catalog().catch(() => false)
       : role === "admin" && readers.scoped && sameSubject(readers.scoped),
     readers.scheduling && sameSubject(readers.scheduling),
+    readers.fulfillment ? sameSubject(readers.fulfillment) : false,
   ]);
   return Object.values(tasks).filter((_, index) => ready[index]);
 }
@@ -55,7 +58,9 @@ export function adminTaskLinks(path: string, available: readonly Task[]) {
     current:
       path === task.href
         ? ("page" as const)
-        : (task.href === tasks.products.href || task.href === tasks.staff.href) &&
+        : (task.href === tasks.products.href ||
+              task.href === tasks.staff.href ||
+              task.href === tasks.orders.href) &&
             path.startsWith(`${task.href}/`) &&
             !available.some((link) => link.href === path)
           ? ("location" as const)

@@ -97,7 +97,10 @@ if (workspaceFixture) {
   }
   if (ordersFixture) {
     await db.exec(await readFile(new URL("20261218010000_orders.sql", directory), "utf8"));
-    await db.exec("update shopthie_private.app_modules set enabled=true where id='orders'");
+    await db.exec(await readFile(new URL("20261218020000_fulfillment.sql", directory), "utf8"));
+    await db.exec(
+      "update shopthie_private.app_modules set enabled=true where id in ('orders','fulfillment')",
+    );
   }
   if (inventoryFixture)
     await db.exec(
@@ -255,6 +258,25 @@ const workspaceRpc = new Map<string, string[]>([
   ["shopthie_work_access", []],
   ["shopthie_inventory_snapshot", []],
   ["shopthie_orders_read", []],
+  ["shopthie_fulfillment_read", ["p_session", "p_generation", "p_page", "p_order"]],
+  [
+    "shopthie_fulfillment_claim",
+    [
+      "p_session",
+      "p_generation",
+      "p_task",
+      "p_key",
+      "p_revision",
+      "p_target",
+      "p_target_generation",
+    ],
+  ],
+  [
+    "shopthie_fulfillment_transition",
+    ["p_session", "p_generation", "p_order", "p_task", "p_next", "p_key"],
+  ],
+  ["shopthie_fulfillment_collect", ["p_session", "p_generation", "p_order", "p_task", "p_key"]],
+  ["shopthie_order_return_refund", ["p_session", "p_generation", "p_order", "p_task", "p_key"]],
   [
     "shopthie_order_place",
     ["p_session", "p_key", "p_address", "p_revision", "p_payment", "p_lines"],
@@ -366,7 +388,7 @@ createServer(async (req, res) => {
         truncate shopthie_private.catalog_product_entries${workspaceFixture ? ", shopthie_private.catalog_draft_audit" : ""};
         ${
           workspaceFixture
-            ? `truncate ${ordersFixture ? "shopthie_private.customer_orders, shopthie_private.addresses, shopthie_private.address_books," : ""} shopthie_private.inventory_adjustments, shopthie_private.purchase_order_receipt_lines,
+            ? `truncate ${ordersFixture ? "shopthie_private.order_transactions, shopthie_private.order_fulfillment_tasks, shopthie_private.customer_orders, shopthie_private.addresses, shopthie_private.address_books," : ""} shopthie_private.inventory_adjustments, shopthie_private.purchase_order_receipt_lines,
         shopthie_private.purchase_order_receipts, shopthie_private.purchase_order_lines, shopthie_private.purchase_orders,
         shopthie_private.procurement_sources, shopthie_private.procurement_suppliers;`
             : ""
